@@ -656,5 +656,13 @@
   "event.skater_pickpocket": "Skater Pickpocket",
   "event.ice_cream_truck": "Ice-Cream Truck",
   "event.wrong_number_text": "Wrong-Number Text",
-  "event.bayview_today": "Bayview Today"
+  "event.bayview_today": "Bayview Today",
+  "raid.warning": "Heads up: your stash is getting a visit today. Paperwork can't stop this one.",
+  "raid.squadMoving": "A raid squad is heading to your stash.",
+  "raid.seized": "Raid done. They took the special cans. Bayview PD is very proud.",
+  "raid.nothing": "Raid done: nothing but soda. Embarrassing for them.",
+  "raid.repelled": "Raid called off. The squad went home to rethink things.",
+  "raid.abandoned": "Raid squad gave up and went for pie.",
+  "dealer.hired": "Drop packs with me and I move them. Come collect. Keep cops off my corner.",
+  "dealer.jailed": "Got picked up. I'm in a cell till tomorrow. Bring snacks."
 }
