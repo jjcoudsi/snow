@@ -390,6 +390,7 @@
     "Dex": {
       "FrontGiven": false,
       "Owed": 0,
+      "OpeningOwed": 0,
       "PaidTotal": 0,
       "Bond": 50,
       "FrontAt": 0,
@@ -405,5 +406,5 @@
       "LastMercyLimitsDay": 0
     }
   },
-  "crc32": "d319c860"
+  "crc32": "954119bb"
 }
