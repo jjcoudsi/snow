@@ -1,6 +1,6 @@
 # Strings index (M1-05, writer)
 
-File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 653 ids. Beat numbers are GAME_PLAN §4.3.
+File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 657 ids. Beat numbers are GAME_PLAN §4.3.
 
 ## Placeholders
 - `{name}`, `{name2}`, `{product}`, `{place}`, `{tier}`, `{action}`: plain text the caller passes in, usually from a `name.*`, `product.<snake_id>`, `place.*`, `tier.*` or `action.*` id.
@@ -60,7 +60,7 @@ File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` ma
 | `cop.ko.*` | cartoon KO | §1.2 |
 | `cop.lightsOut`, `chip.lightsOut`, `note.lightsOut*`, `hint.lightsOut` | Lights Out 00:00-06:00 | §6.1 |
 | `chip.*` | reason chips by the stars (`chipKey` in `police.json`); HUD draws star icons, text has no ★ | §9.2 |
-| `note.lost`, `note.known.*` | stars cleared, Known start/clear/halved | §9.3-9.4 |
+| `note.lost`, `note.slipped`, `note.wanted`, `note.backupClosing`, `note.officerDown`, `note.known.*` | stars cleared; a searching cop gave up (`slipped`); cops turned hostile (`wanted`, no "WANTED" label per §1.3); backup spawned; cop KO'd (`PoliceText` in `Sim/Police/PoliceTypes.cs`); Known start/clear/halved | §9.3-9.4 |
 | `ui.caught.*`, `note.busted.*` | caught screen (arrest/KO) and search bust toast | §7.5 |
 | `prompt.sleep*`, `ui.recap.*`, `ui.passout.*`, `note.newDay` | sleep, day recap, pass out, 06:00 reset | §6.1 |
 | `prompt.pack`, `prompt.mixProduct`, `prompt.stash`, `prompt.wardrobe`, `note.packed*`, `note.bagFull`, `note.stashed`, `note.taken`, `hint.pack`, `hint.benchOnly` | motel bench, stash | §5.2, §6.3 |
