@@ -1,4 +1,4 @@
-# SNOW — Architecture
+﻿# SNOW — Architecture
 
 Owner: producer, from technical-director (authority on tech), lead-programmer, engine-programmer, unity-specialist, devops-engineer, ui-programmer, unity-ui-specialist, security-engineer, network-programmer and tools-programmer reports. Nothing here has been compiled; every Unity-side claim **needs a Unity test**.
 
@@ -164,7 +164,7 @@ Anything not listed: ask lead-programmer, who assigns it before anyone edits. Sh
 | `Assets/Scenes/**`, `ProjectSettings/**`, `Packages/**`, all `*.asmdef` | lead-programmer |
 | `Sim/Core/**`, `Sim/GameState.cs`, `Sim/Defs/**` | lead-programmer |
 | `Scripts/SnowGame.cs`, `SnowGame.Play.cs`, `SnowGame.Feel.cs` (until deleted by W2-09) | unity-specialist |
-| `Scripts/SnowInput.cs`, `Assets/SNOW/Input/**`, `Game/Settings/**` | unity-specialist |
+| `Scripts/SnowInput.cs`, `Assets/SNOW/Resources/Input/**`, `Game/Settings/**` | unity-specialist |
 | `Resources/Data/*.json` (not strings) | systems-designer (economy-designer edits money keys via systems-designer) |
 | `Resources/Data/strings/en.json` | writer |
 | `Sim/Text/**`, Loc lint tests | localization-lead |

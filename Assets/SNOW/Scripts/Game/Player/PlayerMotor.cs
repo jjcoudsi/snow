@@ -83,8 +83,23 @@ namespace Snow.Game
       if ((flags & CollisionFlags.Sides) != 0) { var actual = _cc.velocity; Vel.x = actual.x; Vel.z = actual.z; }
       Pos = _cc.transform.position;
       float speed = Speed;
-      if (OnGround && speed > 0.5f) { float before = Mathf.Sin(Bob); Bob += dt * speed * 1.9f; if (before < 0 && Mathf.Sin(Bob) >= 0) _x.Sfx.Play("step"); }
+      if (OnGround && speed > 0.5f) { float before = Mathf.Sin(Bob); Bob += dt * speed * 1.9f; if (before < 0 && Mathf.Sin(Bob) >= 0) _x.Sfx.PlayFootstep(SurfaceAt(Pos)); }
       Fov += ((C.fov + (sprinting && speed > C.walkSpeed ? C.sprintFov : 0)) - Fov) * (1f - Mathf.Exp(-6f * dt));
+    }
+
+    /// <summary>Footstep surface under p, from Town's layout: "pier", "road", "grass" (park), "sidewalk"
+    /// (town blocks) or "sand" (everything else: the beach and the edges).</summary>
+    public string SurfaceAt(Vector3 p)
+    {
+      float half = Town.ROAD / 2;
+      if (p.z > Town.Shore && Mathf.Abs(p.x - 120) < 4.5f) return "pier";
+      float x0 = Town.RX[0] - half, x1 = Town.RX[Town.RX.Length - 1] + half, z0 = Town.RZ[0] - half, z1 = Town.RZ[Town.RZ.Length - 1] + half;
+      if (p.x < x0 || p.x > x1 || p.z < z0 || p.z > z1) return "sand";
+      foreach (float x in Town.RX) if (Mathf.Abs(p.x - x) < half) return "road";
+      foreach (float z in Town.RZ) if (Mathf.Abs(p.z - z) < half) return "road";
+      var park = _x.Town.park;
+      if (p.x > park.xMin + 1 && p.x < park.xMax - 1 && p.z > park.yMin + 1 && p.z < park.yMax - 1) return "grass";
+      return "sidewalk";
     }
 
     /// <summary>Eye height with crouch and head bob, for the camera.</summary>

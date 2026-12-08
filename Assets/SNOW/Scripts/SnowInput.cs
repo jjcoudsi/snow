@@ -1,6 +1,6 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // One place that reads the keyboard and mouse (W2-10): every binding lives in
-// Assets/SNOW/Input/Snow.inputactions (map "Player"), one action per K key plus Fire, Aim, Look and
+// Assets/SNOW/Resources/Input/Snow.inputactions (map "Player"), one action per K key plus Fire, Aim, Look and
 // Scroll. Rebinding a key is an asset edit; call sites keep asking SnowInput by K.
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -11,7 +11,8 @@ namespace Snow
 
   public static class SnowInput
   {
-    public const string AssetPath = "Assets/SNOW/Input/Snow.inputactions";
+    /// <summary>Resources path of the bindings asset (Assets/SNOW/Resources/Input/Snow.inputactions).</summary>
+    public const string ResourcePath = "Input/Snow";
     const string MapName = "Player";
 
     static InputActionAsset _asset;
@@ -21,13 +22,11 @@ namespace Snow
     /// <summary>True once an actions asset is bound and enabled.</summary>
     public static bool Ready => _keys != null;
 
-    /// <summary>Binds and enables the "Player" map. A null asset falls back to <see cref="AssetPath"/> in the editor.</summary>
+    /// <summary>Binds and enables the "Player" map. A null asset loads <see cref="ResourcePath"/> (editor and player builds).</summary>
     public static void Init(InputActionAsset asset)
     {
-#if UNITY_EDITOR
-      if (asset == null) asset = UnityEditor.AssetDatabase.LoadAssetAtPath<InputActionAsset>(AssetPath);
-#endif
-      if (asset == null) { Debug.LogError("SNOW: no input actions asset (" + AssetPath + "); assign SnowGame.input."); return; }
+      if (asset == null) asset = Resources.Load<InputActionAsset>(ResourcePath);
+      if (asset == null) { Debug.LogError("SNOW: no input actions asset at Resources/" + ResourcePath + "; nothing will respond to keys."); return; }
       if (_asset == asset && Ready) return;
       Shutdown();
       var map = asset.FindActionMap(MapName, true);

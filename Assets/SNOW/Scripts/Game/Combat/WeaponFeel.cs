@@ -46,6 +46,7 @@ namespace Snow.Game
     public float FovKick => _fovKick.value.x;
 
     // view models
+    Vector3 _fistRest = new Vector3(0.16f, 0, 0);  // right fist at rest, fists-group local
     Transform _viewRoot, _pistol, _fists, _fistR, _handPack, _phoneModel, _brickModel, _cashModel, _muzzle, _flash;
     Light _muzzleLight;
     Transform[] _slotModels;
@@ -95,8 +96,11 @@ namespace Snow.Game
       var ml = new GameObject("muzzle light"); ml.transform.SetParent(_pistol, false); ml.transform.localPosition = new Vector3(0, 0.05f, 0.4f);
       _muzzleLight = ml.AddComponent<Light>(); _muzzleLight.type = LightType.Point; _muzzleLight.range = 6; _muzzleLight.color = Shapes.Hex("#ffcc66"); _muzzleLight.intensity = 8; _muzzleLight.enabled = false;
       _fists = Group("fists");
-      Shapes.Sphere(_fists, 0.075f, "#f2c49b", new Vector3(-0.18f, -0.02f, 0));
-      _fistR = Shapes.Sphere(_fists, 0.075f, "#f2c49b", new Vector3(0.16f, 0, 0)).transform;
+      if (!BuildArtFists())
+      {
+        Shapes.Sphere(_fists, 0.075f, "#f2c49b", new Vector3(-0.18f, -0.02f, 0));
+        _fistR = Shapes.Sphere(_fists, 0.075f, "#f2c49b", new Vector3(0.16f, 0, 0)).transform;
+      }
       _handPack = Group("six-pack"); Town.SixPack(_handPack, 3);
       _phoneModel = Group("phone"); Shapes.RBox(_phoneModel, 0.16f, 0.3f, 0.02f, 0.02f, "#111111", new Vector3(0, -0.15f, 0));
       _brickModel = Group("brick"); Shapes.RBox(_brickModel, 0.22f, 0.1f, 0.14f, 0.03f, "#f4f4f4", Vector3.zero);
@@ -111,6 +115,20 @@ namespace Snow.Game
     Transform Group(string name)
     {
       var g = new GameObject(name).transform; g.SetParent(_viewRoot, false); g.localScale = Vector3.one * 0.72f; g.gameObject.SetActive(false); return g;
+    }
+
+    /// <summary>Builds the fists from Resources/Art/FP_Fists (glove SN_ colour, SNX_sleeve / SNX_cuff from
+    /// SnowArt.DefaultSlot: the starter jacket). Spawned at the group origin, as authored (Tools/Blender/fp_fists.py).
+    /// False if the model or its HandR is missing.</summary>
+    bool BuildArtFists()
+    {
+      var art = SnowArt.Spawn("FP_Fists", _fists, Vector3.zero, 0, 1, false);
+      if (art == null) return false;
+      var hand = SnowArt.Find(art, "HandR");
+      if (hand == null) { Object.Destroy(art.gameObject); return false; }
+      _fistR = hand;
+      _fistRest = _fists.InverseTransformPoint(hand.position);
+      return true;
     }
 
     /// <summary>Builds the view model from Resources/Art/FP_Pistol. False if it isn't there.</summary>
@@ -361,7 +379,7 @@ namespace Snow.Game
       {
         var active = _slotModels[cb.Slot];
         PoseWeapon(active, _x.Motor.Speed, dt);
-        if (active == _fists) { active.localPosition = new Vector3(0, -0.2f, 0.4f) + _gunPos.value; _fistR.localPosition = new Vector3(0.16f, 0, cb.PunchT * 1.6f); }
+        if (active == _fists) { active.localPosition = new Vector3(0, -0.2f, 0.4f) + _gunPos.value; _fistR.position = _fists.TransformPoint(_fistRest + new Vector3(0, 0, cb.PunchT * 1.6f)); }
         if (active == _handPack || active == _brickModel || active == _cashModel) active.localRotation = Quaternion.Euler(-23 + _swayY, 23 + _swayX, 0);
       }
       bool flashing = _flashT > 0 && show == 0;
