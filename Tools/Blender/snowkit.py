@@ -22,7 +22,8 @@ ONLY = {s.strip() for s in os.environ.get("SNOW_ONLY", "").split(",") if s.strip
 # Art bible 6: (LOD0, LOD1) per asset class.
 BUDGETS = {"npc": (7000, 3000), "hat": (1200, 500), "gear": (1000, 400), "fp": (18000, None),
            "worldgun": (1200, 400), "small": (1500, 500), "body": (3000, 1000), "car": (9000, 3500),
-           "building": (20000, 6000), "palm": (2500, 900), "interior": (20000, 6000)}
+           "building": (20000, 6000), "palm": (2500, 900), "interior": (20000, 6000),
+           "landmark": (6000, 2000)}   # landmark LOD2 = 600 when LOD2 lands (TA-04)
 # Class by name when export() is not told: exact names first, then prefixes.
 _CLASS_BY_NAME = {"Prop_Car": "car", "Prop_Palm": "palm", "Char_Base": "npc", "Char_Big": "npc"}
 _CLASS_BY_PREFIX = (("Hat_", "hat"), ("FP_", "fp"), ("Bld_", "building"), ("Int_", "interior"))

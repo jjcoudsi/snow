@@ -36,3 +36,15 @@ Silhouette check: at 64 px every asset reads by its outline (fists, bed and door
 - Fountain and Hut keep a 6,000 cap: they have no bible class (landmark). The art-director should rule.
 - No LOD2 yet (TA-04).
 - Prop_Lamp and Prop_Bench are decimated at export (raw 3.4k/3.8k → 3k). They were not rebuilt; not in this task.
+
+## Review fixes (art-director, `M1-20.md`)
+| Fix | Asset | Change | Tris | Preview |
+|---|---|---|---|---|
+| F1 | FP_Fists | The thumb's last joint now wraps over the index tip, and a filler closes the curled-index hole (no dark socket from the camera). Knuckle bumps are 1.4× the finger radius (they were 1.08×). | 8,616 / 9,000 | `fp_fists_fp.png`, `fp_fists_side.png`, `fp_fists_punch.png` |
+| F2 | Int_MotelRoom | The "7" plate is 1.5× bigger (0.45×0.54). A second plate is now on the inside of the door, mirrored so it reads from inside. The outside 7 was mirrored before; that is fixed. Door casing tops now end inside the head trim, which removes the black corner artifacts. New view from the bed (~3 m): the 7 reads. | 6,776 / 8,000 | `int_motel_door.png` |
+| F3 | Prop_Hydrant | The dome now has 28 sides and 8 profile rings: smooth, no facets. | 1,490 / 1,500 | `prop_trash_hydrant.png` |
+| F4 | Int_MotelRoom | The curtains have 4 spaced, rounded vertical folds instead of flat boards. | (above) | `int_motel_door.png` |
+| F5 | Prop_FuneralCard | The band is charcoal `#2a2d35` (it was `#3a4256`, in the police band). | 640 | `int_funeral_card.png` |
+| F6 | Prop_Palm | Not done (optional). The palm has 74 tris of headroom; it needs a later pass. | – | – |
+
+`snowkit.BUDGETS` now has `"landmark": (6000, 2000)` (LOD2 is 600 once TA-04 lands). Prop_Fountain and Prop_Hut use this class in `props.py`; I did not re-export them. Re-exported: FP_Fists, Int_MotelRoom, Prop_FuneralCard, Prop_Hydrant. Their existing .meta files are kept.

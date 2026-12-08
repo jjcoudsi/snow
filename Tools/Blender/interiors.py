@@ -69,7 +69,7 @@ def build_motel_room():
     for x0, x1 in ((X0, DX - DW / 2 - 0.12), (DX + DW / 2 + 0.12, X1)):
         s.append(wall_box("bb_f", x0, x1, 0, 0.04, 0, 0.14, M["trim"]))
     for sx in (-1, 1):  # door casing
-        s.append(wall_box("dcase", DX + sx * DW / 2 - 0.12 * (sx < 0), DX + sx * DW / 2 + 0.12 * (sx > 0), -0.02, 0.06, 0, DH + 0.12, M["trim"]))
+        s.append(wall_box("dcase", DX + sx * DW / 2 - 0.12 * (sx < 0), DX + sx * DW / 2 + 0.12 * (sx > 0), -0.02, 0.06, 0, DH + 0.08, M["trim"]))  # ends inside the head (no coplanar top)
     s.append(wall_box("dhead", DX - DW / 2 - 0.12, DX + DW / 2 + 0.12, -0.02, 0.06, DH, DH + 0.12, M["trim"]))
     # window: frame, glass, sill, a mullion, curtains (cloth = blob) and the rod
     s += [wall_box("glass", WX - WW / 2, WX + WW / 2, -0.12, -0.08, WZ0, WZ1, M["glass"]),
@@ -81,7 +81,8 @@ def build_motel_room():
     s.append(cyl("rod", 0.025, WW + 0.9, (WX, 0.14, WZ1 + 0.22), M["brass"], axis="Y", verts=12, bevel=0.008))
     for sx in (-1, 1):
         cx = WX + sx * (WW / 2 + 0.1)
-        el = [("ellipsoid", (cx + k * 0.1 - 0.15, 0.16 + 0.03 * (k % 2), 1.55), 0.12, (0.65, 0.5, 6.4), (0, 0, 0)) for k in range(4)]
+        # 4 rounded vertical folds, spaced wider than they are thick so each one reads (bible: <= 5 repeats)
+        el = [("ellipsoid", (cx + k * 0.14 - 0.21, 0.15 + 0.06 * (k % 2), 1.55), 0.1, (0.75, 0.6, 7.7), (0, 0, 0)) for k in range(4)]
         s.append(blob("curtain", el, M["curtain"], res=0.03, voxel=0.035, target_tris=500))
     part("Shell", s, root)
     # ceiling light: flush dome
@@ -96,11 +97,13 @@ def build_motel_room():
     for ry, ky in ((-0.045, 0.0), (-0.155, -0.2)):   # inside and outside: rose on the face, knob on the rose
         d.append(sphere("knob", 0.06, (DX + DW / 2 - 0.2, ky, 1.05), M["brass"], segs=16, rings=10))
         d.append(cyl("rose", 0.07, 0.03, (DX + DW / 2 - 0.2, ry, 1.05), M["brass"], axis="X", verts=16, bevel=0.01))
-    d += [box("plate", (0.3, 0.04, 0.36), (DX, -0.16, 1.85), M["brass"], bevel=0.02, segs=2),
-          # the room number "7" as two chunky strokes (geometry, no text)
-          box("n7a", (0.2, 0.03, 0.05), (DX, -0.185, 1.97), M["door"], bevel=0.012, segs=2),
-          box("n7b", (0.05, 0.03, 0.26), (DX + 0.02, -0.185, 1.84), M["door"], bevel=0.012, segs=2, rot=(0, -22, 0)),
-          cyl("peep", 0.025, 0.2, (DX, -0.1, 1.62), M["brass"], axis="X", verts=12, bevel=0.006)]
+    # the room number "7" on a brass plate, outside and inside (readable from the bed), as two chunky strokes
+    # (geometry, no text). The viewer's right is +X outside and -X inside, so the inside 7 is mirrored in X.
+    for py, ny, sx in ((-0.16, -0.185, 1), (0.01, 0.035, -1)):
+        d += [box("plate", (0.45, 0.04, 0.54), (DX, py, 1.85), M["brass"], bevel=0.025, segs=2),
+              box("n7a", (0.3, 0.03, 0.075), (DX, ny, 2.03), M["door"], bevel=0.015, segs=2),
+              box("n7b", (0.075, 0.03, 0.39), (DX + sx * 0.045, ny, 1.83), M["door"], bevel=0.015, segs=2, rot=(0, sx * 22, 0))]
+    d.append(cyl("peep", 0.025, 0.2, (DX, -0.1, 1.5), M["brass"], axis="X", verts=12, bevel=0.006))
     part("Door", d, root, pivot=(hx, -0.1, 0))
     empty("Spawn", (0.0, 1.2, 0), root)            # just inside the door; face +Y (into the room)
     empty("BedSpot", (2.55, 2.6, 0), root)         # Prop_MotelBed, head to the back wall (yaw 0)
@@ -157,7 +160,7 @@ def build_nightstand():
     return root
 
 def build_card():
-    paper = mat("#f7f1e6", smooth=0.2); band = mat("#3a4256", smooth=0.2); seal = mat("#d9b44a", metal=0.8, smooth=0.6)
+    paper = mat("#f7f1e6", smooth=0.2); band = mat("#2a2d35", smooth=0.2); seal = mat("#d9b44a", metal=0.8, smooth=0.6)  # band: charcoal, navy is police-only
     root = empty("Prop_FuneralCard")
     c = []
     def on_leaf(y, ang, dz):
@@ -346,6 +349,8 @@ def renders():
     lo = bpy.data.objects.new("roomlight", sun); bpy.context.collection.objects.link(lo); lo.location = (1.3, 2.0, 2.6)
     render(os.path.join(PREV, "int_motel_room.png"), (0.1, 0.25, 1.75), (2.0, 3.0, 0.8), lens=18)
     render(os.path.join(PREV, "int_motel_room2.png"), (3.3, 0.45, 1.9), (0.0, 2.6, 0.9), lens=18)
+    # from the bed (about 3 m) toward the door: the inside "7" plate must read
+    render(os.path.join(PREV, "int_motel_door.png"), (2.2, 2.9, 1.6), (0.0, 0.0, 1.5), lens=24)
     # the motel props on their own, outside, for silhouette and bevel checks
     reset(); ground()
     for nm, loc, rz in (("Prop_MotelBed", (0, 0.6, 0), -15), ("Prop_Nightstand", (-1.75, 1.4, 0), 0),

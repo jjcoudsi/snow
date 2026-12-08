@@ -251,8 +251,9 @@ def build_hydrant():
     # art bible 6: small prop 1,500. Flange, barrel, collar and bonnet are one lathe; the nozzles are short
     # chamfered lathes swung onto their axes
     o = [lathe("y_main", [(0.19, 0.0), (0.21, 0.02), (0.21, 0.07), (0.19, 0.09), (0.15, 0.1), (0.135, 0.58),
-                          (0.18, 0.59), (0.19, 0.61), (0.19, 0.66), (0.165, 0.68), (0.15, 0.75), (0.1, 0.81), (0, 0.83)],
-               [red, cap], verts=24, band=[0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0]),
+                          (0.18, 0.59), (0.19, 0.61), (0.19, 0.66), (0.165, 0.68), (0.162, 0.71), (0.152, 0.74),
+                          (0.135, 0.77), (0.11, 0.795), (0.078, 0.813), (0.04, 0.824), (0, 0.827)],
+               [red, cap], verts=28, band=[0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]),
          cyl("y_nut", 0.055, 0.09, (0, 0, 0.84), cap, verts=6, bevel=0.012, segs=2)]
     def nozzle(nm, ctr, ax, r, rc, L):
         c, a = Vector(ctr), Vector(ax)
@@ -356,9 +357,9 @@ def build_sixpack(product=None):
     return root
 
 # (name, builder, art bible 6 class or explicit LOD0 cap, build a LOD1?)
-# Fountain and Hut are town landmarks with no bible class yet: they keep a 6,000 cap until the art-director rules.
+# Fountain and Hut are town landmarks (art-director ruling, M1-20 review: landmark class 6,000 / 2,000 / 600).
 PROPS = [("Prop_Car", build_car, "car", True), ("Prop_Palm", build_palm, "palm", True), ("Prop_Lamp", build_lamp, "body", False),
-         ("Prop_Fountain", build_fountain, 6000, False), ("Prop_Hut", build_hut, 6000, False), ("Prop_Bench", build_bench, "body", False),
+         ("Prop_Fountain", build_fountain, "landmark", False), ("Prop_Hut", build_hut, "landmark", False), ("Prop_Bench", build_bench, "body", False),
          ("Prop_Trash", build_trash, "small", True), ("Prop_Hydrant", build_hydrant, "small", True),
          ("Prop_VendingMachine", build_vending, "body", True), ("Prop_SixPack", build_sixpack, "small", True),
          ("Prop_SixPack_StreetCut", lambda: build_sixpack("StreetCut"), "small", True),

@@ -36,10 +36,14 @@ def fist_elems(s):
         y = -0.036 + (0.004 if i == 3 else 0)
         e.append(capsule_el((X(0.022), y + 0.006, z), (X(-0.022), y, z), r))                  # first joint row
         e.append(capsule_el((X(-0.022), y, z), (X(-0.03), y + 0.03, z - 0.002), r * 0.95))   # tucked under
-        e.append(("ball", (X(0.026), y + 0.014, z), r * 1.08))                                # knuckle
+        e.append(("ball", (X(0.029), y + 0.012, z), r * 1.4))                                 # knuckle (big: reads in FP)
     # thumb: from the palm heel, forward across the index and middle fingers on the palm side
     e.append(capsule_el((X(-0.036), 0.03, -0.012), (X(-0.04), -0.008, 0.008), 0.015))
     e.append(capsule_el((X(-0.04), -0.008, 0.008), (X(-0.016), -0.042, 0.016), 0.013))
+    # plug the curled-index tunnel on top (it read as a dark socket from the camera): the thumb's last joint
+    # wraps over the index tip, and a filler closes the gap behind it
+    e.append(capsule_el((X(-0.016), -0.042, 0.016), (X(0.006), -0.034, 0.036), 0.012))
+    e.append(("ellipsoid", (X(-0.012), -0.018, 0.034), 0.017, (1.3, 1.4, 0.9), (0, 0, 0)))
     e.append(capsule_el((X(0.0), 0.04, -0.004), (X(0.004), 0.075, -0.01), 0.032))             # wrist
     out = []
     for el in e:   # scale every element by K about the fist centre
