@@ -69,6 +69,9 @@ namespace Snow.Sim.Tests.Core
       var s = GameState.NewGame(1UL, null);
       foreach (var f in typeof(GameState).GetFields(BindingFlags.Public | BindingFlags.Instance))
         if (!f.FieldType.IsValueType) Assert.That(f.GetValue(s), Is.Not.Null, "GameState." + f.Name);
+      Assert.That(s.Customers.Regulars, Is.Not.Null, "CustomersState.Regulars");
+      foreach (var f in typeof(CustomersState).GetFields(BindingFlags.Public | BindingFlags.Instance))
+        if (!f.FieldType.IsValueType && f.FieldType != typeof(string)) Assert.That(f.GetValue(s.Customers), Is.Not.Null, "CustomersState." + f.Name);
       foreach (var f in typeof(PlayerState).GetFields(BindingFlags.Public | BindingFlags.Instance))
         if (!f.FieldType.IsValueType && f.FieldType != typeof(string)) Assert.That(f.GetValue(s.Player(0)), Is.Not.Null, "PlayerState." + f.Name);
     }

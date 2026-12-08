@@ -272,7 +272,7 @@ namespace Snow.Sim.Tests.Save
     }
 
     [Test]
-    public void FixtureV1LoadsAndResavesIdentically()
+    public void FrozenFixtureV1LoadsKeepsValuesAndResavesIdempotently()
     {
       string path = FixturePath("save_v1.json");
       // Frozen: written once by this build (schema 1). Never regenerate; a schema bump adds save_v2.json.
@@ -281,7 +281,49 @@ namespace Snow.Sim.Tests.Save
       LoadResult r = LoadOk(text);
       Assert.That(r.Data.SchemaVersion, Is.EqualTo(1));
       Assert.That(r.Data.Label, Is.EqualTo("Day 2 · 14:25 · $1,234"));
-      Assert.That(Save(r.Data.State, r.Data.Label), Is.EqualTo(text));
+      // Fields added since the fixture load as defaults, so the re-save may grow; it must keep every value
+      // the fixture had and be stable from then on.
+      string resaved = Save(r.Data.State, r.Data.Label);
+      Assert.That(Save(LoadOk(resaved).Data.State, r.Data.Label), Is.EqualTo(resaved));
+      JsonNode before = JsonReader.ParseOrNull(text), after = JsonReader.ParseOrNull(resaved);
+      foreach (string key in new[] { "rng", "clock", "state", "playSeconds", "label", "gameVersion" })
+        AssertSubset(before[key], after[key], key);
+    }
+
+    /// <summary>Exact bytes of today's shape. After a deliberate field change, regenerate with
+    /// SNOW_UPDATE_GOLDEN=1 dotnet test tests/Snow.sln -c Release --filter Name=GoldenMatchesCurrentShape
+    /// and review the diff. The frozen v1 fixture is never regenerated.</summary>
+    [Test]
+    public void GoldenMatchesCurrentShape()
+    {
+      string path = FixturePath("save_golden.json");
+      string now = Save(BusyState(), "Day 2 · 14:25 · $1,234");
+      if (Environment.GetEnvironmentVariable("SNOW_UPDATE_GOLDEN") == "1")
+      {
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        File.WriteAllText(path, now, new UTF8Encoding(false));
+      }
+      Assert.That(File.Exists(path), Is.True, "missing golden: run with SNOW_UPDATE_GOLDEN=1 (see summary)");
+      string golden = File.ReadAllText(path, new UTF8Encoding(false)).Replace("\r\n", "\n");
+      Assert.That(now, Is.EqualTo(golden), "save shape changed: if intended, regenerate the golden (see summary)");
+    }
+
+    /// <summary>Every key and value in <paramref name="a"/> exists, equal, in <paramref name="b"/>.</summary>
+    static void AssertSubset(JsonNode a, JsonNode b, string path)
+    {
+      if (a.IsObject)
+      {
+        Assert.That(b.IsObject, Is.True, path);
+        for (int i = 0; i < a.Count; i++) AssertSubset(a.ValueAt(i), b[a.KeyAt(i)], path + "." + a.KeyAt(i));
+        return;
+      }
+      if (a.IsArray)
+      {
+        Assert.That(b.IsArray && b.Count == a.Count, Is.True, path);
+        for (int i = 0; i < a.Count; i++) AssertSubset(a[i], b[i], path + "[" + i + "]");
+        return;
+      }
+      Assert.That(JsonNode.DeepEquals(a, b), Is.True, path + ": " + a.ToJson() + " vs " + b.ToJson());
     }
   }
 

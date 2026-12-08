@@ -1,0 +1,5 @@
+<!-- Keeps every type and field of Snow.Sim through IL2CPP managed code stripping: the save codec
+     (Sim/Save/StateJson.cs) reads and writes GameState by reflecting over public fields (ARCHITECTURE §6). -->
+<linker>
+  <assembly fullname="Snow.Sim" preserve="all" />
+</linker>
