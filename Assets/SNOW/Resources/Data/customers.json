@@ -21,7 +21,9 @@
     ],
     "riskyBuyerMul": 0.5,
     "riskyPriceBonusMin": 0.3,
-    "riskyPriceBonusMax": 0.5
+    "riskyPriceBonusMax": 0.5,
+    "_riskyRiskTypeMul": "GAME_PLAN 8.1 says risky zones get 'more robbers/callers' with no number; 1.5 is provisional (systems-designer, M1-06 review), tune with the street bench",
+    "riskyRiskTypeMul": 1.5
   },
   "haggle": {
     "_src": "GAME_PLAN 8.1, D18",
@@ -42,7 +44,8 @@
       "id": "buyer",
       "share": 0.65,
       "tells": [
-        "relaxed"
+        "relaxed",
+        "friendly_nod"
       ],
       "r50Offset": 0.0,
       "counters": false
@@ -52,7 +55,8 @@
       "id": "haggler",
       "share": 0.2,
       "tells": [
-        "counting_coins"
+        "counting_coins",
+        "sighs_at_price"
       ],
       "r50Offset": -0.1,
       "counters": true
@@ -76,7 +80,8 @@
       "id": "caller",
       "share": 0.07,
       "tells": [
-        "phone_out"
+        "phone_out",
+        "asks_your_name"
       ],
       "knownMul": 2.0,
       "dialSec": 3.0,

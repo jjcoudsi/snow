@@ -309,6 +309,8 @@ Never touched: clean cash, the stash, the pistol and its ammo, the save. Orders 
 
 - **Meter 100 → that cop stops you.** Comply (stand still) → 1.6 s search (find chance 5.2). Walk > 4 m or sprint off → fleeing → ★1.
 - **Hearing:** gunshot 40 m, punch/fight 12 m, sprint 5 m; each wall in between halves it; 0.3-0.6 s reaction → the cop goes to **Investigate** the spot. Hearing alone never adds a star.
+- An **investigating** cop's meter does not decay while he investigates; the investigation ends after at most 20 s (`hearing.investigateMaxSec`), so the meter can't hold forever.
+- **Recognition** is flat **30·K/s** (not scaled by distance) while you are inside its range (6 + 14K m) and cone, up to 100·K.
 
 ### 9.2 Stars [M1: 1-3, M2: 4-5]
 Stars only go up to a **floor** (`W = max(W, floor)`), capped at **3 in M1**. Every gain shows its reason as a chip and a sound ("Seen dealing ★").
@@ -332,17 +334,18 @@ Stars only go up to a **floor** (`W = max(W, floor)`), capped at **3 in M1**. Ev
 | Modifier | × | M |
 |---|---|---|
 | farther than the search radius from the LKP | 1.5 | M1 |
-| in an alley volume | 1.3 | M1 |
+| in an alley volume | 1.5 | M1 |
 | in an interior via door-hide (only if no cop saw you go in) | 1.6 | M1 |
-| crouched and still | 1.2 | M1 |
+| crouched and still | 1.3 | M1 |
 | sprinting | 0.7 | M1 |
 | an unseeing cop within 10 m | 0.5 | M1 |
 | clothes change unseen | one-off E += 0.4·T | M1 |
 | crowd of ≥ 3 civilians within 4 m | 1.25 | M2 |
 | car swap unseen | one-off E += 0.3·T | M3 |
 
-- **Re-sighted** (a cop sees you for 0.5 s, or instantly within 8 m): **E halves** (not to zero), stars stay. Example at ★3 hiding indoors 50 m from the LKP: ~23 s to 0 stars; standing in the open ~56 s.
-- These values are **provisional until EscapeLab** (M1-14) reports; systems-designer tunes `police.json` from it.
+- **Re-sighted** (a cop sees you for 0.5 s, or instantly within 8 m): **E halves** (not to zero), stars stay. Staying where you broke line of sight never works (cops go to the LKP and re-sight you), so the HUD/tutorial says "get away from the ghost".
+- **Example at ★3, measured by EscapeLab (M1-14), median seconds from the chase start to 0 stars:** door-hide ~51 s, alley crouched ~52 s, run beyond the search radius and stand ~57 s, keep sprinting ~70 s (p90 72-80 s). All inside the 30-90 s target; Known 0.9 roughly doubles it.
+- Tuned from EscapeLab (docs/studio/wave3/M1-14.md). If playtests call ★3 slow, the fallback is T = 8/14/22 (about −7 to −11 s at every percentile).
 
 ### 9.4 Known (the Lookout Sheet) [M1]
 - On stars reaching 0: `K = max(K, 0.3 + 0.2·W_peak)` → 0.5 / 0.7 / 0.9.
