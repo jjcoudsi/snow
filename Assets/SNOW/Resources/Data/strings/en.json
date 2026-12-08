@@ -367,6 +367,7 @@
   "chip.fled": "Ran from a search",
   "chip.resisted": "Resisted a search",
   "chip.punch": "Punching",
+  "chip.hitCivilian": "Hit a bystander",
   "chip.resistArrest": "Resisting arrest",
   "chip.aimCop": "Aimed at a cop",
   "chip.shotsFired": "Shots fired",
