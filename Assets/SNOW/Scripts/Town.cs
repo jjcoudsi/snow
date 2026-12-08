@@ -357,11 +357,15 @@ namespace Snow
     }
 
     /// <summary>A Snowcap six-pack: blue cans in a carrier, pink caps mark the special ones.</summary>
-    public static Transform SixPack(Transform parent, int specials)
+    public static Transform SixPack(Transform parent, int specials) { return SixPack(parent, specials, null); }
+
+    /// <summary>As above; productId (e.g. "street_cut") picks the Prop_SixPack_StreetCut variant when it exists (M1-20).</summary>
+    public static Transform SixPack(Transform parent, int specials, string productId)
     {
       var g = new GameObject("six-pack").transform; g.SetParent(parent, false);
       // the primitive pack already sits on y = 0 (carrier base), like the model: no offset needed
-      var art = SnowArt.Spawn("Prop_SixPack", g, Vector3.zero);
+      string variant = productId != null ? "Prop_SixPack_" + Pascal(productId) : null;
+      var art = variant != null && SnowArt.Has(variant) ? SnowArt.Spawn(variant, g, Vector3.zero) : SnowArt.Spawn("Prop_SixPack", g, Vector3.zero);
       if (art != null)
       {
         if (specials > 0)
@@ -390,6 +394,15 @@ namespace Snow
       }
       Shapes.RBox(g, 0.36f, 0.05f, 0.03f, 0.01f, "#1d559c", new Vector3(0, 0.2f, 0));
       return g;
+    }
+
+    /// <summary>"street_cut" → "StreetCut".</summary>
+    static string Pascal(string id)
+    {
+      var sb = new System.Text.StringBuilder(id.Length);
+      bool up = true;
+      foreach (char ch in id) { if (ch == '_') { up = true; continue; } sb.Append(up ? char.ToUpperInvariant(ch) : ch); up = false; }
+      return sb.ToString();
     }
 
     /// <summary>Index n of the nearest "Can&lt;n&gt;" (or "Can&lt;n&gt;_LOD1") ancestor of t below stop, or -1.</summary>

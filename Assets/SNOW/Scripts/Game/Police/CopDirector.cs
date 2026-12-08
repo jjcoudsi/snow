@@ -1,0 +1,305 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// W2-09: the police on the Unity side (from SnowGame.Play.cs). The rules (suspicion, wanted, stop and
+// search, backup, who is hostile) live in Sim/Police (PoliceRules, legacy mode). This class owns the
+// cop models and their movement, fills each cop's perception (Sees / ClearLine raycasts) for the rules,
+// spawns patrols, backup and raid squads, and lets hostile cops shoot.
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Snow.Game
+{
+  using Snow.Sim;
+  using Snow.Sim.Police;
+
+  /// <summary>One cop in the world. Mode lives in the Sim record; position and looks live here.</summary>
+  public sealed class CopAgent
+  {
+    public int Id;
+    public CopRecord Rec;
+    public Person Model;
+    public Vector3 Pos, Target, RaidTo;
+    public float Yaw, Hp, FireT, DownT, Flank, Fall, Flinch, FlinchYaw;
+    public bool Tumbling;
+    public CopMode LastMode;
+    public CopMode Mode => Rec.Mode;
+    public bool Down => Rec.Mode == CopMode.Down;
+  }
+
+  public sealed class CopDirector
+  {
+    GameContext _x;
+    public readonly List<CopAgent> Agents = new List<CopAgent>();
+    readonly List<Vector3> _opts = new List<Vector3>();
+    static readonly PersonLook COP = new PersonLook { name = "cop", shirt = "#3b4f84", hat = "police", badge = true, gun = true };
+
+    public void Init(GameContext ctx) { _x = ctx; }
+
+    SimHost Sim => _x.Sim;
+
+    // ---- spawning -------------------------------------------------------------------------------
+
+    /// <summary>Removes every cop model (the Sim list is reset by the police rules / new game).</summary>
+    public void Clear()
+    {
+      foreach (var c in Agents) if (c.Model != null) Object.Destroy(c.Model.gameObject);
+      Agents.Clear();
+    }
+
+    /// <summary>Morning patrols: copsStart + copsPerDay per day after the first, capped at copMax.</summary>
+    public void SpawnPatrols()
+    {
+      Clear();
+      Sim.Police.Cops.Clear();
+      var C = _x.C; var nodes = _x.Town.nodes;
+      int n = Mathf.Min(C.copMax, Mathf.FloorToInt(C.copsStart + (Sim.Clock.Day - 1) * C.copsPerDay));
+      for (int k = 0; k < n; k++) Spawn(nodes[(k * 13 + 5) % nodes.Count], CopMode.Patrol, -1);
+    }
+
+    /// <summary>Adds a cop. id &lt; 0: a new Sim record; else the record already exists (raid squads).</summary>
+    public CopAgent Spawn(Vector3 at, CopMode mode, int id)
+    {
+      var p = new Vector3(at.x, 0, at.z);
+      CopRecord rec = id >= 0 ? Sim.Police.Cop(id) : null;
+      if (rec == null)
+      {
+        if (id < 0) id = Sim.State.World.AllocateId();
+        rec = Sim.Police.AddCop(id, GameContext.ToSim(p), mode);
+      }
+      var c = new CopAgent
+      {
+        Id = id, Rec = rec, Pos = p, Hp = _x.C.copHealth, FireT = 1 + _x.Rng(), Flank = (_x.Rng() - 0.5f) * 8,
+        Model = Person.Make(_x.Dynamic, COP), LastMode = rec.Mode,
+      };
+      c.Target = NextNode(c);
+      Agents.Add(c);
+      return c;
+    }
+
+    /// <summary>The raid squad the Sim just created: models at the door, each walking to its spot.</summary>
+    public void SpawnSquad()
+    {
+      var raid = Sim.Raids.Active; if (raid == null) return;
+      var pd = _x.Town.buildings["police"];
+      var spot = _x.View.SpotPos(raid.StashId);
+      var ids = Sim.SpawnSquad(pd.door + new Vector3(0, 0, pd.outward), spot);
+      for (int k = 0; k < ids.Count; k++)
+      {
+        var rec = Sim.Police.Cop(ids[k]); if (rec == null) continue;
+        var c = Spawn(GameContext.ToUnity(rec.Pos), CopMode.Raid, ids[k]);
+        c.RaidTo = GameContext.ToUnity(raid.Targets[k]);
+      }
+    }
+
+    /// <summary>Removes the models of cops the Sim dropped (raid squads going home).</summary>
+    public void Despawn(IReadOnlyList<int> ids)
+    {
+      for (int i = Agents.Count - 1; i >= 0; i--)
+        if (Contains(ids, Agents[i].Id)) { if (Agents[i].Model != null) Object.Destroy(Agents[i].Model.gameObject); Agents.RemoveAt(i); }
+    }
+
+    static bool Contains(IReadOnlyList<int> ids, int id) { for (int i = 0; i < ids.Count; i++) if (ids[i] == id) return true; return false; }
+
+    Vector3 NextNode(CopAgent c)
+    {
+      _opts.Clear();
+      foreach (var n in _x.Town.nodes)
+      {
+        float d = Vector3.Distance(n, c.Pos);
+        if (d > 2 && d < 47 && (Mathf.Abs(n.x - c.Pos.x) < 0.5f || Mathf.Abs(n.z - c.Pos.z) < 0.5f) && !_x.LineBlocked(c.Pos, n)) _opts.Add(n);
+      }
+      var list = _opts.Count > 0 ? _opts : _x.Town.nodes;
+      return list[Mathf.Min(list.Count - 1, (int)(_x.Rng() * list.Count))];
+    }
+
+    // ---- perception and rules -------------------------------------------------------------------
+
+    /// <summary>Today's CopSees: in range, inside the cone (or within 3 m), nothing in the way.</summary>
+    bool CopSees(CopAgent c, Vector3 p) => InView(c, p) && !_x.LineBlocked(c.Pos, p);
+
+    /// <summary>Range and cone only (no raycast).</summary>
+    bool InView(CopAgent c, Vector3 p)
+    {
+      var C = _x.C;
+      Vector3 d = p - c.Pos; d.y = 0; float dist = d.magnitude;
+      if (dist > C.copSight) return false;
+      float a = Mathf.DeltaAngle(c.Yaw * Mathf.Rad2Deg, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg);
+      return Mathf.Abs(a) <= C.copFov || dist <= 3;
+    }
+
+    /// <summary>Writes Pos, Sees and ClearLine into every cop record (the Sim cannot raycast).</summary>
+    public void FillPerception()
+    {
+      Vector3 p = _x.Motor.Pos;
+      foreach (var c in Agents)
+      {
+        c.Rec.Pos = GameContext.ToSim(c.Pos);
+        if (c.Down) { c.Rec.Sees = false; c.Rec.ClearLine = false; continue; }
+        c.Rec.ClearLine = !_x.LineBlocked(c.Pos, p);
+        c.Rec.Sees = c.Rec.ClearLine && InView(c, p);
+        c.Rec.Facing = new V2(Mathf.Sin(c.Yaw), Mathf.Cos(c.Yaw));
+      }
+    }
+
+    public PolicePlayerInput PlayerInput()
+    {
+      int slot = _x.Combat.Slot;
+      return new PolicePlayerInput
+      {
+        Pos = GameContext.ToSim(_x.Motor.Pos),
+        HasProduct = Sim.Bag.CarryingProduct,
+        Sprinting = _x.Motor.Sprinting,
+        ProductInHand = slot == 2 || slot == 3,
+        GunInHand = slot == 0,
+        Crouched = _x.Motor.Crouch > 0.5f,
+      };
+    }
+
+    public void ReportCrime(CrimeKind kind, int victimCopId)
+    {
+      FillPerception();
+      var p = PlayerInput();
+      Sim.Law.ReportCrime(Sim.Police, kind, p, Sim.Events, victimCopId);
+    }
+
+    /// <summary>A deal happened in view of the street. True if a cop saw it.</summary>
+    public bool ReportDeal()
+    {
+      FillPerception();
+      var p = PlayerInput();
+      return Sim.Law.ReportDeal(Sim.Police, p, Sim.Events);
+    }
+
+    public void Downed(CopAgent c)
+    {
+      Sim.Law.CopDowned(Sim.Police, c.Id, Sim.Events);
+      c.DownT = 0;
+    }
+
+    /// <summary>One fixed tick of the police rules; acts on a finished stop and on backup.</summary>
+    public void FixedTick(float dt)
+    {
+      FillPerception();
+      var p = PlayerInput();
+      var r = Sim.Law.Tick(Sim.Police, dt, p, Sim.Events);
+      if (r.StopDue) ResolveStop();
+      if (r.SpawnBackup) SpawnBackup();
+    }
+
+    void ResolveStop()
+    {
+      bool found = Sim.ResolveStop(_x.Motor.Pos);
+      if (found)
+      {
+        _x.Hud.Note("They found the special cans. Seized. Strike " + Sim.Story.Strikes + "/" + Sim.Legacy.Strikes + ".", Palette.Alert);
+        _x.Sfx.Play("searchFound");
+      }
+      else
+      {
+        _x.Hud.NoteId(PoliceText.SearchClean, Palette.Good);
+        _x.Sfx.Play("searchClean");
+      }
+    }
+
+    /// <summary>Backup arrives close by (28-50 m from the player) when the fight thins out.</summary>
+    void SpawnBackup()
+    {
+      var t = Sim.Law.Tuning; Vector3 pos = _x.Motor.Pos;
+      _opts.Clear();
+      foreach (var n in _x.Town.nodes) { float d = Vector3.Distance(n, pos); if (d > t.BackupMinDist && d < t.BackupMaxDist) _opts.Add(n); }
+      Vector3 at = _opts.Count > 0 ? _opts[Sim.State.Rng.Police.NextInt(_opts.Count)] : _x.Town.buildings["police"].door;
+      Spawn(at, CopMode.Hostile, -1);
+    }
+
+    /// <summary>Any cop that is up within r metres of p.</summary>
+    public bool CopNear(Vector3 p, float r)
+    {
+      foreach (var c in Agents) if (!c.Down && Vector3.Distance(c.Pos, p) < r) return true;
+      return false;
+    }
+
+    public CopAgent Searcher()
+    {
+      CopAgent s = null;
+      foreach (var c in Agents) if (c.Mode == CopMode.Search) s = c;
+      return s;
+    }
+
+    // ---- per frame ------------------------------------------------------------------------------
+
+    /// <summary>Movement, firing, flinch and fall for every cop (today's UpdateCops).</summary>
+    public void Tick(float dt)
+    {
+      var C = _x.C; Vector3 pos = _x.Motor.Pos;
+      for (int i = Agents.Count - 1; i >= 0; i--)
+      {
+        var c = Agents[i]; var m = c.Model; float sp = 0;
+        if (c.Mode == CopMode.Patrol && c.LastMode != CopMode.Patrol) c.Target = NextNode(c); // stood down: back to the beat
+        c.LastMode = c.Mode;
+        if (c.Down)
+        {
+          c.DownT += dt;
+          if (!c.Tumbling) { c.Fall = Mathf.Min(90, c.Fall + dt * 340); m.transform.position = c.Pos + Vector3.up * 0.25f; m.transform.rotation = Quaternion.Euler(-c.Fall, c.Yaw * Mathf.Rad2Deg, 0); }
+          if (c.DownT > 10) { Object.Destroy(m.gameObject); Sim.Police.RemoveCop(c.Id); Agents.RemoveAt(i); }
+          continue;
+        }
+        Vector3 tgt = c.Pos; float speed = C.copWalk; bool move = true;
+        m.aiming = false;
+        switch (c.Mode)
+        {
+          case CopMode.Patrol: tgt = c.Target; if (Vector3.Distance(tgt, c.Pos) < 0.6f) c.Target = NextNode(c); break;
+          case CopMode.Search: tgt = pos; speed = C.copRun * 0.8f; break;
+          case CopMode.Raid: tgt = c.RaidTo; speed = C.copRun * 0.7f; break;
+          case CopMode.Hostile:
+            {
+              float d = Vector3.Distance(pos, c.Pos);
+              bool sees = CopSees(c, pos) || (d < 25 && !_x.LineBlocked(c.Pos, pos));
+              if (sees && d < 16)
+              {
+                move = false; c.Yaw = Mathf.Atan2(pos.x - c.Pos.x, pos.z - c.Pos.z); m.aiming = true;
+                c.FireT -= dt; if (c.FireT <= 0) { CopFire(c, d); c.FireT = C.copFireRate * (0.7f + _x.Rng() * 0.6f); }
+              }
+              else { tgt = pos + new Vector3(c.Flank, 0, -c.Flank * 0.6f); speed = C.copRun; }
+              break;
+            }
+          default: move = false; break;
+        }
+        if (move)
+        {
+          Vector3 dv = tgt - c.Pos; dv.y = 0; float d = dv.magnitude;
+          if (d > 0.3f)
+          {
+            float step = Mathf.Min(d, speed * dt);
+            Vector3 mx = new Vector3(dv.x / d * step, 0, 0), mz = new Vector3(0, 0, dv.z / d * step);
+            if (!_x.Blocked(c.Pos + mx, 0.35f)) c.Pos += mx; else if (!_x.Blocked(c.Pos + new Vector3(0, 0, Mathf.Sign(dv.z + 0.001f) * speed * dt), 0.35f)) c.Pos += new Vector3(0, 0, Mathf.Sign(dv.z + 0.001f) * speed * dt);
+            if (!_x.Blocked(c.Pos + mz, 0.35f)) c.Pos += mz; else if (!_x.Blocked(c.Pos + new Vector3(Mathf.Sign(dv.x + 0.001f) * speed * dt, 0, 0), 0.35f)) c.Pos += new Vector3(Mathf.Sign(dv.x + 0.001f) * speed * dt, 0, 0);
+            c.Yaw = Mathf.Atan2(dv.x, dv.z); sp = speed;
+          }
+        }
+        c.Rec.Pos = GameContext.ToSim(c.Pos);
+        c.Flinch = Mathf.Max(0, c.Flinch - dt * 4f);
+        float fl = Mathf.Min(1f, c.Flinch);
+        m.transform.position = c.Pos + Vector3.up * 0.25f; m.transform.rotation = Quaternion.Euler(-fl * C.copFlinchPitch, c.Yaw * Mathf.Rad2Deg + fl * c.FlinchYaw, fl * 8f);
+        m.Animate(sp * (c.Flinch > 0.3f ? 0.3f : 1f), dt);
+      }
+    }
+
+    void CopFire(CopAgent c, float d)
+    {
+      var C = _x.C; var rng = Sim.State.Rng.Combat; var cam = _x.Cam; Vector3 pos = _x.Motor.Pos;
+      float moving = _x.Motor.Speed;
+      float chance = Mathf.Max(0.08f, C.copAccuracy - d * 0.012f - (moving > 5 ? 0.22f : moving > 2 ? 0.1f : 0) - _x.Motor.Crouch * 0.1f);
+      _x.Sfx.PlayAt("copShot", c.Pos + Vector3.up * 1.4f);
+      _x.Fx.Tracer(c.Pos + Vector3.up * 1.4f, pos + new Vector3((_x.Rng() - 0.5f) * 1.5f, 1.2f, (_x.Rng() - 0.5f) * 1.5f), "#ffe08a");
+      if (rng.Next01() < chance) _x.Combat.TakeHit(C.copDamage);
+      else if (_x.Rng() < 0.6f) _x.Sfx.PlayAt("nearMiss", cam.transform.position + cam.transform.right * (_x.Rng() - 0.5f) * 2f);
+    }
+
+    /// <summary>Nearest hostile cop to p, or null.</summary>
+    public CopAgent NearestHostile(Vector3 p)
+    {
+      CopAgent best = null; float bd = float.MaxValue;
+      foreach (var c in Agents) if (c.Mode == CopMode.Hostile) { float d = Vector3.Distance(c.Pos, p); if (d < bd) { bd = d; best = c; } }
+      return best;
+    }
+  }
+}

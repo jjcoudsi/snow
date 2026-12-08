@@ -1,0 +1,277 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// W2-09: what the world looks like (from SnowGame.cs): lighting, the town, the interaction spots and
+// drops with their people, customer models for open orders (driven by OrderAdded/OrderClosed events),
+// bench stock, the job marker, swaying palms, the sea, the day's light and the dark "mood" shift,
+// plus the music/ambience state calls (M1-19). Reads the Sim; changes nothing in it.
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Snow.Game
+{
+  using Snow.Sim;
+  using Snow.Sim.Story;
+
+  public sealed class WorldView
+  {
+    GameContext _x;
+    Light _sun;
+    Transform _marker;
+    public readonly List<Spot> Spots = new List<Spot>();
+    public readonly List<Drop> Drops = new List<Drop>();
+    readonly Dictionary<int, Person> _orderModels = new Dictionary<int, Person>();
+    int _benchKey = int.MinValue;
+    float _lostMusicT;
+
+    /// <summary>How dark the world is right now (fights, searches, raids), 0..1.</summary>
+    public float Intensity;
+
+    static readonly string[] CUSTOMER_IDS = { "brenda", "lil_tony", "gus", "dr_feld", "skater_jo", "mrs_pham", "chad", "old_walt" };
+    static readonly PersonLook[] CUSTOMERS = {
+      new PersonLook { name = "Brenda", shirt = "#ff7f6e", hat = "bun" }, new PersonLook { name = "Lil Tony", shirt = "#6ec6ff", hat = "cap" },
+      new PersonLook { name = "Gus", shirt = "#9bd36a", big = true }, new PersonLook { name = "Dr. Feld", shirt = "#ffffff", hat = "shades" },
+      new PersonLook { name = "Skater Jo", shirt = "#ffcf4a", hat = "beanie" }, new PersonLook { name = "Mrs. Pham", shirt = "#c79bff", hat = "bun" },
+      new PersonLook { name = "Chad", shirt = "#ff9fd0", hat = "cap", hatColor = "#222222" }, new PersonLook { name = "Old Walt", shirt = "#b7a58a", hat = "beanie", hatColor = "#8a4b2a" },
+    };
+
+    public void Init(GameContext ctx)
+    {
+      _x = ctx;
+      _x.World = new GameObject("World").transform;
+      SetupLighting();
+      _x.Town = new Town(); _x.Town.Build(_x.World);
+      _x.Dynamic = new GameObject("Dynamic").transform; _x.Dynamic.SetParent(_x.World, false);
+      BuildMarker();
+    }
+
+    void SetupLighting()
+    {
+      var sunGo = new GameObject("Sun");
+      _sun = sunGo.AddComponent<Light>();
+      _sun.type = LightType.Directional; _sun.shadows = LightShadows.Soft; _sun.intensity = 1.25f; _sun.shadowStrength = 0.75f;
+      _sun.color = Shapes.Hex("#fff2d6");
+      sunGo.transform.rotation = Quaternion.Euler(50, -30, 0);
+      RenderSettings.sun = _sun;
+      RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+      RenderSettings.ambientSkyColor = Shapes.Hex("#cfe9ff");
+      RenderSettings.ambientEquatorColor = Shapes.Hex("#e8dcc4");
+      RenderSettings.ambientGroundColor = Shapes.Hex("#b89b72");
+      RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear;
+      RenderSettings.fogStartDistance = 80; RenderSettings.fogEndDistance = 240;
+      RenderSettings.fogColor = Shapes.Hex("#bfe6ff");
+      QualitySettings.shadowDistance = 80;
+    }
+
+    void BuildMarker()
+    {
+      _marker = new GameObject("Job Marker").transform;
+      var d = Shapes.Sphere(_marker, 0.4f, "#ffe36e", Vector3.zero); d.GetComponent<MeshRenderer>().sharedMaterial = Shapes.Unlit("#ffe36e"); d.transform.localScale = new Vector3(0.6f, 1.1f, 0.6f);
+      var ring = Shapes.Cyl(_marker, 0.9f, 0.04f, "#ffe36e", new Vector3(0, -2.6f, 0)); ring.GetComponent<MeshRenderer>().sharedMaterial = Shapes.Unlit("#ffe36e");
+      foreach (var r in _marker.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+
+    // ---- run setup ------------------------------------------------------------------------------
+
+    /// <summary>New run: clears everything dynamic and rebuilds the spots and drops.</summary>
+    public void ResetRun()
+    {
+      foreach (Transform ch in _x.Dynamic) Object.Destroy(ch.gameObject);
+      _orderModels.Clear();
+      _benchKey = int.MinValue;
+      Intensity = 0;
+      MakeSpots(); MakeDrops();
+    }
+
+    void MakeSpots()
+    {
+      var town = _x.Town; var dyn = _x.Dynamic;
+      Spots.Clear();
+      Spots.Add(MakeStashSpot(StashState.MotelId, town.buildings["motel"]));
+      Spots.Add(MakeStashSpot(StashState.GarageId, town.buildings["garage"]));
+      var marco = Person.Make(dyn, new PersonLook { name = "Marco", shirt = "#e8a23c", hat = "wide", big = true, skin = "#c98e62" });
+      marco.transform.position = new Vector3(120, 0.4f, Town.Shore + 3);
+      var crates = new GameObject("crates").transform; crates.SetParent(dyn, false); crates.position = new Vector3(122, 0.4f, Town.Shore + 4);
+      Shapes.RBox(crates, 1, 0.9f, 1, 0.1f, "#c49a62", Vector3.zero); Shapes.RBox(crates, 0.9f, 0.8f, 0.9f, 0.1f, "#b58a52", new Vector3(0.2f, 0.9f, 0.1f));
+      Spots.Add(new Spot { id = "marco", kind = "supplier", name = "Marco", pos = marco.transform.position, y = 1.6f, model = marco });
+      var pd = town.buildings["police"];
+      var pike = Person.Make(dyn, new PersonLook { name = "Pike", shirt = "#3b4f84", hat = "police", badge = true });
+      pike.transform.position = pd.door + new Vector3(-3, 0, -0.5f * pd.outward);
+      Spots.Add(new Spot { id = "pike", kind = "police", name = "Officer Pike", pos = pike.transform.position, y = 1.6f, model = pike });
+      float o = Town.ROAD / 2 + 1.2f;
+      Spots.Add(MakeVend("v1", new Vector3(Town.RX[1] + o, 0.25f, Town.RZ[2] + o), 45));
+      Spots.Add(MakeVend("v2", new Vector3(Town.RX[3] + o, 0.25f, Town.RZ[0] + o), 45));
+      Spots.Add(MakeVend("v3", new Vector3(Town.RX[4] - o, 0.25f, Town.RZ[2] - o), -135));
+      var dex = Person.Make(dyn, new PersonLook { name = "Dex", shirt = "#7b4fd6", hat = "cap", hatColor = "#111111", backpack = true, skin = "#8d5a3b" });
+      dex.transform.position = new Vector3(Town.RX[3] - Town.ROAD / 2 - 1.5f, 0.25f, Town.RZ[2] + Town.ROAD / 2 + 1.5f);
+      dex.transform.rotation = Quaternion.Euler(0, -135, 0);
+      Spots.Add(new Spot { id = "dex", kind = "dealer", name = "Dex", pos = dex.transform.position, y = 1.6f, model = dex });
+    }
+
+    Spot MakeStashSpot(string id, Building b)
+    {
+      var g = new GameObject(id + " bench").transform; g.SetParent(_x.Dynamic, false);
+      g.position = b.door + new Vector3(4, 0, -1.2f * b.outward);
+      Shapes.RBox(g, 2.4f, 1, 1.2f, 0.12f, "#a5713f", Vector3.zero);
+      Shapes.RBox(g, 2.6f, 0.12f, 1.4f, 0.05f, "#7b4f2a", new Vector3(0, 1, 0));
+      var bc = g.gameObject.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 0.55f, 0); bc.size = new Vector3(2.6f, 1.1f, 1.4f);
+      var cans = new GameObject("stock").transform; cans.SetParent(g, false); cans.localPosition = new Vector3(0, 1.12f, 0);
+      return new Spot { id = id, kind = "stash", name = id == StashState.MotelId ? "Motel bench" : "Garage bench", pos = g.position, y = 1.1f, cans = cans };
+    }
+
+    Spot MakeVend(string id, Vector3 pos, float rot)
+    {
+      var m = Town.VendingMachine(_x.Dynamic); m.position = pos; m.rotation = Quaternion.Euler(0, rot, 0);
+      return new Spot { id = id, kind = "vend", name = "Snowcap machine", pos = pos, y = 1.2f };
+    }
+
+    void MakeDrops()
+    {
+      var town = _x.Town;
+      Drops.Clear();
+      string[,] list = { { "diner", "Mel's Diner" }, { "apts", "Palm Apartments" }, { "laundro", "Laundromat" }, { "apts2", "Seaview Flats" }, { "arcade", "Pixel Arcade" }, { "shops", "Strip Mall" } };
+      for (int i = 0; i < list.GetLength(0); i++) Drops.Add(new Drop { id = list[i, 0], name = list[i, 1], pos = town.buildings[list[i, 0]].door + new Vector3(-4, 0, 0) });
+      Drops.Add(new Drop { id = "park", name = "Park fountain", pos = new Vector3(town.park.center.x + 4, 0.35f, town.park.center.y + 4) });
+      Drops.Add(new Drop { id = "beach", name = "Beach huts", pos = new Vector3(44, 0, Town.RZ[3] + 11) });
+    }
+
+    // ---- lookups --------------------------------------------------------------------------------
+
+    public Spot SpotById(string id) { foreach (var s in Spots) if (s.id == id) return s; return null; }
+    public Drop DropById(string id) { foreach (var d in Drops) if (d.id == id) return d; return null; }
+    public Vector3 SpotPos(string id) { var s = SpotById(id); return s != null ? s.pos : Vector3.zero; }
+    public string DropName(string id) { var d = DropById(id); return d != null ? d.name : id; }
+
+    /// <summary>World position and marker height for a job's TargetId (spot, stash or drop id).</summary>
+    public bool TargetPos(Job j, out Vector3 pos, out float y)
+    {
+      pos = Vector3.zero; y = 1.5f;
+      if (j == null || !j.HasTarget || j.TargetId == null) return false;
+      if (j.Kind == JobKind.Order) { var d = DropById(j.TargetId); if (d == null) return false; pos = d.pos; y = 1.8f; return true; }
+      var s = SpotById(j.TargetId); if (s == null) return false;
+      pos = s.pos; y = s.y; return true;
+    }
+
+    /// <summary>The laundering machine nearest to p.</summary>
+    public string NearestVend(Vector3 p)
+    {
+      Spot best = null; float bd = 1e9f;
+      foreach (var s in Spots) if (s.kind == "vend") { float d = Vector3.Distance(s.pos, p); if (d < bd) { bd = d; best = s; } }
+      return best != null ? best.id : null;
+    }
+
+    static PersonLook LookFor(string customerId)
+    {
+      for (int i = 0; i < CUSTOMER_IDS.Length; i++) if (CUSTOMER_IDS[i] == customerId) return CUSTOMERS[i];
+      return CUSTOMERS[0];
+    }
+
+    // ---- order models ---------------------------------------------------------------------------
+
+    public void OnOrderAdded(int orderId)
+    {
+      var o = _x.Sim.Orders.Find(orderId); if (o == null || _orderModels.ContainsKey(orderId)) return;
+      var drop = DropById(o.DropId); if (drop == null) return;
+      var m = Person.Make(_x.Dynamic, LookFor(o.CustomerId));
+      m.transform.position = drop.pos + new Vector3(0, drop.id == "park" ? 0 : 0.25f, 0);
+      _orderModels[orderId] = m;
+    }
+
+    public void OnOrderClosed(int orderId)
+    {
+      Person m;
+      if (!_orderModels.TryGetValue(orderId, out m)) return;
+      if (m != null) Object.Destroy(m.gameObject);
+      _orderModels.Remove(orderId);
+    }
+
+    // ---- per frame ------------------------------------------------------------------------------
+
+    void Face(Transform tr) { Vector3 d = _x.Motor.Pos - tr.position; d.y = 0; if (d.sqrMagnitude > 0.01f) tr.rotation = Quaternion.LookRotation(d); }
+
+    /// <summary>Customers face you and bounce, the others face you, Dex sways once hired (play only).</summary>
+    public void AnimatePeople(float dt)
+    {
+      foreach (var kv in _orderModels) { if (kv.Value == null) continue; Face(kv.Value.transform); kv.Value.Bounce(_x.T + kv.Key); }
+      foreach (var s in Spots) if (s.model != null && s.kind != "dealer") Face(s.model.transform);
+      var dex = SpotById("dex");
+      if (dex != null) { dex.model.gameObject.SetActive(!_x.Sim.Dex.State.Jailed); dex.model.Animate(_x.Sim.Dex.State.Hired ? 1.2f : 0, dt); }
+    }
+
+    /// <summary>Marker, palms, sea, sky and sun, bench stock. active = the compass job (play only).</summary>
+    public void Tick(Job active, bool play)
+    {
+      float t = _x.T; var town = _x.Town; var cam = _x.Cam;
+      Vector3 tp = Vector3.zero; float ty = 0;
+      bool show = play && TargetPos(active, out tp, out ty);
+      _marker.gameObject.SetActive(show);
+      if (show) { _marker.position = tp + Vector3.up * (ty + 2.2f + Mathf.Sin(t * 3) * 0.15f); _marker.rotation = Quaternion.Euler(0, t * 115, 0); }
+      int k = 0;
+      foreach (var c in town.palms) { float ph = k++ * 0.7f; c.localRotation = Quaternion.Euler(Mathf.Cos(t * 1.1f + ph) * 3, 0, Mathf.Sin(t * 1.3f + ph) * 3.5f); }
+      town.water.position = new Vector3(town.water.position.x, 0.05f + Mathf.Sin(t * 0.8f) * 0.05f, town.water.position.z);
+      // the day goes by: sun lowers and warms, sky dims after 17:00
+      float hour = _x.Sim.HourOfDay;
+      float dusk = Mathf.Clamp01((hour - 17) / 5f);
+      Color sky = new Color(0.56f - 0.2f * dusk, 0.83f - 0.4f * dusk, 1f - 0.45f * dusk);
+      // the dark shift: fights and raids drain the colour out of the world
+      float I = Intensity;
+      Color grey = new Color(0.35f, 0.37f, 0.42f);
+      cam.backgroundColor = Color.Lerp(sky, grey, I * 0.7f);
+      RenderSettings.fogColor = cam.backgroundColor;
+      _sun.color = Color.Lerp(new Color(1, 0.95f - 0.25f * dusk, 0.84f - 0.4f * dusk), new Color(0.75f, 0.78f, 0.9f), I * 0.8f);
+      _sun.intensity = Mathf.Lerp(1.25f - 0.45f * dusk, 0.7f, I);
+      _sun.transform.rotation = Quaternion.Euler(Mathf.Lerp(55, 20, Mathf.Clamp01((hour - 8) / 14f)), -30 + (hour - 8) * 6, 0);
+      RenderSettings.ambientSkyColor = Color.Lerp(Shapes.Hex("#cfe9ff"), grey, I * 0.6f);
+      RenderSettings.ambientEquatorColor = Color.Lerp(Shapes.Hex("#e8dcc4"), grey, I * 0.6f);
+      int key = BenchKey();
+      if (key != _benchKey) { _benchKey = key; UpdateBenches(); }
+    }
+
+    /// <summary>Mood for this frame: world darkness plus the music/ambience state (M1-19).</summary>
+    public void TickMood(float dt)
+    {
+      var sim = _x.Sim; var police = sim.Police;
+      var raid = sim.Raids.Active;
+      bool raidSoon = raid != null && sim.Clock.TotalSeconds > raid.At - GameClock.SecondsPerHour;
+      bool searching = police.AnySearching || police.InStop;
+      float susp = sim.Suspicion01;
+      Intensity = Mathf.Max(Mathf.Max(susp * 0.6f, police.Wanted ? 1 : 0), Mathf.Max(raidSoon ? 0.75f : 0, searching ? 0.8f : 0));
+      _lostMusicT -= dt;
+      string state = police.Wanted ? "star1" : searching ? "search" : raid != null ? "raid" : _lostMusicT > 0 ? "lost" : susp > 0 ? "suspicion" : "roam";
+      _x.Sfx.SetMusicState(state);
+      if (susp > 0) _x.Sfx.SetSuspicion(susp);
+      _x.Sfx.SetSirenAt(null); // legacy has one star: whistles only, no siren loop (M1-19 table)
+      _x.Sfx.SetAmbienceAt(_x.Cam.transform.position, sim.HourOfDay);
+    }
+
+    /// <summary>The chase was lost: hold the "lost" music lick for a few seconds before roam.</summary>
+    public void OnStarsCleared() { _lostMusicT = 4f; }
+
+    int BenchKey()
+    {
+      int h = 17;
+      foreach (var s in _x.Sim.Stashes)
+      {
+        var st = s.State;
+        h = h * 31 + (st.Owned ? 1 : 2);
+        foreach (var c in st.LooseCans) h = h * 31 + c.Count;
+        foreach (var p in st.Packs) h = (h * 31 + p.Mix) * 31 + p.Count;
+        h = h * 31 + 7;
+      }
+      return h;
+    }
+
+    void UpdateBenches()
+    {
+      foreach (var s in Spots)
+      {
+        if (s.kind != "stash") continue;
+        foreach (Transform ch in s.cans) Object.Destroy(ch.gameObject);
+        var st = _x.Sim.Stash(s.id); if (st == null || !st.State.Owned) continue;
+        int n = 0;
+        foreach (var p in st.State.Packs)
+          for (int c = 0; c < p.Count && n < 8; c++, n++)
+          { var m = Town.SixPack(s.cans, p.Mix); m.localPosition = new Vector3(-0.9f + (n % 4) * 0.45f, (n / 4) * 0.25f, -0.2f); }
+        if (st.LooseCans > 0) Shapes.RBox(s.cans, 0.3f, 0.12f, 0.2f, 0.03f, "#f4f4f4", new Vector3(0.8f, 0, 0.25f));
+      }
+    }
+  }
+}

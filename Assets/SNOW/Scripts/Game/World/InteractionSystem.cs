@@ -1,0 +1,220 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// W2-09: what you are looking at and what E / F / Z / X do there (from SnowGame.cs Interact/Prompt and
+// the packing block of SnowGame.Play.cs). Every rule is a Sim command (Stash, Supply, Wallet, Dealer,
+// LegacyRun.Deliver, PackingStation); this class picks the target, shows the prompt and the notes.
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Snow.Game
+{
+  using Snow.Sim;
+  using Snow.Sim.Text;
+
+  public sealed class InteractionSystem
+  {
+    GameContext _x;
+    readonly Dictionary<string, Spot> _dropSpots = new Dictionary<string, Spot>();
+
+    /// <summary>The spot under the crosshair this frame (null = none). Drops carry their order id.</summary>
+    public Spot Target;
+    public int TargetOrderId;
+    /// <summary>F held at an owned bench this frame.</summary>
+    public bool Packing;
+    string _packStashId;
+
+    public void Init(GameContext ctx) { _x = ctx; }
+
+    public void ResetRun() { _dropSpots.Clear(); Target = null; Packing = false; }
+
+    SimHost Sim => _x.Sim;
+    SnowConfig C => _x.C;
+
+    // ---- targeting ------------------------------------------------------------------------------
+
+    /// <summary>Picks the target and the packing state for this frame (before movement).</summary>
+    public void UpdateTarget()
+    {
+      Target = LookTarget(out TargetOrderId);
+      Packing = SnowInput.Held(K.F) && Target != null && Target.kind == "stash" && Sim.Stash(Target.id).State.Owned;
+      _packStashId = Packing ? Target.id : null;
+    }
+
+    Spot LookTarget(out int orderId)
+    {
+      orderId = 0;
+      Vector3 fwd = _x.Look.Forward, pos = _x.Motor.Pos;
+      Spot best = null; float bestScore = 1e9f;
+      foreach (var s in _x.View.Spots) Score(s, pos, fwd, ref best, ref bestScore);
+      foreach (var o in Sim.Orders.Open)
+      {
+        var d = DropSpot(o.DropId); if (d == null) continue;
+        Spot before = best;
+        Score(d, pos, fwd, ref best, ref bestScore);
+        if (best != before) orderId = o.Id;
+      }
+      if (best != null && best.kind != "drop") orderId = 0;
+      return best;
+    }
+
+    void Score(Spot s, Vector3 pos, Vector3 fwd, ref Spot best, ref float bestScore)
+    {
+      Vector3 d = s.pos - pos; d.y = 0; float dist = d.magnitude;
+      if (dist > C.reach + 0.8f) return;
+      float dot = Vector3.Dot(d / Mathf.Max(dist, 0.001f), fwd);
+      if (dot < 0.6f && dist > 1.2f) return;
+      float sc = dist * (2 - dot);
+      if (sc < bestScore) { bestScore = sc; best = s; }
+    }
+
+    Spot DropSpot(string dropId)
+    {
+      Spot s;
+      if (_dropSpots.TryGetValue(dropId, out s)) return s;
+      var d = _x.View.DropById(dropId); if (d == null) return null;
+      s = new Spot { id = d.id, kind = "drop", name = d.name, pos = d.pos };
+      _dropSpots[dropId] = s;
+      return s;
+    }
+
+    public static string CustomerName(string id) { string k = "customer." + id; return Loc.Has(k) ? Loc.Get(k) : id; }
+    static string Plural(int n) => n > 1 ? "s" : "";
+    static string M(long n) => GameContext.Money(n);
+
+    // ---- prompt ---------------------------------------------------------------------------------
+
+    public string Prompt()
+    {
+      var s = Target;
+      if (s == null) return null;
+      switch (s.kind)
+      {
+        case "stash":
+          {
+            var sh = Sim.Stash(s.id);
+            if (!sh.State.Owned) return "[E] Buy the garage: second stash (" + M(Sim.Econ.GaragePrice) + " clean)";
+            int mix = Sim.Player.PackMix;
+            bool carrying = !Sim.Bag.IsEmpty, stored = !sh.IsEmpty;
+            return "[F] hold to pack (" + mix + " special / " + (6 - mix) + " real, Z / X)   [E] " + (carrying ? "store all" : stored ? "take stock" : "stash is empty");
+          }
+        case "supplier": return Sim.Clock.MinuteOfDay >= Sim.Econ.SupplierClosesMinute ? "Marco: \"Closed. Come back at eight.\"" : "[E] Buy a brick  " + M(Sim.Econ.BagCost);
+        case "police": return Sim.Bribed ? "Pike: \"We're square for today.\"" : "[E] Bribe Pike  " + M((long)C.bribePrice) + " clean";
+        case "vend": return "[E] Launder  (" + M(Sim.Wallet.LaunderRoom(s.id)) + " left today)";
+        case "dealer":
+          {
+            var d = Sim.Dex.State; var rr = Sim.RaidRules;
+            if (d.Jailed) return "Dex is in a cell until tomorrow";
+            if (!d.Hired) return Sim.Orders.Rep < rr.DealerRep ? "Dex: \"Get a name first.\"  (rep " + Sim.Orders.Rep + "/" + rr.DealerRep + ")" : "[E] Hire Dex  " + M(rr.DealerPrice) + " clean";
+            return "[E] Collect " + M(d.Box) + ", restock (" + d.Stock.Count + "/" + rr.DealerStock + ")";
+          }
+        case "drop":
+          {
+            var o = Sim.Orders.Find(TargetOrderId); if (o == null) return null;
+            return "[E] Hand " + CustomerName(o.CustomerId) + " " + o.Packs + " pack" + Plural(o.Packs) + " (" + o.MinMix + "+ special)";
+          }
+      }
+      return null;
+    }
+
+    // ---- input ----------------------------------------------------------------------------------
+
+    /// <summary>Mix keys and E, after movement.</summary>
+    public void TickInput(bool phoneOpen)
+    {
+      if (SnowInput.Pressed(K.Z)) { Sim.Bench.MixDown(Sim.Player); _x.Sfx.Play("click"); }
+      if (SnowInput.Pressed(K.X)) { Sim.Bench.MixUp(Sim.Player); _x.Sfx.Play("click"); }
+      if (!Packing) Sim.Bench.Cancel();
+      if (!phoneOpen && SnowInput.Pressed(K.E) && Target != null) Interact(Target);
+    }
+
+    /// <summary>One fixed tick of the bench (the pack timer runs in the Sim).</summary>
+    public void FixedTick(double dt)
+    {
+      var stash = Packing ? Sim.Stash(_packStashId) : null;
+      var r = Sim.Bench.Tick(dt, Packing, Sim.Player, Sim.Bag, Sim.Wallet, stash);
+      switch (r.Outcome)
+      {
+        case PackOutcome.NotEnoughCans:
+          _x.Hud.Note(r.Available > 0 ? "Only " + r.Available + " special cans left: lower the mix (Z)." : "No special cans: buy a brick from Marco.", Palette.Bad);
+          _x.Sfx.Play("uiDeny");
+          break;
+        case PackOutcome.CantPay: _x.Hud.Note("Not even enough for soda.", Palette.Bad); break;
+        case PackOutcome.Packed:
+          Sim.Run.RecordSpent(Sim.Econ.PackCost);
+          Sim.Run.NotifyPacked();
+          _x.Sfx.Play("pack"); _x.Hud.Note("Packed a six-pack (" + r.Mix + " special)", Shapes.Hex("#eaf7ff"));
+          break;
+      }
+    }
+
+    /// <summary>The bench timer 0..1 for the HUD bar.</summary>
+    public float PackProgress => (float)Sim.Bench.Progress;
+
+    void Interact(Spot s)
+    {
+      var hud = _x.Hud; var sfx = _x.Sfx;
+      switch (s.kind)
+      {
+        case "stash":
+          {
+            var r = Sim.Stash(s.id).Interact(Sim.Bag, Sim.Wallet, Sim.Econ);
+            switch (r.Action)
+            {
+              case StashAction.Bought: Sim.Run.RecordSpent(Sim.Econ.GaragePrice); hud.Note("Garage bought: a second stash.", Palette.Good); sfx.Play("cash"); break;
+              case StashAction.NeedClean: hud.Note("The garage needs clean cash: launder first.", Palette.Bad); sfx.Play("uiDeny"); break;
+              case StashAction.Stored: hud.Note("Stored. Stock in a stash builds heat there."); sfx.Play("pop"); break;
+              case StashAction.Took: sfx.Play("pop"); break;
+            }
+            return;
+          }
+        case "supplier":
+          {
+            var r = Supply.TryBuyBag(Sim.Wallet, Sim.Bag, Sim.Econ, Sim.Clock.MinuteOfDay);
+            if (r == SupplyResult.BagFull) hud.Note("Your bag is full: pack or stash first.", Palette.Bad);
+            else if (r == SupplyResult.Insufficient) { hud.Note("Not enough cash for a brick.", Palette.Bad); sfx.Play("uiDeny"); }
+            else if (r == SupplyResult.Bought)
+            {
+              Sim.Run.RecordSpent(Sim.Econ.BagCost);
+              hud.Note("+1 brick (" + Sim.Econ.CansPerBag + " special cans)", Shapes.Hex("#eaf7ff")); sfx.Play("cash");
+            }
+            return;
+          }
+        case "police":
+          {
+            if (Sim.Bribed) return;
+            if (Sim.Bribe((long)C.bribePrice) != MoneyResult.Ok) { hud.Note("Pike only takes clean money.", Palette.Bad); sfx.Play("uiDeny"); return; }
+            hud.Note("Pike: \"Paperwork gets lost sometimes.\"", Palette.Good); sfx.Play("cash");
+            return;
+          }
+        case "vend":
+          {
+            var r = Sim.Wallet.Launder(s.id, Sim.Clock.Day);
+            if (r.Result == MoneyResult.CapReached) { hud.Note("This machine is full today."); return; }
+            if (!r.Ok) { hud.Note("No dirty cash to launder."); return; }
+            Sim.Run.RecordLaundered(r.DirtyIn);
+            hud.Note("+" + M(r.CleanOut) + " clean", Palette.Good); sfx.Play("cash");
+            return;
+          }
+        case "dealer":
+          {
+            var v = Sim.VisitDealer();
+            if (v.Action == DealerAction.NeedClean) { hud.Note("Dex wants clean cash up front.", Palette.Bad); sfx.Play("uiDeny"); return; }
+            if (v.Action != DealerAction.Visited) return;
+            if (v.Collected > 0) { hud.Note("+" + M(v.Collected) + " from Dex", Palette.Gold); sfx.Play("cash"); }
+            if (v.Given > 0) { hud.Note("Handed Dex " + v.Given + " pack" + Plural(v.Given) + "."); _x.Cops.ReportDeal(); }
+            return;
+          }
+        case "drop":
+          {
+            var o = Sim.Orders.Find(TargetOrderId); if (o == null) return;
+            string name = CustomerName(o.CustomerId);
+            int packs = o.Packs, min = o.MinMix;
+            var r = Sim.Run.Deliver(o.Id, Sim.Bag, Sim.Wallet, Sim.Events);
+            if (!r.Ok) { hud.Note(name + " wants " + packs + " pack" + Plural(packs) + " with " + min + "+ special.", Palette.Bad); sfx.Play("uiDeny"); return; }
+            hud.Note("+" + M(r.Pay) + "  " + name + " is happy", Palette.Gold); sfx.Play("cash");
+            if (_x.Cops.ReportDeal()) hud.Note("A cop saw that deal!", Palette.Alert);
+            return;
+          }
+      }
+    }
+  }
+}

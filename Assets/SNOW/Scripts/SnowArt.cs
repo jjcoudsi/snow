@@ -16,6 +16,8 @@ namespace Snow
       if (role == "skin") return "#f2c49b";
       if (role == "hat") return "#e04848";
       if (role == "hair") return "#2a1d14";
+      if (role == "sleeve") return "#e0802b";
+      if (role == "cuff") return "#b85f18";
       return "#cccccc";
     }
 
