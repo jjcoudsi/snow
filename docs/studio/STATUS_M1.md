@@ -24,5 +24,5 @@ Checks available without opening Unity: `tests/run.cmd` (Sim unit tests) and `te
 | M1-14 EscapeLab (headless) | prototyper | systems-designer | working | |
 | W2-09 split SnowGame into controllers | unity-specialist | lead-programmer | working | |
 | W2-10 Input System only | unity-specialist | lead-programmer | waiting | |
-| W2-11 save skeleton | lead-programmer + engine-programmer | security-engineer | waiting | |
+| W2-11 save skeleton | lead-programmer + engine-programmer | security-engineer | working (Sim side) | |
 | Wave 3 M1-02..M1-27 | per ROADMAP | per ROADMAP | waiting (Wave 2) | |
