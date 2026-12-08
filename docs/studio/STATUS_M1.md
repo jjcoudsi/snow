@@ -20,7 +20,7 @@ Checks available without opening Unity: `tests/run.cmd` (Sim unit tests) and `te
 | M1-08 police perception | ai-programmer | qa-lead | fixes F1-F3 working | bde890c |
 | M1-02 economy rules (M1) | gameplay-programmer | economy-designer | done (RF-1 fixed) | 6384d06 |
 | M1-06 street deals | ai-programmer | systems-designer | fixes F1-F4 working | 398f64c |
-| M1-07 regulars | gameplay-programmer | qa-tester | review (qa-tester) | 6384d06 |
+| M1-07 regulars | gameplay-programmer | qa-tester | done (qa-tester PASS) | 6384d06 |
 | M1-14 EscapeLab (headless) | prototyper | systems-designer | done (systems-designer PASS; Unity scene deferred) | a2ca68d |
 | M1-03 Dex | gameplay-programmer (2nd) | qa-tester | review | f3759c9 |
 | W2-09 split SnowGame into controllers | unity-specialist | lead-programmer | working | |

@@ -1,6 +1,6 @@
 # Strings index (M1-05, writer)
 
-File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 692 ids. Beat numbers are GAME_PLAN §4.3.
+File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 707 ids. Beat numbers are GAME_PLAN §4.3.
 
 ## Placeholders
 - `{name}`, `{name2}`, `{product}`, `{place}`, `{tier}`, `{action}`: plain text the caller passes in, usually from a `name.*`, `product.<snake_id>`, `place.*`, `tier.*` or `action.*` id.
@@ -41,12 +41,13 @@ File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` ma
 | `dex.gate.*`, `note.stage.complete` | stage-2 gate conversation (2 replies) | beat 17 |
 | `tess.bail.*`, `tess.sleep`, `tess.passout`, `tess.launder` | Tess texts after caught, late night, pass out, laundering | §6.1, §7.5 |
 | `pike.*` | Pike at the station: prompt, paid, already paid, dirty cash, starred, not Known, search-bust text, contact card | §9.4, §7.5 |
-| `prompt.deal`, `ui.sale.*`, `note.sale*` | sale panel | §8.1 |
+| `prompt.deal`, `ui.sale.*` (incl. `closed.tooHigh`), `note.sale*`, `st.buyer.walk.*` | sale panel; buyer walks after 2 refusals | §8.1 |
 | `st.ignore.*`, `st.tooHigh.*`, `st.highAccept.*` | any street buyer | §8.1 haggle |
 | `st.buyer.*` | Buyer type (approach = greeting tell, accept, refuse, leave) | §8.1 |
 | `st.haggler.*` | Haggler (approach tell, counter, accept, refuse, walk after 2 refusals) | §8.1 |
 | `st.robber.*`, `note.robbed`, `note.recovered`, `hint.robber` | Robber (tell, grab, punched, KO) | §8.1 |
-| `st.caller.*`, `prompt.talkDown`, `note.called`, `hint.caller` | Caller (tell, refuse, 3 s dial, $10 talk-down, call completes) | §8.1 |
+| `tell.*` | visible tells in the deal panel / over a buyer (`tell.<id>` from `customers.json` tells, read by `Pedestrians.cs`) | §8.1 |
+| `st.caller.*`, `prompt.talkDown`, `ui.sale.talkDown`, `note.called`, `hint.caller` | Caller (tell, refuse, 3 s dial, $10 talk-down, call completes) | §8.1 |
 | `tier.*` | contacts, trust toasts | Cold/Customer/Regular/Trusted/Loyal |
 | `note.order.*`, `note.trust.*`, `note.snitch`, `note.regular.*`, `prompt.handover`, `job.order.*` | shared regular/order system | §8.2 |
 | `cust.leave`, `cust.order` | generic "regular leaves" line (kept from code); generic new-order text, same args as `job.order.sub` (`{count}` plural, `{mix:int}`, `{place}`, `{time:clock}`) | §8.2 |

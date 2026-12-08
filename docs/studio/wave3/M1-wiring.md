@@ -4,3 +4,5 @@
 - Street deals (M1-06): `StreetDeal.Settle` books cash, saturation and `ReportDeal`; caller completes into `PoliceRules.CallerInvestigate`.
 - Police (M1-08): `PoliceRules.ForM1(defs, policeRng)`; in M1 mode `CopRecord.Sees` is an output.
 - Economy (M1-02): `EconomyRules.FromDefs`; bench packs `PlayerState.PackProduct`.
+- dex.winback event puts the regular's id in Cue (HUD needs it).
+- RegularsState must be saved (CustomersState.Regulars).
