@@ -68,6 +68,18 @@ namespace Snow.Sim
       return null;
     }
 
+    /// <summary>A2: an order is deliverable while now &lt; ExpiresAt, the same test Deliver uses. Lists shown to
+    /// the player (phone, compass, drop prompt) filter with this so they never offer an order Deliver refuses;
+    /// the next Tick removes it with the miss penalty.</summary>
+    public static bool IsLive(Order o, long now) => o != null && now < o.ExpiresAt;
+
+    /// <summary>The order if it is listed and still deliverable at <paramref name="now"/>, else null.</summary>
+    public Order FindLive(int orderId, long now)
+    {
+      Order o = Find(orderId);
+      return IsLive(o, now) ? o : null;
+    }
+
     public int OpenFor(string customerId)
     {
       int n = 0;
@@ -153,7 +165,7 @@ namespace Snow.Sim
     /// </summary>
     public Order TrySpawn(GameClock clock, EventQueue events = null)
     {
-      if (clock == null) return null;
+      if (clock == null || State.Orders.Count >= Rules.MaxOpenTotal) return null; // A1: the cap holds for every caller
       _free.Clear();
       foreach (string d in Rules.Drops) if (!DropBusy(d)) _free.Add(d);
       if (_free.Count == 0) return null;
@@ -202,7 +214,7 @@ namespace Snow.Sim
     {
       if (bag == null || wallet == null || econ == null) return new DealResult(DealOutcome.Invalid, orderId, null, 0, 0);
       Order o = Find(orderId);
-      if (o == null || now >= o.ExpiresAt) return new DealResult(DealOutcome.NoSuchOrder, orderId, o?.CustomerId, 0, 0);
+      if (!IsLive(o, now)) return new DealResult(DealOutcome.NoSuchOrder, orderId, o?.CustomerId, 0, 0);
       _taken.Clear();
       long pay = bag.TryDeliver(econ, o.Packs, o.MinMix, _taken);
       if (pay < 0) return new DealResult(DealOutcome.NotEnoughPacks, o.Id, o.CustomerId, 0, 0);

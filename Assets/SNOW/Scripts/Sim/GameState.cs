@@ -23,6 +23,10 @@ namespace Snow.Sim
     public Snow.Sim.Police.PoliceState Police = new Snow.Sim.Police.PoliceState();
     /// <summary>Phone orders and reputation (W2-05, Sim/Customers).</summary>
     public CustomersState Customers = new CustomersState();
+    /// <summary>Stash raids (W2-06, Sim/Raids; off unless RaidRules.RaidsEnabled).</summary>
+    public RaidsState Raids = new RaidsState();
+    /// <summary>The hired dealer (W2-06, Sim/Raids/Dealer.cs).</summary>
+    public DealerState Dealer = new DealerState();
 
     /// <summary>Player by index; null when out of range (commands carry the index, R2).</summary>
     public PlayerState Player(int index) =>
@@ -176,6 +180,43 @@ namespace Snow.Sim
     public int Rep;
     /// <summary>Order id counter used only when no WorldState is given to the board.</summary>
     public int NextLocalId = 1;
+  }
+
+  /// <summary>Raid state (rules in Sim/Raids/RaidSystem.cs). At most one raid at a time.</summary>
+  [Serializable]
+  public sealed class RaidsState
+  {
+    /// <summary>The scheduled or running raid, or null.</summary>
+    public RaidState Active;
+    /// <summary>Squad cop ids still chasing the player after their raid; removed once they stand down (G-05).</summary>
+    public List<int> Leftover = new List<int>();
+  }
+
+  [Serializable]
+  public sealed class RaidState
+  {
+    public string StashId;
+    /// <summary>Raid time, absolute game seconds.</summary>
+    public long At;
+    public bool SquadSent;
+    /// <summary>Squad cop ids (PoliceState.Cops) and each one's spot at the stash, same order.</summary>
+    public List<int> Squad = new List<int>();
+    public List<V3> Targets = new List<V3>();
+    /// <summary>Real seconds spent past raid time waiting for the squad (AI-08 timeout).</summary>
+    public double OverdueSec;
+  }
+
+  /// <summary>Dealer state (rules in Sim/Raids/Dealer.cs).</summary>
+  [Serializable]
+  public sealed class DealerState
+  {
+    public bool Hired, Jailed;
+    /// <summary>Packs he holds, oldest first (one per entry, Count = 1).</summary>
+    public List<PackStack> Stock = new List<PackStack>();
+    /// <summary>Dirty dollars waiting for collection.</summary>
+    public long Box;
+    /// <summary>Real seconds toward the next sale.</summary>
+    public double Timer;
   }
 
   /// <summary>World state shared by all players. Collections hold ids and plain records only.</summary>

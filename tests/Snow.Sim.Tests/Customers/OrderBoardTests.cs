@@ -287,6 +287,26 @@ namespace Snow.Sim.Tests.Customers
     }
 
     [Test]
+    public void A1_TrySpawnEnforcesMaxOpenItself()
+    {
+      var b = Board();
+      for (int i = 0; i < 10; i++) b.TrySpawn(At(1, 9));
+      Assert.That(b.Open.Count, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void A2_LiveListingAgreesWithDeliver()
+    {
+      var b = Board();
+      Order o = Place(b, 1, 1);
+      var (bag, w, econ) = Bag(2);
+      Assert.That(b.FindLive(o.Id, o.ExpiresAt - 1), Is.SameAs(o));
+      Assert.That(b.FindLive(o.Id, o.ExpiresAt), Is.Null);
+      Assert.That(b.Deliver(o.Id, bag, w, econ, o.ExpiresAt).Outcome, Is.EqualTo(DealOutcome.NoSuchOrder));
+      Assert.That(b.Open.Where(x => OrderBoard.IsLive(x, o.ExpiresAt)), Is.Empty);
+    }
+
+    [Test]
     public void NewGameHasAnEmptyBoard()
     {
       var s = GameState.NewGame(1UL, null);
