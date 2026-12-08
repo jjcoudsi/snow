@@ -29,6 +29,7 @@ namespace Snow.Game
     /// <summary>Cosmetic randomness (spread jitter, flashes, puffs, shells). Never saved.</summary>
     public Pcg32 FxRng;
     /// <summary>Seconds of play/menu time, for animation phases.</summary>
+    public TownNavMesh Nav;
     public float T;
     /// <summary>The click that captured the cursor (or focused the window) stays swallowed until released.</summary>
     public bool LockClick;

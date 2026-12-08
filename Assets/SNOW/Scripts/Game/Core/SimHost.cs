@@ -8,11 +8,14 @@ using UnityEngine;
 namespace Snow.Game
 {
   using Snow.Sim;
+  using Snow.Sim.Nav;
   using Snow.Sim.Police;
   using Snow.Sim.Story;
 
   public sealed class SimHost
   {
+    /// <summary>The town sidewalk graph (M1-11), built once; static for the whole session.</summary>
+    public readonly SidewalkGraph Graph = SidewalkGraph.BuildTown();
     public readonly FixedTicker Ticker = new FixedTicker();
     /// <summary>Sim → Runtime events, drained once per frame by SnowGame.</summary>
     public readonly EventQueue Events = new EventQueue();

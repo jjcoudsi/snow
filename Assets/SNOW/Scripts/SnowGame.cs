@@ -78,6 +78,15 @@ namespace Snow
       catch (System.Exception e) { Debug.LogWarning("SNOW: could not load en.json: " + e.Message); }
     }
 
+    /// <summary>After Awake built the town and spots: bake the NavMesh once and check the sidewalk graph (M1-11).</summary>
+    void Start()
+    {
+      if (_x == null || _x.Sim.State == null) return;
+      _x.Nav = new TownNavMesh();
+      if (_x.Nav.Bake(_x.WorldMask)) _x.Nav.VerifyGraph(_x.Sim.Graph);
+      else Debug.LogWarning("SNOW: NavMesh bake failed; cops keep their grid moves.");
+    }
+
     void OnDisable() { Time.timeScale = 1f; }
     void OnDestroy() { SnowInput.Shutdown(); }
 
