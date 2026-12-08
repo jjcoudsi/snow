@@ -3,6 +3,8 @@
 // with the job marker, notes, the pull-out phone (Messages, Jobs, Bank, Heat) and the title, pause,
 // summary and end screens, on a 1280x720 virtual canvas. Also turns Sim events into notes, buzzes and
 // customer models. Sim text ids render through Loc; the Runtime's own prompts/notes are still literals.
+// M1-16: also builds the Sim/UI HudSnapshot once per play frame (for the M1-17 UI Toolkit views) and
+// derives the phone badge from read marks instead of StoryState.Unread (UI-05).
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -12,6 +14,7 @@ namespace Snow.Game
   using Snow.Sim.Police;
   using Snow.Sim.Story;
   using Snow.Sim.Text;
+  using Snow.Sim.UI;
 
   public static class Palette
   {
@@ -38,6 +41,14 @@ namespace Snow.Game
     public IReadOnlyList<Job> Jobs;
     public Job Active;
 
+    readonly HudSnapshotBuilder _snap = new HudSnapshotBuilder();
+    /// <summary>Which texts the player has read; unread is derived from it (never a counter).</summary>
+    public readonly PhoneReadMarks Reads = new PhoneReadMarks();
+    /// <summary>This frame's HUD view model (null before the first play frame). Read only.</summary>
+    public HudSnapshot Snapshot => _snap.Current;
+    /// <summary>Unread texts, derived from <see cref="Reads"/>.</summary>
+    public int Unread => Reads.Unread(Sim.Story.Inbox);
+
     public void Init(GameContext ctx) { _x = ctx; }
 
     SimHost Sim => _x.Sim;
@@ -45,7 +56,7 @@ namespace Snow.Game
     public void ResetRun()
     {
       _notes.Clear(); PhoneOpen = false; _phoneApp = 0; _phoneSel = 0; PhoneRaise = 0; _skipSound = false;
-      Jobs = null; Active = null;
+      Jobs = null; Active = null; Reads.ReadIds.Clear();
     }
 
     // ---- notes and events -----------------------------------------------------------------------
@@ -147,12 +158,41 @@ namespace Snow.Game
       };
       Jobs = Sim.Run.Jobs(inputs);
       Active = Sim.Run.ActiveTarget();
+      BuildSnapshot();
+    }
+
+    // Legacy 5-slot hotbar (0 pistol, 1 fists, 2 cans, 3 packs, 4 cash) onto M1's 1 Fists · 2 Pistol · 3 Bag · 4 Cash.
+    static readonly int[] LegacyToM1Slot = { 1, 0, 2, 2, 3 };
+
+    void BuildSnapshot()
+    {
+      var cb = _x.Combat;
+      var gs = Sim.State;
+      if (gs == null) return;
+      var facts = new HudFacts
+      {
+        SelectedSlot = cb.Slot >= 0 && cb.Slot < LegacyToM1Slot.Length ? LegacyToM1Slot[cb.Slot] : 0,
+        PistolOwned = true, // the legacy loadout starts with the pistol
+        Ammo = cb.Ammo,
+        PhoneOpen = PhoneOpen,
+        Objective = Active,
+        Gate = SaveGate.Check(SaveGateInput.From(gs, false, false, false, true)),
+      };
+      Reads.Prune(gs.Story.Inbox);
+      _snap.Build(gs, facts, null, Reads);
     }
 
     void OpenPhone(bool open)
     {
       PhoneOpen = open;
-      if (open) Sim.Run.Inbox.MarkRead();
+      if (open)
+      {
+        var inbox = Sim.Story.Inbox;
+        // Opens on the texts when any are unread; the Messages app shows every text, so they all count as read.
+        if (Reads.Unread(inbox) > 0) { _phoneApp = 0; _phoneSel = 0; }
+        if (_phoneApp == 0) for (int i = 0; i < inbox.Count; i++) Reads.MarkRead(inbox[i].Id);
+        Sim.Run.Inbox.MarkRead(); // legacy counter, kept in step for code that still reads it
+      }
       _x.Sfx.Play(open ? "phoneOpen" : "phoneClose");
     }
 
@@ -167,6 +207,7 @@ namespace Snow.Game
       {
         if (SnowInput.Pressed(K.Q) || SnowInput.Pressed(K.Left)) { _phoneApp = (_phoneApp + 3) % 4; _phoneSel = 0; _x.Sfx.Play("click"); }
         if (SnowInput.Pressed(K.E) || SnowInput.Pressed(K.Right)) { _phoneApp = (_phoneApp + 1) % 4; _phoneSel = 0; _x.Sfx.Play("click"); }
+        if (_phoneApp == 0) { var inbox = Sim.Story.Inbox; for (int i = 0; i < inbox.Count; i++) Reads.MarkRead(inbox[i].Id); }
         int n = Jobs != null ? Jobs.Count : 0;
         if (SnowInput.Pressed(K.Up) || wheel > 0) { _phoneSel = Mathf.Max(0, _phoneSel - 1); _x.Sfx.Play("click"); }
         if (SnowInput.Pressed(K.Down) || wheel < 0) { _phoneSel = Mathf.Min(Mathf.Max(0, n - 1), _phoneSel + 1); _x.Sfx.Play("click"); }
@@ -379,7 +420,7 @@ namespace Snow.Game
       RR(new Rect(px, y + 10, 46, 46), 10, Palette.Panel);
       RR(new Rect(px + 15, y + 17, 16, 28), 4, Shapes.Hex("#dfe6f2")); RR(new Rect(px + 17, y + 20, 12, 20), 2, Shapes.Hex("#2a3550"));
       Label("Tab", px + 23, y + 66, 11, new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter, true);
-      int unread = Sim.Story.Unread;
+      int unread = Unread;
       if (unread > 0) { RR(new Rect(px + 33, y + 4, 18, 18), 9, Shapes.Hex("#ff4d6d")); Label(unread.ToString(), px + 42, y + 13, 11, Color.white, TextAnchor.MiddleCenter, true); }
     }
 

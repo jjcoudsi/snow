@@ -1,0 +1,170 @@
+// Snow.Sim UI (M1-16): routes UI commands (from the Runtime's input facade) to the layer on top of the
+// FocusStack, keeps the stack in step with the phone, sale panel and menus, and exposes the cursor
+// policy. Rules: Esc closes the phone before pausing (GAME_PLAN 11.2); pause works anywhere (D40);
+// Tab toggles the phone only from gameplay; a cop stop closes the phone (UI-07); a transition consumes
+// the frame. The game reads intents back (PhoneIntent, MenuIntent) and does the work.
+using System.Collections.Generic;
+using Snow.Sim.Story;
+
+namespace Snow.Sim.UI
+{
+  public enum UiCommand { None, Escape, Phone, Back, Select, Up, Down, Left, Right }
+
+  /// <summary>What the frame's command produced for the game.</summary>
+  public struct UiResult
+  {
+    public PhoneIntent Phone;
+    public MenuIntent Menu;
+    /// <summary>The phone opened or closed this frame (sound cue).</summary>
+    public bool PhoneToggled;
+    public bool Paused;
+  }
+
+  public sealed class UiRouter
+  {
+    public readonly FocusStack Focus = new FocusStack();
+    public readonly PhoneModel Phone = new PhoneModel();
+    public readonly MenuModel Menus = new MenuModel();
+    public readonly SaleModel Sale = new SaleModel();
+    public readonly SaveGate Gate = new SaveGate();
+    public PhoneReadMarks Reads = new PhoneReadMarks();
+
+    public CursorPolicy Cursor => Focus.Cursor;
+
+    public void BeginFrame() => Focus.BeginFrame();
+
+    /// <summary>Back to gameplay with everything closed (new run, load, title).</summary>
+    public void Reset(bool clearReads)
+    {
+      Focus.Reset(); Phone.Reset(); Menus.CloseAll(); Sale.Close(); Gate.Clear();
+      if (clearReads) Reads = new PhoneReadMarks();
+    }
+
+    public void ShowMainMenu() { Focus.Reset(); Phone.Reset(); Sale.Close(); Menus.OpenMain(); Focus.Push(UiLayer.Menu); }
+
+    /// <summary>The sale panel was opened on a deal (call after Sale.Open).</summary>
+    public void SaleOpened() { if (Phone.IsOpen) ClosePhone(); if (Sale.IsOpen) Focus.Push(UiLayer.Sale); }
+    public void TalkStarted() { if (Phone.IsOpen) ClosePhone(); Focus.Push(UiLayer.Talk); }
+    public void TalkEnded() => Focus.Remove(UiLayer.Talk);
+    /// <summary>A cop stop started: the phone goes away, the sale is interrupted by the Sim.</summary>
+    public void StopStarted() { if (Phone.IsOpen) ClosePhone(); Focus.Push(UiLayer.Search); }
+    public void StopEnded() => Focus.Remove(UiLayer.Search);
+    public void ScreenShown() { if (Phone.IsOpen) ClosePhone(); Focus.Push(UiLayer.Screen); }
+    public void ScreenClosed() => Focus.Remove(UiLayer.Screen);
+
+    /// <summary>Per frame: keeps the stack in step with models that close themselves (sale outcome, menus).</summary>
+    public void Sync()
+    {
+      if (!Sale.IsOpen && Focus.Has(UiLayer.Sale)) Focus.Remove(UiLayer.Sale);
+      if (!Menus.IsOpen && Focus.Has(UiLayer.Menu)) Focus.Remove(UiLayer.Menu);
+      if (!Phone.IsOpen && Focus.Has(UiLayer.Phone)) Focus.Remove(UiLayer.Phone);
+    }
+
+    /// <summary>One command for this frame. <paramref name="inbox"/>, <paramref name="jobCount"/> and
+    /// <paramref name="contactCount"/> size the phone lists; <paramref name="gate"/> greys Save rows.</summary>
+    public UiResult Handle(UiCommand cmd, IReadOnlyList<InboxMessage> inbox, int jobCount, int contactCount, in SaveGateResult gate)
+    {
+      var r = new UiResult { Phone = PhoneIntent.None, Menu = MenuIntent.None };
+      if (cmd == UiCommand.None || Focus.Consumed) return r;
+      var top = Focus.Top;
+
+      if (cmd == UiCommand.Escape)
+      {
+        switch (top)
+        {
+          case UiLayer.Menu: r.Menu = Menus.Back(); Sync(); return r;
+          case UiLayer.Phone: ClosePhone(); r.PhoneToggled = true; return r;
+          case UiLayer.Screen: return r;
+          default: Pause(gate); r.Paused = true; return r; // gameplay, sale, talk, search: pause anywhere
+        }
+      }
+
+      switch (top)
+      {
+        case UiLayer.Gameplay:
+          if (cmd == UiCommand.Phone) { OpenPhone(inbox); r.PhoneToggled = true; }
+          break;
+
+        case UiLayer.Phone:
+          switch (cmd)
+          {
+            case UiCommand.Phone: ClosePhone(); r.PhoneToggled = true; break;
+            case UiCommand.Back: if (Phone.Back()) { Focus.Remove(UiLayer.Phone); r.PhoneToggled = true; } break;
+            case UiCommand.Select:
+              r.Phone = Phone.Select(inbox, jobCount, contactCount, gate);
+              if (r.Phone.Kind == PhoneIntentKind.OpenSave) { Menus.OpenSlots(SlotMode.Save); Focus.Push(UiLayer.Menu); }
+              else if (r.Phone.Kind == PhoneIntentKind.OpenLoad) { Menus.OpenSlots(SlotMode.Load); Focus.Push(UiLayer.Menu); }
+              else if (r.Phone.Kind == PhoneIntentKind.OpenSettings) { Menus.OpenSettings(); Focus.Push(UiLayer.Menu); }
+              break;
+            case UiCommand.Up: Phone.Move(0, -1, ListCount(inbox, jobCount, contactCount)); break;
+            case UiCommand.Down: Phone.Move(0, 1, ListCount(inbox, jobCount, contactCount)); break;
+            case UiCommand.Left: Phone.Move(-1, 0, 0); break;
+            case UiCommand.Right: Phone.Move(1, 0, 0); break;
+          }
+          break;
+
+        case UiLayer.Sale:
+          switch (cmd)
+          {
+            case UiCommand.Select: Sale.Select(); break;
+            case UiCommand.Back: Sale.WalkAway(); break;
+            case UiCommand.Left: Sale.StepAsk(-1); break;
+            case UiCommand.Right: Sale.StepAsk(1); break;
+            case UiCommand.Up: Sale.StepProduct(-1); break;
+            case UiCommand.Down: Sale.StepProduct(1); break;
+          }
+          if (!Sale.IsOpen) Focus.Remove(UiLayer.Sale);
+          break;
+
+        case UiLayer.Menu:
+          switch (cmd)
+          {
+            case UiCommand.Back: r.Menu = Menus.Back(); break;
+            case UiCommand.Select: r.Menu = Menus.Select(); break;
+            case UiCommand.Up: Menus.Move(-1); break;
+            case UiCommand.Down: Menus.Move(1); break;
+            case UiCommand.Left: Menus.MoveTab(-1); break;
+            case UiCommand.Right: Menus.MoveTab(1); break;
+          }
+          if (r.Menu.Kind != MenuIntentKind.None && r.Menu.Kind != MenuIntentKind.Resume) Menus.CloseAll();
+          Sync();
+          break;
+      }
+      return r;
+    }
+
+    public void OpenPhone(IReadOnlyList<InboxMessage> inbox)
+    {
+      Phone.Open(inbox, Reads);
+      Focus.Push(UiLayer.Phone);
+    }
+
+    public void ClosePhone()
+    {
+      Phone.Close();
+      Focus.Remove(UiLayer.Phone);
+    }
+
+    void Pause(in SaveGateResult gate)
+    {
+      Menus.OpenPause();
+      Menus.Refresh(new MenuContext { Gate = gate });
+      Focus.Push(UiLayer.Menu);
+    }
+
+    int ListCount(IReadOnlyList<InboxMessage> inbox, int jobs, int contacts)
+    {
+      switch (Phone.App)
+      {
+        case PhoneApp.Texts:
+          if (Phone.Thread == null) return Phone.Threads(inbox).Count;
+          int n = 0;
+          if (inbox != null) for (int i = 0; i < inbox.Count; i++) if (inbox[i].From == Phone.Thread) n++;
+          return n;
+        case PhoneApp.Map: return jobs;
+        case PhoneApp.Contacts: return contacts;
+        default: return 1;
+      }
+    }
+  }
+}
