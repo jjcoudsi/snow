@@ -433,6 +433,9 @@
         "Forced": 0,
         "Starved": 0,
         "LastReason": ""
+      },
+      "ReadMarks": {
+        "ReadIds": []
       }
     },
     "Street": {
@@ -566,5 +569,5 @@
       "Pending": []
     }
   },
-  "crc32": "85333893"
+  "crc32": "7a080a47"
 }
