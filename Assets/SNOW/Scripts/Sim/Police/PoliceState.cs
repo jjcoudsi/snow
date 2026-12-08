@@ -46,6 +46,8 @@ namespace Snow.Sim.Police
     public int PeakStars;
     /// <summary>The outfit change already cut K this Known episode.</summary>
     public bool OutfitUsedThisEpisode;
+    /// <summary>The outfit escape bonus (E += 0.4 T) was used this wanted episode (M1-09 F1: once per episode).</summary>
+    public bool OutfitEscapeUsed;
     /// <summary>Game day of the last Pike filing fee (-1 = never).</summary>
     public int LastBribeDay = -1;
 

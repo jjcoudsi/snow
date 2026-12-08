@@ -46,7 +46,7 @@ namespace Snow.Sim.Police
     {
       if (s.StarLevel <= 0)
       {
-        s.Searching = false; s.HideE = 0f; s.EscapeUnseenT = 0f; s.ResightT = 0f; s.PeakStars = 0;
+        s.Searching = false; s.HideE = 0f; s.EscapeUnseenT = 0f; s.ResightT = 0f; s.PeakStars = 0; s.OutfitEscapeUsed = false;
         return;
       }
       if (!(dt > 0f)) return;
@@ -105,13 +105,14 @@ namespace Snow.Sim.Police
       events?.Push(SimEvent.Sound(PoliceText.CueWin, p.Pos.XZ));
     }
 
-    /// <summary>Outfit changed unseen while Searching: one-off E += 0.4 T(W) (may drop a star next tick).
-    /// Also applies the Known outfit cut. Returns whether hide progress was added.</summary>
+    /// <summary>Outfit changed unseen while Searching: one-off E += 0.4 T(W), once per wanted episode (M1-09 F1;
+    /// may drop a star next tick). Also applies the Known outfit cut. Returns whether hide progress was added.</summary>
     public bool OutfitChanged(PoliceState s, bool seen)
     {
       _known.OutfitChanged(s, seen);
-      if (seen || s.StarLevel <= 0 || !s.Searching) return false;
+      if (seen || s.StarLevel <= 0 || !s.Searching || s.OutfitEscapeUsed) return false;
       s.HideE += _t.OutfitAddFracOfT * _t.HideSecFor(s.StarLevel);
+      s.OutfitEscapeUsed = true;
       return true;
     }
   }

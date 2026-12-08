@@ -159,6 +159,7 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
       Assert.That(R.Escape.OutfitChanged(S, seen: false), Is.True);
       Assert.That(S.HideE, Is.EqualTo(e + 0.4f * 18f).Within(1e-3f));
       Assert.That(R.Escape.OutfitChanged(S, seen: true), Is.False);
+      Assert.That(R.Escape.OutfitChanged(S, seen: false), Is.False); // once per wanted episode (M1-09 F1)
     }
 
     // ------------------------------------------------------------ Known
@@ -238,6 +239,10 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
       S.Known = 0.5f;
       Assert.That(R.Known.PikeBribe(S, w, 1), Is.EqualTo(BribeResult.AlreadyToday));
       Assert.That(R.Known.PikeBribe(S, w, 2), Is.EqualTo(BribeResult.Ok));
+      Assert.That(R.Known.PikeBribe(S, w, 3), Is.EqualTo(BribeResult.NotKnown)); // K already 0: no charge
+      Assert.That(w.Clean, Is.EqualTo(100L));
+      Assert.That(S.LastBribeDay, Is.EqualTo(2));
+      S.Known = 0.5f;
       var poor = new Wallet(new WalletState { Dirty = 1000, Clean = 100, LimitsDay = 1 }, econ);
       Assert.That(R.Known.PikeBribe(S, poor, 3), Is.EqualTo(BribeResult.CantAfford)); // dirty cash doesn't count
       Assert.That(R.Known.PikeBribe(S, null, 3), Is.EqualTo(BribeResult.NoWallet));

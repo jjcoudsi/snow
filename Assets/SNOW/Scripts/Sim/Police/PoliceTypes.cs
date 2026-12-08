@@ -8,6 +8,9 @@ namespace Snow.Sim.Police
   /// Investigate (M1-08): walking to a heard sound or a caller's spot, then looking around.</summary>
   public enum CopMode { Patrol, Search, Hostile, Raid, Down, Investigate }
 
+  /// <summary>Brain state (M1-10, CopBrain), finer than <see cref="CopMode"/>. Append only (saved).</summary>
+  public enum BrainState { Patrol, Notice, Investigate, Stop, Frisk, Chase, Engage, Hold, SearchLkp, Return, Despawn, Down, Raid }
+
   /// <summary>One cop as the rules see it. The Runtime owns movement; the rules own Mode and Lost.</summary>
   [Serializable]
   public sealed class CopRecord
@@ -42,6 +45,30 @@ namespace Snow.Sim.Police
     public float InvestigateT;
     /// <summary>Seconds since this investigation started (times out at InvestigateMaxSec).</summary>
     public float InvestigateAge;
+
+    // ---- M1-10 brain (CopBrain) ----
+    public BrainState Brain;
+    /// <summary>Spawned as backup (walks back and despawns out of view when stars clear).</summary>
+    public bool IsBackup;
+    /// <summary>Patrol: node walked to / node came from (-1 = none).</summary>
+    public int PatrolNode = -1, PatrolFrom = -1;
+    /// <summary>Current destination the brain gave the Runtime.</summary>
+    public V3 Dest;
+    /// <summary>Stuck watchdog: where the cop was when the window started, seconds in the window, strikes.</summary>
+    public V3 StuckFrom;
+    public float StuckT;
+    public int StuckStrikes;
+    /// <summary>Holds a shooter token (max 2, CopAccuracy.AssignShooters).</summary>
+    public bool Shooter;
+    /// <summary>Seconds aimed (telegraph) / until next shot / melee cooldown / arrest contact / look-around.</summary>
+    public float AimT, FireT, MeleeT, ArrestT, LookT;
+    /// <summary>Lost sight since the last shot: the next shot always misses.</summary>
+    public bool Reacquire = true;
+    /// <summary>Sweep target around the LKP (valid while SweepSet).</summary>
+    public V3 SweepPos;
+    public bool SweepSet;
+    /// <summary>Saw the player last frame (for Reacquire).</summary>
+    public bool SawLast;
 
     /// <summary>Not down and not on a raid run: counts as a patrol-capable witness in today's rules.</summary>
     public bool Active => Mode != CopMode.Down && Mode != CopMode.Raid;

@@ -5,8 +5,9 @@
 // K is read by Awareness (sight, fill, recognition). M1 rules only.
 namespace Snow.Sim.Police
 {
-  /// <summary>Result of Pike's filing fee.</summary>
-  public enum BribeResult { Ok, Wanted, AlreadyToday, CantAfford, NoWallet }
+  /// <summary>Result of Pike's filing fee.
+  /// NotKnown: K is already 0, so Pike takes nothing (and the day is not used).</summary>
+  public enum BribeResult { Ok, Wanted, AlreadyToday, CantAfford, NoWallet, NotKnown }
 
   /// <summary>Known rules over <see cref="PoliceState.Known"/>.</summary>
   public sealed class Known
@@ -72,12 +73,14 @@ namespace Snow.Sim.Police
       return true;
     }
 
-    /// <summary>Pike's filing fee: W must be 0, once per game day, $150 from the clean wallet. Sets K to 0.</summary>
+    /// <summary>Pike's filing fee: W must be 0, K above 0 (else NotKnown, no charge), once per game day, $150 from
+    /// the clean wallet. Sets K to 0.</summary>
     public BribeResult PikeBribe(PoliceState s, IWallet wallet, int gameDay, EventQueue events = null)
     {
       if (wallet == null) return BribeResult.NoWallet;
       if (s.StarLevel > _t.PikeRequiresStars) return BribeResult.Wanted;
       if (_t.PikeOncePerGameDay && s.LastBribeDay == gameDay) return BribeResult.AlreadyToday;
+      if (s.Known <= 0f) return BribeResult.NotKnown; // nothing on the sheet: no charge
       if (!wallet.TrySpend(_t.PikeBribeCost, _t.PikeBribeCleanOnly)) return BribeResult.CantAfford;
       s.LastBribeDay = gameDay;
       s.Known = Clamp01(_t.PikeSetsKnown);
