@@ -337,9 +337,8 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
       Assert.That(S.Known, Is.EqualTo(0.15f).Within(1e-5f));
     }
 
-    /// <summary>F1: the 0.4·T bonus has no limit. Three wardrobe changes in a row (the motel has 3 outfits) push
-    /// E past T, so every star can be cleared in seconds, far under the 30 s floor of the ★3 band.</summary>
-    [Test, Ignore("F1 (M1-09 review): outfit escape bonus stacks without limit; remove when fixed")]
+    /// <summary>F1 (fixed in c42dee2): the 0.4·T bonus used to stack on every change; now once per wanted episode.</summary>
+    [Test]
     public void OutfitEscapeBonus_IsOncePerWantedEpisode()
     {
       Searching(3);
@@ -349,13 +348,13 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
       Assert.That(S.HideE, Is.EqualTo(e));
     }
 
-    /// <summary>Shows the size of F1 on today's code (passes now; it documents the exploit, not the fix).</summary>
+    /// <summary>F1 fixed: spamming the wardrobe every second no longer clears ★3 fast; it stays inside the 30-90 s band.</summary>
     [Test]
-    public void OutfitSpam_Today_ClearsThreeStarsInUnderTenSeconds()
+    public void OutfitSpam_NoLongerClearsThreeStarsFast()
     {
       Searching(3);
       float t = 0.6f;
-      while (S.StarLevel > 0 && t < 60f)
+      while (S.StarLevel > 0 && t < 120f)
       {
         for (int i = 0; i < 3; i++) R.Escape.OutfitChanged(S, seen: false);
         R.Tick(S, Dt, P(), Q); t += Dt;
@@ -363,7 +362,40 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
       }
       TestContext.WriteLine($"outfit spam: ★3 → 0 in {t:0.0} s");
       Assert.That(S.StarLevel, Is.EqualTo(0));
-      Assert.That(t, Is.LessThan(10f));
+      Assert.That(t, Is.InRange(30f, 90f));
+    }
+
+    /// <summary>The bonus is available again in the next wanted episode, even one that starts in the very next
+    /// frame after a clear (before Escape.Tick has seen the 0 stars).</summary>
+    [Test]
+    public void OutfitBonus_ResetsForTheNextEpisode_EvenImmediately()
+    {
+      var c = Searching(1);
+      Assert.That(R.Escape.OutfitChanged(S, seen: false), Is.True);
+      Run(10f, P());
+      Assert.That(S.StarLevel, Is.EqualTo(0));
+      // A new crime right after the clear, before any further tick.
+      Show(c, 10f);
+      R.Awareness.UpdateSight(S, P());
+      R.Wanted.RaiseFloor(S, StarTrigger.ResistSearch, P(), Q);
+      Assert.That(S.StarLevel, Is.EqualTo(1));
+      c.ClearLine = false; c.Pos = new V3(60, 0, 0);
+      Run(0.6f, P());
+      Assert.That(S.Searching, Is.True);
+      Assert.That(R.Escape.OutfitChanged(S, seen: false), Is.True, "new episode: the bonus is available again");
+    }
+
+    [Test]
+    public void Pike_AtKnownZero_ChargesNothing_AndKeepsTheDay()
+    {
+      var w = MakeWallet(0, 500);
+      S.Known = 0f;
+      Assert.That(R.Known.PikeBribe(S, w, 3), Is.EqualTo(BribeResult.NotKnown));
+      Assert.That(w.Clean, Is.EqualTo(500L));
+      Assert.That(S.LastBribeDay, Is.EqualTo(-1));
+      S.Known = 0.4f;
+      Assert.That(R.Known.PikeBribe(S, w, 3), Is.EqualTo(BribeResult.Ok));
+      Assert.That(w.Clean, Is.EqualTo(350L));
     }
 
     // ------------------------------------------------------------ Known
