@@ -7,8 +7,11 @@
 #   Prop_Car: Body (SNX_shirt = paint, game recolours), WheelFL/FR/RL/RR (origins at hub centres; L = +X)
 #   Prop_Palm: Trunk, Crown (origin at the trunk top, for wind sway)
 #   Prop_Lamp: Post, Bulb (emissive SN_fff6d0_e)
-#   Prop_SixPack: Carrier, Can0..Can5 (Town.cs order; lid material SN_d6dde6 = swap to #ff6fa8 for specials)
-import sys, os, math, hashlib; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+#   Prop_SixPack[_StreetCut|_BeachPowder]: Carrier, Can0..Can5 (Town.cs order; only the lid face uses SN_d6dde6 =
+#     swap to #ff6fa8 for specials; rims are SN_cfd8e0 so they stay silver). Product band + tabs: SNX_product on
+#     Prop_SixPack, baked colours on the two variants.
+# Run one asset: SNOW_ONLY=Prop_SixPack python props.py   (budgets: art bible 6, enforced by snowkit.export)
+import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from snowkit import *
 import snowkit as sk
 import bpy, bmesh
@@ -50,6 +53,13 @@ def logo(prefix, loc, s, m, depth, rz=0.0):
     b = peak(prefix + "_pk2", s * 0.68, (x + d.x * s * 0.55, y + d.y * s * 0.55, z - s * 0.16), m, depth * 0.9, rz)
     return [a, b]
 
+def logo_lo(prefix, loc, s, m, depth, rz=0.0):
+    """logo() made of chip()s (20 tris a peak instead of ~100): for props on a tight budget."""
+    x, y, z = loc
+    d = Vector((math.cos(R(rz)), math.sin(R(rz)), 0))
+    return [chip(prefix + "_pk1", s, (x - d.x * s * 0.35, y - d.y * s * 0.35, z), m, depth, rz),
+            chip(prefix + "_pk2", s * 0.68, (x + d.x * s * 0.55, y + d.y * s * 0.55, z - s * 0.16), m, depth * 0.9, rz)]
+
 def part(name, objs, root, pivot=None):
     o = join(objs, name)
     if pivot is not None: recenter(o, pivot)
@@ -69,24 +79,24 @@ def build_car():
     b.append(box("c_hood", (1.5, 1.4, 0.3), (0, -1.25, 0.98), paint, bevel=0.14, segs=4, taper=(0.9, 0.85)))
     for sx in (1, -1):
         for sy in (1, -1):
-            b.append(sphere("c_fender", 1.0, (sx * 0.86, sy * 1.3, 0.8), paint, scale=(0.3, 0.64, 0.32), segs=24, rings=12))
+            b.append(sphere("c_fender", 1.0, (sx * 0.86, sy * 1.3, 0.8), paint, scale=(0.3, 0.64, 0.32), segs=24, rings=10))
     b.append(box("c_cabin", (1.5, 2.2, 0.8), (0, 0.4, 1.36), glass, bevel=0.28, segs=4, taper=(0.85, 0.72)))
     b.append(box("c_roof", (1.36, 1.72, 0.17), (0, 0.4, 1.75), paint, bevel=0.08, segs=3, taper=(0.95, 0.94)))
     b.append(box("c_pillar", (1.54, 0.16, 0.8), (0, 0.42, 1.36), paint, bevel=0.06, segs=3, taper=(0.85, 1.0)))
     for sy in (-1, 1):
-        b.append(rotated(capsule("c_bump", 0.15, 1.85, (0, sy * 2.06, 0.42), trim), (0, 90, 0)))
+        b.append(rotated(capsule("c_bump", 0.15, 1.85, (0, sy * 2.06, 0.42), trim, segs=16, rings=10), (0, 90, 0)))
     for sx in (1, -1):
-        b.append(sphere("c_headl", 0.2, (sx * 0.55, -2.0, 0.82), head, scale=(1, 0.55, 1)))
-        b.append(torus("c_headrim", 0.2, 0.035, (sx * 0.55, -2.02, 0.82), chrome, maj=24, mnr=6, rot=(90, 0, 0)))
+        b.append(sphere("c_headl", 0.2, (sx * 0.55, -2.0, 0.82), head, scale=(1, 0.55, 1), segs=24, rings=10))
+        b.append(torus("c_headrim", 0.2, 0.035, (sx * 0.55, -2.02, 0.82), chrome, maj=24, mnr=5, rot=(90, 0, 0)))
         b.append(box("c_tail", (0.32, 0.12, 0.24), (sx * 0.58, 2.04, 0.84), tail, bevel=0.05, segs=3))
-        b.append(sphere("c_mirror", 0.11, (sx * 0.86, -0.55, 1.12), paint, scale=(1.3, 0.8, 0.9)))
+        b.append(sphere("c_mirror", 0.11, (sx * 0.86, -0.55, 1.12), paint, scale=(1.3, 0.8, 0.9), segs=16, rings=8))
     b.append(box("c_grille", (0.8, 0.12, 0.2), (0, -2.06, 0.6), trim, bevel=0.07, segs=3))
     part("Body", b, root)
     for nm, sx, sy in (("WheelFL", 1, -1), ("WheelFR", -1, -1), ("WheelRL", 1, 1), ("WheelRR", -1, 1)):
         c = (sx * 0.88, sy * 1.3, 0.42)
-        w = [cyl("w_tire", 0.42, 0.32, c, trim, axis="Y", verts=32, bevel=0.1, segs=3),
-             cyl("w_hub", 0.24, 0.34, c, chrome, axis="Y", verts=24, bevel=0.04, segs=2),
-             sphere("w_nut", 0.08, (c[0] + sx * 0.17, c[1], c[2]), chrome, scale=(0.6, 1, 1))]
+        w = [cyl("w_tire", 0.42, 0.32, c, trim, axis="Y", verts=28, bevel=0.1, segs=3),
+             cyl("w_hub", 0.24, 0.34, c, chrome, axis="Y", verts=24, bevel=0.04, segs=1),
+             sphere("w_nut", 0.08, (c[0] + sx * 0.17, c[1], c[2]), chrome, scale=(0.6, 1, 1), segs=12, rings=6)]
         part(nm, w, root, pivot=c)
     return root
 
@@ -96,15 +106,20 @@ def build_palm():
     lA = mat("#4fbf4f", smooth=0.3); lB = mat("#3aa547", smooth=0.3)
     H, A, N = 6.7, -1.25, 8
     P = lambda t: Vector((A * t * t, 0, H * t))
-    tr = [cyl("p_flare", 0.44, 0.34, (0, 0, 0.12), tA, verts=24, bevel=0.06, segs=3, r2=0.3)]
+    # one swept tube (art bible 6: palm 2,500): flared foot, then N rings that each taper and step out at the
+    # next ring, alternating the two trunk browns
+    rings = [((0, 0, 0.0), 0.46, (0, 0, 1)), ((0, 0, 0.12), 0.40, (0, 0, 1))]; band = [0]
     for k in range(N):
-        p0, p1 = P(k / N), P((k + 1) / N); d = p1 - p0
+        t0, t1 = k / N, (k + 1) / N
         r1 = 0.31 - k * 0.016
-        s = cyl("p_seg", r1, d.length * 1.08, (p0 + p1) / 2, tA if k % 2 == 0 else tB, verts=24, bevel=0.035, segs=2, r2=r1 * 0.8)
-        s.rotation_euler = (0, math.atan2(d.x, d.z), 0); tr.append(s)
+        d0 = Vector((2 * A * t0, 0, H)).normalized(); d1 = Vector((2 * A * t1, 0, H)).normalized()
+        rings.append((tuple(P(t0 + 0.012)), r1, tuple(d0))); band.append(k % 2)
+        rings.append((tuple(P(t1)), r1 * 0.8, tuple(d1))); band.append(k % 2)
+    band = band[:len(rings) - 1]
+    tr = [tube("p_trunk", rings, [tA, tB], verts=20, band=band, sharp=None, cap_start=False)]
     part("Trunk", tr, root)
     top = P(1.0) + Vector((0, 0, 0.05))
-    cr = [sphere("p_knob", 0.3, top, tA, scale=(1, 1, 0.8), segs=20, rings=12)]
+    cr = [sphere("p_knob", 0.3, top, tA, scale=(1, 1, 0.8), segs=14, rings=7)]
     nf = 8
     for k in range(nf):
         a = k / nf * math.tau + (0.25 if k % 2 else 0); L = 2.5 + 0.35 * (k % 3) / 2
@@ -120,10 +135,10 @@ def build_palm():
                 for sd in (1, -1):
                     lp = pos + side * sd * 0.2 * (1.1 - t * 0.5) - dr * 0.04 + Vector((0, 0, -0.03))
                     el.append(("ellipsoid", tuple(lp), 0.14, (2.2, 0.8, 0.36), (0, -slope, math.degrees(a) + sd * 45)))
-        cr.append(blob("p_frond", el, lA if k % 2 else lB, res=0.025, voxel=0.025, target_tris=300))
+        cr.append(blob("p_frond", el, lA if k % 2 else lB, res=0.025, voxel=0.04, target_tris=150))
     for k in range(3):
         a = k * 2.1 + 0.4
-        cr.append(sphere("p_coco", 0.2, top + Vector((math.cos(a) * 0.3, math.sin(a) * 0.3, -0.32)), nut, segs=18, rings=10))
+        cr.append(sphere("p_coco", 0.2, top + Vector((math.cos(a) * 0.3, math.sin(a) * 0.3, -0.32)), nut, segs=12, rings=6))
     part("Crown", cr, root, pivot=tuple(top))
     return root
 
@@ -216,15 +231,16 @@ def build_bench():
 def build_trash():
     root = empty("Prop_Trash")
     g = mat("#3fae8c", metal=0.35, smooth=0.4); dark = mat("#22252b", metal=0.4, smooth=0.4); wh = mat("#eaf7ff")
-    o = [cyl("t_body", 0.32, 0.84, (0, 0, 0.47), g, verts=32, bevel=0.04, segs=3, r2=0.35),
-         cyl("t_base", 0.3, 0.07, (0, 0, 0.035), dark, verts=32, bevel=0.02, segs=2),
-         torus("t_rim", 0.355, 0.045, (0, 0, 0.89), g, maj=32, mnr=8),
-         sphere("t_lid", 0.345, (0, 0, 0.89), g, scale=(1, 1, 0.55)),
-         box("t_flap", (0.3, 0.09, 0.17), (0, -0.25, 1.0), dark, bevel=0.035, segs=3, rot=(-52, 0, 0)),
-         box("t_label", (0.26, 0.06, 0.16), (0, -0.33, 0.55), wh, bevel=0.03, segs=3, rot=(-2, 0, 0))]
+    # art bible 6: small prop 1,500. Body, foot and rim are one lathe (chamfers in the profile); the domed lid
+    # is a lathe too, so no hidden half-sphere inside the bin
+    o = [lathe("t_body", [(0.27, 0.0), (0.31, 0.012), (0.31, 0.07), (0.322, 0.08), (0.35, 0.86), (0.385, 0.875),
+                          (0.392, 0.905), (0.36, 0.93)], [dark, g], verts=28, band=[0, 0, 1, 1, 1, 1, 1]),
+         lathe("t_lid", [(0.36, 0.9), (0.33, 0.99), (0.24, 1.06), (0.12, 1.09), (0, 1.1)], [g], verts=28, sharp=None),
+         box("t_flap", (0.3, 0.09, 0.17), (0, -0.262, 1.008), dark, bevel=0.035, segs=2, rot=(-52, 0, 0)),
+         box("t_label", (0.26, 0.06, 0.16), (0, -0.33, 0.55), wh, bevel=0.03, segs=2, rot=(-2, 0, 0))]
     for k in range(4):
         a = R(45 + k * 90)
-        rb = box("t_rib", (0.08, 0.07, 0.72), (math.cos(a) * 0.33, math.sin(a) * 0.33, 0.47), g, bevel=0.03, segs=3)
+        rb = box("t_rib", (0.08, 0.07, 0.72), (math.cos(a) * 0.33, math.sin(a) * 0.33, 0.47), g, bevel=0.03, segs=2)
         rb.rotation_euler = (0, 0, a + math.pi / 2); o.append(rb)
     part("Body", o, root)
     return root
@@ -232,16 +248,20 @@ def build_trash():
 def build_hydrant():
     root = empty("Prop_Hydrant")
     red = mat("#e2574c", metal=0.35, smooth=0.4); cap = mat("#ffd23f", metal=0.35, smooth=0.45)
-    o = [cyl("y_flange", 0.21, 0.09, (0, 0, 0.045), red, verts=24, bevel=0.03, segs=2),
-         cyl("y_body", 0.15, 0.56, (0, 0, 0.36), red, verts=24, bevel=0.03, segs=2, r2=0.135),
-         cyl("y_collar", 0.19, 0.08, (0, 0, 0.63), cap, verts=24, bevel=0.025, segs=2),
-         sphere("y_bonnet", 0.165, (0, 0, 0.65), red, scale=(1, 1, 0.85), segs=24, rings=12),
-         cyl("y_nut", 0.055, 0.09, (0, 0, 0.82), cap, verts=6, bevel=0.012, segs=2)]
+    # art bible 6: small prop 1,500. Flange, barrel, collar and bonnet are one lathe; the nozzles are short
+    # chamfered lathes swung onto their axes
+    o = [lathe("y_main", [(0.19, 0.0), (0.21, 0.02), (0.21, 0.07), (0.19, 0.09), (0.15, 0.1), (0.135, 0.58),
+                          (0.18, 0.59), (0.19, 0.61), (0.19, 0.66), (0.165, 0.68), (0.15, 0.75), (0.1, 0.81), (0, 0.83)],
+               [red, cap], verts=24, band=[0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0]),
+         cyl("y_nut", 0.055, 0.09, (0, 0, 0.84), cap, verts=6, bevel=0.012, segs=2)]
+    def nozzle(nm, ctr, ax, r, rc, L):
+        c, a = Vector(ctr), Vector(ax)
+        return tube(nm, [(tuple(c), r, ax), (tuple(c + a * (L - 0.03)), r, ax), (tuple(c + a * (L - 0.028)), rc, ax),
+                         (tuple(c + a * (L - 0.005)), rc, ax), (tuple(c + a * L), rc * 0.8, ax), (tuple(c + a * L), 0, ax)],
+                    [red, cap], verts=16, band=[0, 1, 1, 1, 1], cap_start=False)
     for sx in (-1, 1):
-        o += [cyl("y_side", 0.065, 0.2, (sx * 0.17, 0, 0.47), red, axis="Y", verts=16, bevel=0.015),
-              cyl("y_scap", 0.085, 0.06, (sx * 0.27, 0, 0.47), cap, axis="Y", verts=16, bevel=0.02)]
-    o += [cyl("y_front", 0.09, 0.18, (0, -0.17, 0.44), red, axis="X", verts=20, bevel=0.02),
-          cyl("y_fcap", 0.115, 0.07, (0, -0.27, 0.44), cap, axis="X", verts=20, bevel=0.025)]
+        o.append(nozzle("y_side", (sx * 0.1, 0, 0.47), (sx, 0, 0), 0.065, 0.085, 0.2))
+    o.append(nozzle("y_front", (0, -0.08, 0.44), (0, -1, 0), 0.09, 0.115, 0.22))
     part("Body", o, root)
     return root
 
@@ -262,58 +282,87 @@ def build_vending():
     blue = mat("#2f7fe0", metal=0.4, smooth=0.45); dk = mat("#1d4f99", metal=0.3, smooth=0.4); wh = mat("#eaf7ff")
     glow = mat("#4aa8ff", emit=True); top = mat("#d6dde6"); black = mat("#16161a", smooth=0.4); gold = mat("#ffd34d", metal=0.8, smooth=0.6)
     o = [box("v_body", (1.3, 0.9, 2.1), (0, 0, 1.1), blue, bevel=0.11, segs=3),
-         box("v_kick", (1.22, 0.84, 0.14), (0, 0, 0.07), dk, bevel=0.05, segs=3),
+         box("v_kick", (1.22, 0.84, 0.14), (0, 0, 0.07), dk, bevel=0.05, segs=2),
          box("v_head", (1.38, 0.24, 0.44), (0, -0.4, 1.9), dk, bevel=0.09, segs=3)]
-    o += logo("v_logo", (-0.22, -0.52, 1.92), 0.17, wh, 0.05)
-    o += [box("v_bar1", (0.42, 0.05, 0.07), (0.3, -0.52, 1.98), wh, bevel=0.025, segs=3),
-          box("v_bar2", (0.3, 0.05, 0.07), (0.24, -0.52, 1.84), wh, bevel=0.025, segs=3),
-          box("v_frame", (0.9, 0.1, 0.94), (-0.16, -0.44, 1.2), dk, bevel=0.06, segs=3),
-          box("v_glow", (0.78, 0.1, 0.82), (-0.16, -0.46, 1.2), glow, bevel=0.04, segs=3)]
+    o += logo_lo("v_logo", (-0.22, -0.52, 1.92), 0.17, wh, 0.05)
+    o += [box("v_bar1", (0.42, 0.05, 0.07), (0.3, -0.52, 1.98), wh, bevel=0.025, segs=2),
+          box("v_bar2", (0.3, 0.05, 0.07), (0.24, -0.52, 1.84), wh, bevel=0.025, segs=2),
+          box("v_frame", (0.9, 0.1, 0.94), (-0.16, -0.44, 1.2), dk, bevel=0.06, segs=2),
+          box("v_glow", (0.78, 0.1, 0.82), (-0.16, -0.46, 1.2), glow, bevel=0.04, segs=2)]
+    # display cans behind the glass: plain lathed cans (body, shoulder, lid), 24 sides (art bible: r > 0.05)
     for row, zc in enumerate((0.92, 1.3)):
         for k in range(3):
-            o += can("v_can%d%d" % (row, k), (-0.4 + k * 0.24, -0.52, zc), top, top, blue, wh, 0, r=0.07, h=0.22, verts=16, rim=False)
-    o.append(box("v_bpanel", (0.26, 0.08, 1.0), (0.45, -0.43, 1.2), dk, bevel=0.05, segs=3))
-    for k in range(4):
-        o.append(cyl("v_btn", 0.06, 0.07, (0.45, -0.48, 1.56 - k * 0.15), wh, axis="X", verts=16, bevel=0.02))
-    o += [box("v_coin", (0.16, 0.08, 0.22), (0.45, -0.48, 0.86), gold, bevel=0.035, segs=3),
+            o.append(lathe("v_can%d%d" % (row, k), [(0.07, 0.0), (0.07, 0.195), (0.054, 0.222), (0, 0.222)],
+                           [blue, top], loc=(-0.4 + k * 0.24, -0.52, zc), verts=24, band=[0, 0, 1], cap_start=False))
+    o.append(box("v_bpanel", (0.26, 0.08, 1.0), (0.45, -0.43, 1.2), dk, bevel=0.05, segs=2))
+    for k in range(3):  # 3 fat buttons (bible: fewer, fatter)
+        z = 1.52 - k * 0.17  # domed button: side + chamfer + face, no hidden back cap
+        o.append(tube("v_btn", [((0.45, -0.45, z), 0.06, (0, -1, 0)), ((0.45, -0.495, z), 0.06, (0, -1, 0)),
+                                ((0.45, -0.515, z), 0.047, (0, -1, 0)), ((0.45, -0.515, z), 0, (0, -1, 0))],
+                      [wh], verts=24, cap_start=False))
+    o += [box("v_coin", (0.16, 0.08, 0.22), (0.45, -0.48, 0.86), gold, bevel=0.035, segs=2),
           box("v_coinslot", (0.035, 0.04, 0.12), (0.45, -0.52, 0.87), black, bevel=0.012, segs=2),
-          box("v_lip", (0.98, 0.06, 0.4), (0, -0.44, 0.42), wh, bevel=0.06, segs=3),
-          box("v_slot", (0.84, 0.06, 0.26), (0, -0.46, 0.42), black, bevel=0.05, segs=3),
-          box("v_flap", (0.78, 0.05, 0.11), (0, -0.49, 0.5), dk, bevel=0.025, segs=3, rot=(18, 0, 0))]
+          box("v_lip", (0.98, 0.06, 0.4), (0, -0.44, 0.42), wh, bevel=0.06, segs=2),
+          box("v_slot", (0.84, 0.06, 0.26), (0, -0.46, 0.42), black, bevel=0.05, segs=2),
+          box("v_flap", (0.78, 0.05, 0.11), (0, -0.49, 0.5), dk, bevel=0.025, segs=2, rot=(18, 0, 0))]
     for sx in (-1, 1):
-        o += logo("v_slogo%d" % sx, (sx * 0.65, 0.0, 1.35), 0.2, wh, 0.05, rz=90 * sx)
+        o += logo_lo("v_slogo%d" % sx, (sx * 0.65, 0.0, 1.35), 0.2, wh, 0.05, rz=90 * sx)
     # a cartoon snow cap sitting on the roof (the brand's "snowcap")
     el = [("ellipsoid", (0, 0, 2.15), 0.2, (3.0, 2.0, 0.5), (0, 0, 0)),
           ("ellipsoid", (-0.3, -0.25, 2.14), 0.13, (1.6, 1.4, 0.6), (0, 0, 0)),
           ("ellipsoid", (0.35, 0.2, 2.15), 0.14, (1.5, 1.4, 0.65), (0, 0, 0)),
           ("ball", (0.42, -0.34, 2.12), 0.08)]
-    o.append(blob("v_snow", el, wh, res=0.02, voxel=0.02, target_tris=500))
+    o.append(blob("v_snow", el, wh, res=0.02, voxel=0.02, target_tris=200))
     part("Body", o, root)
     return root
 
-def build_sixpack():
-    root = empty("Prop_SixPack")
-    card = mat("#1d559c", smooth=0.2); wh = mat("#eaf7ff"); blue = mat("#2f7fe0", metal=0.5, smooth=0.5)
-    top = mat("#d6dde6"); rim = mat("#d6dde6", metal=0.7, smooth=0.55)
-    c = [box("s_tray", (0.37, 0.25, 0.07), (0, 0, 0.035), card, bevel=0.018, segs=3),
-         box("s_div", (0.35, 0.018, 0.13), (0, 0, 0.125), card, bevel=0.007, segs=2)]
+# Products (art-director wave 1, 1a): pink can tops (#ff6fa8, swapped in by Town.cs) always mean "contraband";
+# the product shows on the carrier handle band and the can pull tabs. None = the SNX_product slot (code recolours).
+PRODUCTS = {None: ("#1d559c", None), "StreetCut": ("#c9b38a", "#c9b38a"), "BeachPowder": ("#1d559c", "#f4a259")}
+
+def lowcan(nm, base, body_m, rim_m, lid_m, tab_m, logo_m, face_rz):
+    """Six-pack can, 16 sides (r 0.05 is not above the bible's 0.05 m line), ~150 tris. Starts inside the tray
+    (no hidden bottom), shoulder + rim + lid in one lathe; only the lid face uses lid_m (Town.cs turns the
+    material named d6dde6 pink), the rim has its own colour so it never turns pink (TA-06)."""
+    x, y, z = base
+    o = [lathe(nm + "_b", [(0.05, 0.018), (0.05, 0.128), (0.041, 0.152), (0.035, 0.149), (0, 0.149)],
+               [body_m, rim_m, lid_m], loc=(x, y, z), verts=16, band=[0, 0, 1, 2], cap_start=False),
+         box(nm + "_t", (0.02, 0.028, 0.004), (x, y - 0.008, z + 0.1505), tab_m, bevel=0)]
+    d = Vector((math.sin(R(face_rz)), -math.cos(R(face_rz)), 0)) * 0.0485
+    o.append(chip(nm + "_lg", 0.022, (x + d.x, y + d.y, z + 0.075), logo_m, 0.008, face_rz))
+    return o
+
+def build_sixpack(product=None):
+    name = "Prop_SixPack" + ("_" + product if product else "")
+    root = empty(name)
+    carrier_hex, band_hex = PRODUCTS[product]
+    card = mat(carrier_hex, smooth=0.2); wh = mat("#eaf7ff"); blue = mat("#2f7fe0", metal=0.5, smooth=0.5)
+    lid = mat("#d6dde6"); rim = mat("#cfd8e0", metal=0.7, smooth=0.55)
+    prod = slot("product") if band_hex is None else mat(band_hex, smooth=0.25)
+    c = [box("s_tray", (0.37, 0.25, 0.07), (0, 0, 0.035), card, bevel=0.018, segs=2),
+         box("s_div", (0.35, 0.018, 0.13), (0, 0, 0.125), card, bevel=0.007, segs=1)]
     for sx in (-1, 1):
-        c.append(box("s_post", (0.045, 0.024, 0.13), (sx * 0.155, 0, 0.2), card, bevel=0.01, segs=2))
-    c.append(box("s_handle", (0.36, 0.034, 0.05), (0, 0, 0.255), card, bevel=0.016, segs=3))
+        c.append(box("s_post", (0.045, 0.024, 0.13), (sx * 0.155, 0, 0.2), card, bevel=0.01, segs=1))
+    c.append(box("s_handle", (0.36, 0.034, 0.05), (0, 0, 0.255), card, bevel=0.016, segs=2))
+    c.append(box("s_band", (0.13, 0.042, 0.058), (0, 0, 0.255), prod, bevel=0.012, segs=1))  # product band
     for sy, rz in ((-1, 0), (1, 180)):
-        c += logo("s_logo%d" % sy, (-0.02, sy * 0.124, 0.038), 0.028, wh, 0.008, rz)
+        c.append(chip("s_lg1_%d" % sy, 0.03, (0.03 * sy, sy * 0.124, 0.04), wh, 0.008, rz))       # big peak, viewer's left
+        c.append(chip("s_lg2_%d" % sy, 0.02, (-0.012 * sy, sy * 0.124, 0.034), wh, 0.007, rz))   # small peak, right
     part("Carrier", c, root)
     for i in range(6):
         # Town.cs SixPack order, converted: Unity (x, z) -> Blender (-x, -y)
         x = 0.11 - (i % 3) * 0.11; y = 0.055 - (i // 3) * 0.11
-        part("Can%d" % i, can("s_c%d" % i, (x, y, 0.012), top, rim, blue, wh, 180 if y > 0 else 0), root, pivot=(x, y, 0.012))
+        part("Can%d" % i, lowcan("s_c%d" % i, (x, y, 0.012), blue, rim, lid, prod, wh, 180 if y > 0 else 0), root, pivot=(x, y, 0.012))
     return root
 
-PROPS = [("Prop_Car", build_car, 15000), ("Prop_Palm", build_palm, 8000), ("Prop_Lamp", build_lamp, 3000),
-         ("Prop_Fountain", build_fountain, 6000), ("Prop_Hut", build_hut, 6000), ("Prop_Bench", build_bench, 3000),
-         ("Prop_Trash", build_trash, 3000), ("Prop_Hydrant", build_hydrant, 3000),
-         ("Prop_VendingMachine", build_vending, 6000), ("Prop_SixPack", build_sixpack, 4000)]
-LOD = {"Prop_Car", "Prop_Palm", "Prop_VendingMachine"}
+# (name, builder, art bible 6 class or explicit LOD0 cap, build a LOD1?)
+# Fountain and Hut are town landmarks with no bible class yet: they keep a 6,000 cap until the art-director rules.
+PROPS = [("Prop_Car", build_car, "car", True), ("Prop_Palm", build_palm, "palm", True), ("Prop_Lamp", build_lamp, "body", False),
+         ("Prop_Fountain", build_fountain, 6000, False), ("Prop_Hut", build_hut, 6000, False), ("Prop_Bench", build_bench, "body", False),
+         ("Prop_Trash", build_trash, "small", True), ("Prop_Hydrant", build_hydrant, "small", True),
+         ("Prop_VendingMachine", build_vending, "body", True), ("Prop_SixPack", build_sixpack, "small", True),
+         ("Prop_SixPack_StreetCut", lambda: build_sixpack("StreetCut"), "small", True),
+         ("Prop_SixPack_BeachPowder", lambda: build_sixpack("BeachPowder"), "small", True)]
 
 def fit(root, target):
     parts = [c for c in root.children if c.type == "MESH"]
@@ -325,51 +374,68 @@ def fit(root, target):
         print("  %s decimated %d -> %d" % (root.name, n, tris(parts)))
     return tris(parts)
 
-def write_meta(name):
-    rel = "Assets/SNOW/Resources/Art/%s.fbx" % name
-    g = hashlib.md5(("snow:" + rel).encode()).hexdigest()
-    with open(os.path.join(sk.ROOT, rel + ".meta"), "w") as f:
-        f.write("fileFormatVersion: 2\nguid: %s\n" % g)
-
 def main():
     report = []
-    for name, fn, cap in PROPS:
-        reset(); root = fn(); n = fit(root, cap)
-        lo = tris(lod1(root, 0.3)) if name in LOD else 0
+    for name, fn, cls, lod in PROPS:
+        if not wanted(name): continue
+        cap, cap1 = (cls, None) if isinstance(cls, int) else sk.BUDGETS[cls]
+        reset(); root = fn()
+        raw = tris([c for c in root.children if c.type == "MESH"])
+        n = fit(root, cap)
+        lo = tris(lod1(root, 0.3)) if lod else 0
         nm = len({m.name for o in bpy.data.objects if o.type == "MESH" for m in o.data.materials})
-        export(name); write_meta(name)
-        report.append("%-22s LOD0 %6d / %6d  LOD1 %5d  mats %d  children %s" % (
-            name, n, cap, lo, nm, ",".join(sorted(c.name for c in root.children if not c.name.startswith("_")))))
+        export(name, budget=cap, lod1_budget=cap1); write_meta(name)
+        report.append("%-26s raw %6d  LOD0 %6d / %6d  LOD1 %5d / %s  mats %d  children %s" % (
+            name, raw, n, cap, lo, cap1 if lod else "-", nm,
+            ",".join(sorted(c.name for c in root.children if not c.name.startswith("_") and not c.name.endswith("_LOD1")))))
     print("\n".join(report))
 
 def ground(size=40):
     box("ground", (size, size, 0.2), (0, 0, -0.1), mat("#f0d9a4"), bevel=0)
 
+def built(name):
+    """Builds a prop as exported (decimated to its cap), for previews."""
+    for n, fn, cls, lod in PROPS:
+        if n == name:
+            r = fn(); fit(r, cls if isinstance(cls, int) else sk.BUDGETS[cls][0]); return r
+
 def scene(items):
     reset(); ground()
-    for fn, loc, rz in items:
-        r = fn(); r.location = loc; r.rotation_euler = (0, 0, R(rz))
+    for name, loc, rz in items:
+        r = built(name); r.location = loc; r.rotation_euler = (0, 0, R(rz))
     return r
+
+def pink(root, n=3):
+    """Preview the "special" pink lids on Can0..Can<n-1> (Town.cs swaps the d6dde6 material)."""
+    for o in root.children:
+        if o.name.startswith("Can") and o.name[3].isdigit() and int(o.name[3]) < n:
+            for j, m in enumerate(o.data.materials):
+                if m.name == "SN_d6dde6": o.data.materials[j] = mat("#ff6fa8")
 
 def renders():
     os.makedirs(PREV, exist_ok=True)
-    scene([(build_palm, (-3.2, 2.5, 0), 0), (build_lamp, (3.2, 2.8, 0), 0), (build_bench, (0.2, 0.8, 0), 0),
-           (build_trash, (1.7, 0.4, 0), 0), (build_hydrant, (-1.4, -0.4, 0), 25)])
+    scene([("Prop_Palm", (-3.2, 2.5, 0), 0), ("Prop_Lamp", (3.2, 2.8, 0), 0), ("Prop_Bench", (0.2, 0.8, 0), 0),
+           ("Prop_Trash", (1.7, 0.4, 0), 0), ("Prop_Hydrant", (-1.4, -0.4, 0), 25)])
     render(os.path.join(PREV, "prop_group.png"), (1.5, -10.5, 3.2), (0, 1.0, 2.7), lens=35)
-    scene([(build_fountain, (-3.0, 1.5, 0), 0), (build_hut, (3.4, 2.0, 0), -20)])
+    scene([("Prop_Trash", (0.45, 0, 0), 0), ("Prop_Hydrant", (-0.45, 0, 0), 25)])
+    render(os.path.join(PREV, "prop_trash_hydrant.png"), (0.6, -2.6, 1.3), (0, 0, 0.55), lens=40)
+    scene([("Prop_Palm", (0, 0, 0), 0)])
+    render(os.path.join(PREV, "prop_palm.png"), (3.0, -11.0, 3.5), (-0.4, 0, 3.6), lens=35)
+    scene([("Prop_Fountain", (-3.0, 1.5, 0), 0), ("Prop_Hut", (3.4, 2.0, 0), -20)])
     render(os.path.join(PREV, "prop_group2.png"), (0.5, -11.5, 4.2), (0, 1.2, 1.8), lens=35)
-    scene([(build_car, (0, 0, 0), 0)])
+    scene([("Prop_Car", (0, 0, 0), 0)])
     render(os.path.join(PREV, "prop_car.png"), (5.2, -6.0, 2.6), (0, 0, 0.8), lens=45)
     reset(); ground()
-    build_vending().location = (0.4, 0.4, 0)
+    built("Prop_VendingMachine").location = (0.4, 0.4, 0)
     box("plinth", (0.6, 0.6, 0.9), (-0.75, -0.6, 0.45), mat("#d4cfc8"), bevel=0.05)
-    sp = build_sixpack(); sp.location = (-0.75, -0.6, 0.9); sp.rotation_euler = (0, 0, R(-20))
-    for i in range(3):  # preview the "special" pink lids on Can0..Can2
-        o = bpy.data.objects["Can%d" % i]
-        for j, m in enumerate(o.data.materials):
-            if m.name == "SN_d6dde6": o.data.materials[j] = mat("#ff6fa8")
+    sp = built("Prop_SixPack_BeachPowder"); sp.location = (-0.75, -0.6, 0.9); sp.rotation_euler = (0, 0, R(-20)); pink(sp)
     render(os.path.join(PREV, "prop_vending_sixpack.png"), (1.7, -3.9, 1.7), (-0.1, 0, 1.0), lens=38)
-    render(os.path.join(PREV, "prop_sixpack.png"), (-0.35, -1.25, 1.35), (-0.75, -0.6, 1.02), lens=50)
+    # the three six-packs side by side: slot (orange preview), Street Cut (kraft), Beach Powder (orange band)
+    reset(); ground()
+    box("plinth", (1.5, 0.6, 0.9), (0, 0, 0.45), mat("#d4cfc8"), bevel=0.05)
+    for k, (nm, sp_n) in enumerate((("Prop_SixPack", 0), ("Prop_SixPack_StreetCut", 3), ("Prop_SixPack_BeachPowder", 6))):
+        sp = built(nm); sp.location = (-0.45 + k * 0.45, 0, 0.9); sp.rotation_euler = (0, 0, R(-20)); pink(sp, sp_n)
+    render(os.path.join(PREV, "prop_sixpack.png"), (0.3, -1.25, 1.42), (0, 0, 1.03), lens=45)
 
 if __name__ == "__main__":
     main()

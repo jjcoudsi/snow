@@ -265,6 +265,7 @@ def build(d, off=(0, 0)):
 
 
 def meta(path):
+    if path is None: return  # skipped by SNOW_ONLY
     rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
     with open(path + ".meta", "w") as f:
         f.write("fileFormatVersion: 2\nguid: %s\n" % hashlib.md5(("snow:" + rel).encode()).hexdigest())
