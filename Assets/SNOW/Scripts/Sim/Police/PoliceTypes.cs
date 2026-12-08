@@ -58,20 +58,20 @@ namespace Snow.Sim.Police
   {
     /// <summary>The cop that searched (-1 if there was none).</summary>
     public int CopId;
-    /// <summary>Product found: the Runtime seizes loose cans and packs with specials, adds a strike and stash heat.</summary>
+    /// <summary>Product found: the Runtime applies the busted-on-a-search outcome (GAME_PLAN 7.5).</summary>
     public bool Found;
   }
 
-  /// <summary>String ids and sound cues the rules emit. Ids marked NEW are not in strings/en.json yet.</summary>
+  /// <summary>String ids (strings/en.json) and sound cues the rules emit.</summary>
   public static class PoliceText
   {
     public const string Stop = "cop.stop.a";
     public const string SearchClean = "cop.search.clean";
     public const string Lost = "note.lost";
-    public const string Slipped = "note.slipped";          // NEW: "You slipped away."
-    public const string Wanted = "note.wanted";            // NEW: "WANTED: the police are shooting!"
-    public const string BackupClosing = "note.backupClosing"; // NEW: "Backup is closing in."
-    public const string OfficerDown = "note.officerDown";  // NEW: "Officer down. More are coming."
+    public const string Slipped = "note.slipped";
+    public const string Wanted = "note.wanted";
+    public const string BackupClosing = "note.backupClosing";
+    public const string OfficerDown = "note.officerDown";
 
     public const string CueBad = "bad";
     public const string CueWin = "win";

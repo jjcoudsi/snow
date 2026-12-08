@@ -121,6 +121,17 @@ namespace Snow.Sim.Police
       return r;
     }
 
+    /// <summary>A deal happened (packs handed to Dex, an order dropped). If any cop that is not down and
+    /// not on a raid sees the player, suspicion jumps by SuspDeal (capped at SuspMax), as today, wanted or
+    /// not. Returns whether it was seen (the Runtime shows "A cop saw that deal!" for the order drop).</summary>
+    public bool ReportDeal(PoliceState s)
+    {
+      bool seen = false;
+      foreach (var c in s.Cops) if (c.Active && c.Sees) { seen = true; break; }
+      if (seen) s.Suspicion = System.Math.Min(_t.SuspMax, s.Suspicion + _t.SuspDeal);
+      return seen;
+    }
+
     /// <summary>A crime that made the player instantly wanted in today's game (gunshot, hitting or
     /// punching a cop). Now it only does so if a cop witnesses it: a cop that <see cref="CopRecord.Sees"/>
     /// the player, or the victim cop with a <see cref="CopRecord.ClearLine"/> to the player.

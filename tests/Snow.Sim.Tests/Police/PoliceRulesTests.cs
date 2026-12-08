@@ -94,6 +94,24 @@ namespace Snow.Sim.Tests.PoliceRulesSuite
       Assert.That(S.Suspicion, Is.EqualTo(T.SuspMax));
     }
 
+    [Test]
+    public void SeenDealAddsSuspDealCappedAndOnlyActiveCopsCount()
+    {
+      var raid = Cop(1, 5, sees: true, clear: true, mode: CopMode.Raid);
+      Cop(2, 5, sees: true, clear: true, mode: CopMode.Down);
+      Cop(3, 5, sees: false, clear: true);
+      Assert.That(R.ReportDeal(S), Is.False);
+      Assert.That(S.Suspicion, Is.EqualTo(0f));
+
+      raid.Mode = CopMode.Patrol;
+      S.Suspicion = 10f;
+      Assert.That(R.ReportDeal(S), Is.True);
+      Assert.That(S.Suspicion, Is.EqualTo(10f + T.SuspDeal));
+      Assert.That(R.ReportDeal(S), Is.True);
+      Assert.That(S.Suspicion, Is.EqualTo(T.SuspMax));
+      Assert.That(S.Wanted, Is.False, "a seen deal raises suspicion, never a star");
+    }
+
     // ---- star thresholds ----
 
     [Test]

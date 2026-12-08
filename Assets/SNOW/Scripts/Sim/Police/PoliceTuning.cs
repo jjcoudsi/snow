@@ -14,6 +14,8 @@ namespace Snow.Sim.Police
     public float SuspRate = 55f;
     /// <summary>Per second, seen by any cop holding the pistol.</summary>
     public float SuspGun = 20f;
+    /// <summary>Instant suspicion when a cop sees a deal (handing Dex packs, an order drop).</summary>
+    public float SuspDeal = 70f;
     /// <summary>Per second, while nothing raises suspicion.</summary>
     public float SuspDecay = 16f;
     /// <summary>Metres: cops notice product on you this close.</summary>

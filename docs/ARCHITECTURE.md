@@ -55,6 +55,8 @@ tests/        dotnet solution outside Assets (NUnit): Snow.Sim (links Sim/**/*.c
 | `Sim/GameVersion.cs` | `"0.1.0"`, `SaveSchema = 1` | M1 |
 | `Sim/Crew`, `Sim/Property`, `Sim/Vehicles`, `Sim/Casino`, `Sim/Production` | — | M2-M5 |
 
+**Police port deviations (W2-07, accepted):** besides "instant wanted needs line of sight" (BUGS H6), raid cops count as crime witnesses and turn hostile within 60 m like any cop (police half of BUGS C1; W2-06 turns the whole squad); stand-downs also zero each cop's `Lost` timer.
+
 | Runtime (`Scripts/` root + `Game/`) | Contents |
 |---|---|
 | `SnowGame.cs` | composition root, Update, accumulator, scene state |
