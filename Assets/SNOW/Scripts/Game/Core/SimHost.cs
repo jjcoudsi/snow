@@ -228,7 +228,8 @@ namespace Snow.Game
     /// <summary>The order open at a drop, or null.</summary>
     public Order OrderAt(string dropId)
     {
-      foreach (var o in Orders.Open) if (o.DropId == dropId) return o;
+      var open = Orders.Open;
+      for (int i = 0; i < open.Count; i++) if (open[i].DropId == dropId) return open[i];
       return null;
     }
   }

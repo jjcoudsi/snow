@@ -45,8 +45,10 @@ namespace Snow.Game
       Vector3 fwd = _x.Look.Forward, pos = _x.Motor.Pos;
       Spot best = null; float bestScore = 1e9f;
       foreach (var s in _x.View.Spots) Score(s, pos, fwd, ref best, ref bestScore);
-      foreach (var o in Sim.Orders.Open)
+      var open = Sim.Orders.Open;  // index loop: no boxed enumerator (review F2)
+      for (int i = 0; i < open.Count; i++)
       {
+        var o = open[i];
         var d = DropSpot(o.DropId); if (d == null) continue;
         Spot before = best;
         Score(d, pos, fwd, ref best, ref bestScore);

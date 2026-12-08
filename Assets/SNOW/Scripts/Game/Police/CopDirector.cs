@@ -19,6 +19,8 @@ namespace Snow.Game
     public Person Model;
     public Vector3 Pos, Target, RaidTo;
     public float Yaw, Hp, FireT, DownT, Flank, Fall, Flinch, FlinchYaw;
+    /// <summary>Set per frame by movement: standing and aiming at the player at AimDist metres. The shot itself is on the fixed tick.</summary>
+    public bool Aiming; public float AimDist;
     public bool Tumbling;
     public CopMode LastMode;
     public CopMode Mode => Rec.Mode;
@@ -178,6 +180,7 @@ namespace Snow.Game
     /// <summary>One fixed tick of the police rules; acts on a finished stop and on backup.</summary>
     public void FixedTick(float dt)
     {
+      FireStep(dt);
       FillPerception();
       var p = PlayerInput();
       var r = Sim.Law.Tick(Sim.Police, dt, p, Sim.Events);
@@ -243,7 +246,7 @@ namespace Snow.Game
           continue;
         }
         Vector3 tgt = c.Pos; float speed = C.copWalk; bool move = true;
-        m.aiming = false;
+        m.aiming = false; c.Aiming = false;
         switch (c.Mode)
         {
           case CopMode.Patrol: tgt = c.Target; if (Vector3.Distance(tgt, c.Pos) < 0.6f) c.Target = NextNode(c); break;
@@ -256,7 +259,7 @@ namespace Snow.Game
               if (sees && d < 16)
               {
                 move = false; c.Yaw = Mathf.Atan2(pos.x - c.Pos.x, pos.z - c.Pos.z); m.aiming = true;
-                c.FireT -= dt; if (c.FireT <= 0) { CopFire(c, d); c.FireT = C.copFireRate * (0.7f + _x.Rng() * 0.6f); }
+                c.Aiming = true; c.AimDist = d;
               }
               else { tgt = pos + new Vector3(c.Flank, 0, -c.Flank * 0.6f); speed = C.copRun; }
               break;
@@ -280,6 +283,20 @@ namespace Snow.Game
         float fl = Mathf.Min(1f, c.Flinch);
         m.transform.position = c.Pos + Vector3.up * 0.25f; m.transform.rotation = Quaternion.Euler(-fl * C.copFlinchPitch, c.Yaw * Mathf.Rad2Deg + fl * c.FlinchYaw, fl * 8f);
         m.Animate(sp * (c.Flinch > 0.3f ? 0.3f : 1f), dt);
+      }
+    }
+
+    /// <summary>Cop trigger timers and hit rolls at the Sim's 20 Hz, so the odds don't depend on frame rate.
+    /// Cooldown and hit draws come from the Sim combat stream; tracer/near-miss cosmetics stay on the FX RNG.</summary>
+    void FireStep(float dt)
+    {
+      var C = _x.C; var rng = Sim.State.Rng.Combat;
+      for (int i = 0; i < Agents.Count; i++)
+      {
+        var c = Agents[i];
+        if (!c.Aiming || c.Down || c.Mode != CopMode.Hostile) continue;
+        c.FireT -= dt;
+        if (c.FireT <= 0) { CopFire(c, c.AimDist); c.FireT = C.copFireRate * (0.7f + rng.Next01() * 0.6f); }
       }
     }
 

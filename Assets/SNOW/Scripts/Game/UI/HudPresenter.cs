@@ -336,8 +336,10 @@ namespace Snow.Game
         Label(COMPASS[i], cx + rel * pxPerRad + ox, y + 1 + oy, 15, i == 0 ? Palette.Gold : Color.white, TextAnchor.MiddleCenter, true);
       }
       var story = Sim.Story;
-      foreach (var o in Sim.Orders.Open)
+      var open = Sim.Orders.Open;
+      for (int i = 0; i < open.Count; i++)
       {
+        var o = open[i];
         if (story.ActiveJob == JobKind.Order && story.ActiveOrderId == o.Id) continue;
         var d = _x.View.DropById(o.DropId); if (d != null) CompassMark(d.pos, new Color(1, 0.44f, 0.66f, 0.85f), 8, heading, cw, cx + ox, y + oy);
       }

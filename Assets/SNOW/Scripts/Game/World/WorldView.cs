@@ -237,9 +237,10 @@ namespace Snow.Game
     int BenchKey()
     {
       int h = 17;
-      foreach (var s in _x.Sim.Stashes)
+      var stashes = _x.Sim.State.World.Stashes;  // a List: no boxed enumerator (W2-09 review F1)
+      for (int i = 0; i < stashes.Count; i++)
       {
-        var st = s.State;
+        var st = stashes[i];
         h = h * 31 + (st.Owned ? 1 : 2);
         foreach (var c in st.LooseCans) h = h * 31 + c.Count;
         foreach (var p in st.Packs) h = (h * 31 + p.Mix) * 31 + p.Count;

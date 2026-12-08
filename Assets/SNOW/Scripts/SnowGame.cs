@@ -84,7 +84,7 @@ namespace Snow
     // clicking back into the window (or the editor's Game view) must not also fire
     void OnApplicationFocus(bool focused) { if (focused && _x != null) _x.LockClick = true; }
 
-    void OnGUI() { if (_x != null) _x.Hud.Draw(scene); }
+    void OnGUI() { if (_x != null && _x.Sim.State != null) _x.Hud.Draw(scene); }
 
     // ---- run flow -------------------------------------------------------------------------------
 
@@ -145,6 +145,7 @@ namespace Snow
 
     void Update()
     {
+      if (_x == null || _x.Sim.State == null) return;  // Awake failed: keep its error on top (review F4)
       // unscaled so the title and summary cameras keep moving while timeScale is 0; clamped against hitches
       float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
       // the click that captured the cursor (or focused the window) stays swallowed until it is released
