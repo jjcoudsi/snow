@@ -389,7 +389,6 @@ namespace Snow.Sim.Tests.Story
     }
 
     [Test]
-    [Ignore("W2-08 finding F2: Blackout runs outside Playing (takes cash and texts on the summary / end screen)")]
     public void BlackoutOffThePlayScreenDoesNothing()
     {
       var run = NewRun(out var q);
@@ -430,7 +429,6 @@ namespace Snow.Sim.Tests.Story
     }
 
     [Test]
-    [Ignore("W2-08 finding F1: Deliver works after 22:00 (Summary/Over); today the drop can't be used once the day ends")]
     public void DeliverAt2200AfterTheDayEndedIsRefused()
     {
       var run = NewRun(out var q);
@@ -491,7 +489,6 @@ namespace Snow.Sim.Tests.Story
     // ---- jobs vs today -------------------------------------------------------------------------
 
     [Test]
-    [Ignore("W2-08 finding F3: today's hire and visit rows share id \"dex\", so a picked Dex job stays picked after hiring; the port drops it")]
     public void PickedDexJobStaysPickedAfterHiring()
     {
       var run = NewRun(out _);

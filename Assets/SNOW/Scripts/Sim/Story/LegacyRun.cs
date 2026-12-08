@@ -144,10 +144,11 @@ namespace Snow.Sim.Story
 
     // ---- orders -------------------------------------------------------------------------------
 
-    /// <summary>Today's hand-over at a drop, through the OrderBoard: stats, the active job and Tess's Dex
+    /// <summary>Today's hand-over at a drop (Invalid unless Playing), through the OrderBoard: stats, the active job and Tess's Dex
     /// text when rep reaches DealerRep.</summary>
     public DealResult Deliver(int orderId, Inventory bag, Wallet wallet, EventQueue events)
     {
+      if (!Playing) return new DealResult(DealOutcome.Invalid, orderId, null, 0, 0); // the drop closes at 22:00
       DealResult r = Orders.Deliver(orderId, bag, wallet, Econ, Clock.TotalSeconds, events);
       if (!r.Ok) return r;
       State.Stats.Sold += r.Packs;
@@ -194,11 +195,12 @@ namespace Snow.Sim.Story
       return true;
     }
 
-    /// <summary>Today's BlackOut story part: lose a share of dirty cash and the whole bag, the clock jumps
+    /// <summary>Today's BlackOut story part (only while Playing; else nothing happens and 0 is returned): lose a share of dirty cash and the whole bag, the clock jumps
     /// up to 2 h (never past 21:30, never back), Tess texts. Police reset and respawn stay with the caller.
     /// Returns the dollars lost.</summary>
     public long Blackout(Inventory bag, Wallet wallet, EventQueue events)
     {
+      if (!Playing) return 0;
       long lost = wallet != null ? wallet.LoseDirtyShare(Econ.BlackoutDirtyLossBp) : 0;
       if (bag != null)
       {

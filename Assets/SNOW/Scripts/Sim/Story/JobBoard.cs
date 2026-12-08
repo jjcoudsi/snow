@@ -181,7 +181,10 @@ namespace Snow.Sim.Story
     {
       if (story == null) return null;
       int i = IndexOf(story.ActiveJob, story.ActiveOrderId);
-      if (i >= 0 && _jobs[i].HasTarget) return _jobs[i];
+      // Today hire and visit share the id "dex": a picked Dex row stays picked when it changes kind.
+      if (i < 0 && story.ActiveJob == JobKind.HireDex) i = IndexOf(JobKind.VisitDex, 0);
+      else if (i < 0 && story.ActiveJob == JobKind.VisitDex) i = IndexOf(JobKind.HireDex, 0);
+      if (i >= 0 && _jobs[i].HasTarget) { story.ActiveJob = _jobs[i].Kind; return _jobs[i]; }
       for (i = 0; i < _jobs.Count; i++)
       {
         if (!_jobs[i].HasTarget) continue;
