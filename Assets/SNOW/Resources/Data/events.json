@@ -14,7 +14,11 @@
     ],
     "maxLive": 1,
     "noRepeatSec": 480,
-    "noTenseBeforeSec": 300
+    "noTenseBeforeSec": 300,
+    "_note": "live-ops-designer M1-22: noEventsBeforeSec keeps the opening clear; rolled events obey the 8-min no-repeat; a forced pick at the 120 s limit may repeat once its own cooldownSec has passed (5 location-gated events cannot fill 120 s gaps under a hard 8-min rule)",
+    "noEventsBeforeSec": 60,
+    "forceRelaxesNoRepeat": true,
+    "milestone": 1
   },
   "events": [
     {
@@ -31,9 +35,17 @@
         "maxStars": 0,
         "noEventForSec": 60
       },
+      "weight": 1.0,
       "buyers": 2,
       "priceMul": 1.5,
-      "durationSec": 120
+      "durationSec": 120,
+      "places": ["place.arcade", "place.diner", "place.fountain", "place.laundromat", "place.palmApts", "place.stripMall", "place.beachHuts"],
+      "text": {
+        "title": "event.hotTip.title",
+        "start": "event.hotTip.text",
+        "startFrom": "dex",
+        "end": "event.hotTip.end"
+      }
     },
     {
       "_src": "GAME_PLAN 11.1; values live-ops-designer wave1 #5",
@@ -56,7 +68,16 @@
       "lookUpStars": 1,
       "coffeeCost": 8,
       "coffeeKnownFadeSec": 30,
-      "coffeeWallet": "dirty"
+      "coffeeWallet": "dirty",
+      "weight": 1.5,
+      "durationSec": 75,
+      "places": ["place.diner"],
+      "text": {
+        "title": "event.lunch.title",
+        "start": "event.lunch.body",
+        "end": "event.lunch.end",
+        "barks": ["cop.lunch.a", "cop.lunch.b"]
+      }
     },
     {
       "_src": "GAME_PLAN 11.1; values live-ops-designer wave1 #6",
@@ -73,7 +94,15 @@
       },
       "leaveTipsCopPosition": true,
       "propCansDropped": 12,
-      "grantsItems": false
+      "grantsItems": false,
+      "weight": 1.5,
+      "durationSec": 40,
+      "text": {
+        "title": "event.jackpot.title",
+        "start": "event.jackpot.body",
+        "end": "event.jackpot.end",
+        "barks": ["event.jackpot.bark.a", "event.jackpot.bark.b"]
+      }
     },
     {
       "_src": "GAME_PLAN 11.1; values live-ops-designer wave1 #10",
@@ -92,7 +121,15 @@
       "cops": 2,
       "durationSec": 90,
       "carryingSearchGuaranteed": true,
-      "cleanKnownFadeSec": 20
+      "cleanKnownFadeSec": 20,
+      "weight": 1.0,
+      "places": ["place.zone.sunriseRow", "place.zone.fountainSquare", "place.zone.depotFlats", "place.zone.boardwalk"],
+      "text": {
+        "title": "event.frisk.title",
+        "start": "event.frisk.body",
+        "end": "event.frisk.end",
+        "barks": ["cop.frisk.a", "cop.frisk.b"]
+      }
     },
     {
       "_src": "GAME_PLAN 11.1; values live-ops-designer wave1 #2",
@@ -110,7 +147,15 @@
       },
       "packsTaken": 1,
       "markerSec": 25,
-      "copHatChance": 0.0
+      "copHatChance": 0.0,
+      "weight": 2.0,
+      "durationSec": 25,
+      "text": {
+        "title": "event.gull.title",
+        "start": "event.gull.body",
+        "end": "note.gull.lost",
+        "barks": ["event.gull.bark"]
+      }
     },
     {
       "_src": "GAME_PLAN 11.1 [M2+]",
