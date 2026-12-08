@@ -10,13 +10,15 @@ Checks available without opening Unity: `tests/run.cmd` (Sim unit tests) and `te
 | W2-01 test harness + Sim asmdef + shadow compile | devops-engineer | technical-director | done (138,302 tokens) | 79304cf |
 | M1-05 strings en.json | writer | narrative-director | review fixes in; Loc in | adaece7 |
 | M1-01 data JSON | systems-designer | qa-lead | review fixes in (data half) | 5178ec4 |
-| M1-20 Blender art (part 1) | technical-artist | art-director | working | |
-| M1-19 Sfx.cs + code music (part 1) | sound-designer | audio-director | review (audio-director) | f948256 |
-| W2-02 + W2-12 asmdefs, packages, company name | lead-programmer | technical-director | review (TD) | e68d044 |
-| W2-03 Sim core (W2-04..08 ports follow) | lead-programmer | technical-director | review (engine-programmer) | a2399be |
-| W2-04 economy + product port | lead-programmer | gameplay-programmer | working | |
-| W2-07 police port (LOS for instant wanted) | lead-programmer (2nd) | ai-programmer | working | |
-| W2-05/06/08 customers, raids, day flow ports | lead-programmer | qa-tester / gameplay-programmer | waiting (W2-04) | |
+| M1-20 Blender art (part 1) | technical-artist | art-director | part 1 done (art-director PASS, fixes in); part 2 after W2-09 | dd08f63 |
+| M1-19 Sfx.cs + code music (part 1) | sound-designer | audio-director | re-review (audio-director) | 974d133 |
+| W2-02 + W2-12 asmdefs, packages, company name | lead-programmer | technical-director | done (TD PASS; R1 parity check -> devops) | e68d044 |
+| W2-03 Sim core (W2-04..08 ports follow) | lead-programmer | technical-director | done (engine-programmer PASS, R1 fixed) | a8513dc |
+| W2-04 economy + product port | lead-programmer | gameplay-programmer | done (gameplay-programmer PASS) | 718d5c3 |
+| W2-07 police port (LOS for instant wanted) | lead-programmer (2nd) | ai-programmer | done (ai-programmer review fixes in) | 10c1517 |
+| W2-05/06/08 customers, raids, day flow ports | lead-programmer | qa-tester / gameplay-programmer | W2-05 review (qa-tester) a97f849; W2-06, W2-08 working | |
+| M1-08 police perception | ai-programmer | qa-lead | working | |
+| M1-02 economy rules (M1) | gameplay-programmer | economy-designer | working | |
 | W2-09 split SnowGame into controllers | unity-specialist | lead-programmer | waiting | |
 | W2-10 Input System only | unity-specialist | lead-programmer | waiting | |
 | W2-11 save skeleton | lead-programmer + engine-programmer | security-engineer | waiting | |

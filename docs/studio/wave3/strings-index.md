@@ -1,6 +1,6 @@
 # Strings index (M1-05, writer)
 
-File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 657 ids. Beat numbers are GAME_PLAN §4.3.
+File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 658 ids. Beat numbers are GAME_PLAN §4.3.
 
 ## Placeholders
 - `{name}`, `{name2}`, `{product}`, `{place}`, `{tier}`, `{action}`: plain text the caller passes in, usually from a `name.*`, `product.<snake_id>`, `place.*`, `tier.*` or `action.*` id.
@@ -49,7 +49,7 @@ File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` ma
 | `st.caller.*`, `prompt.talkDown`, `note.called`, `hint.caller` | Caller (tell, refuse, 3 s dial, $10 talk-down, call completes) | §8.1 |
 | `tier.*` | contacts, trust toasts | Cold/Customer/Regular/Trusted/Loyal |
 | `note.order.*`, `note.trust.*`, `note.snitch`, `note.regular.*`, `prompt.handover`, `job.order.*` | shared regular/order system | §8.2 |
-| `cust.leave` | generic "regular leaves" line (kept from code) | §8.2 |
+| `cust.leave`, `cust.order` | generic "regular leaves" line (kept from code); generic new-order text, same args as `job.order.sub` (`{count}` plural, `{mix:int}`, `{place}`, `{time:clock}`) | §8.2 |
 | `jo.*`, `brenda.*`, `walt.*` | per regular: `order.a/b/c`, `happy.*`, `credit`/`coupon` (pay joke), `late`, `wrong`, `missed`, `trustUp`, `trustDown`, `cold` (warning <20), `leave` (Tr 0), `snitch`, `winback`, `copSaw` | §8.2 |
 | `cop.notice/suspect.*` | eye filling (noticing) | §9.1 |
 | `cop.stop.*`, `cop.search.*`, `cop.flee.*` | stop-and-search, clean, found, fled | §9.1 |

@@ -239,6 +239,7 @@
   "tier.trusted": "Trusted",
   "tier.loyal": "Loyal",
   "cust.leave": "Forget it. Found someone else.",
+  "cust.order": "New order: {count, plural, one {# pack} other {# packs}}, mix {mix:int}+, at {place} by {time:clock}.",
   "note.order.new": "New order from {name}.",
   "note.order.done": "+{amount:money} from {name}",
   "note.order.late": "Late, but {name} took it. +{amount:money}",
