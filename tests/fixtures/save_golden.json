@@ -137,7 +137,37 @@
             0
           ],
           "InvestigateT": 0,
-          "InvestigateAge": 0
+          "InvestigateAge": 0,
+          "Brain": "Patrol",
+          "IsBackup": false,
+          "PatrolNode": -1,
+          "PatrolFrom": -1,
+          "Dest": [
+            0,
+            0,
+            0
+          ],
+          "StuckFrom": [
+            0,
+            0,
+            0
+          ],
+          "StuckT": 0,
+          "StuckStrikes": 0,
+          "Shooter": false,
+          "AimT": 0,
+          "FireT": 0,
+          "MeleeT": 0,
+          "ArrestT": 0,
+          "LookT": 0,
+          "Reacquire": true,
+          "SweepPos": [
+            0,
+            0,
+            0
+          ],
+          "SweepSet": false,
+          "SawLast": false
         },
         {
           "Id": 4,
@@ -169,7 +199,37 @@
             0
           ],
           "InvestigateT": 0,
-          "InvestigateAge": 0
+          "InvestigateAge": 0,
+          "Brain": "Patrol",
+          "IsBackup": false,
+          "PatrolNode": -1,
+          "PatrolFrom": -1,
+          "Dest": [
+            0,
+            0,
+            0
+          ],
+          "StuckFrom": [
+            0,
+            0,
+            0
+          ],
+          "StuckT": 0,
+          "StuckStrikes": 0,
+          "Shooter": false,
+          "AimT": 0,
+          "FireT": 0,
+          "MeleeT": 0,
+          "ArrestT": 0,
+          "LookT": 0,
+          "Reacquire": true,
+          "SweepPos": [
+            0,
+            0,
+            0
+          ],
+          "SweepSet": false,
+          "SawLast": false
         },
         {
           "Id": 5,
@@ -201,7 +261,37 @@
             0
           ],
           "InvestigateT": 0,
-          "InvestigateAge": 0
+          "InvestigateAge": 0,
+          "Brain": "Patrol",
+          "IsBackup": false,
+          "PatrolNode": -1,
+          "PatrolFrom": -1,
+          "Dest": [
+            0,
+            0,
+            0
+          ],
+          "StuckFrom": [
+            0,
+            0,
+            0
+          ],
+          "StuckT": 0,
+          "StuckStrikes": 0,
+          "Shooter": false,
+          "AimT": 0,
+          "FireT": 0,
+          "MeleeT": 0,
+          "ArrestT": 0,
+          "LookT": 0,
+          "Reacquire": true,
+          "SweepPos": [
+            0,
+            0,
+            0
+          ],
+          "SweepSet": false,
+          "SawLast": false
         },
         {
           "Id": 6,
@@ -233,7 +323,37 @@
             0
           ],
           "InvestigateT": 0,
-          "InvestigateAge": 0
+          "InvestigateAge": 0,
+          "Brain": "Patrol",
+          "IsBackup": false,
+          "PatrolNode": -1,
+          "PatrolFrom": -1,
+          "Dest": [
+            0,
+            0,
+            0
+          ],
+          "StuckFrom": [
+            0,
+            0,
+            0
+          ],
+          "StuckT": 0,
+          "StuckStrikes": 0,
+          "Shooter": false,
+          "AimT": 0,
+          "FireT": 0,
+          "MeleeT": 0,
+          "ArrestT": 0,
+          "LookT": 0,
+          "Reacquire": true,
+          "SweepPos": [
+            0,
+            0,
+            0
+          ],
+          "SweepSet": false,
+          "SawLast": false
         }
       ],
       "StarLevel": 2,
@@ -255,6 +375,7 @@
       "HideE": 0,
       "PeakStars": 0,
       "OutfitUsedThisEpisode": false,
+      "OutfitEscapeUsed": false,
       "LastBribeDay": -1
     },
     "Customers": {
@@ -445,5 +566,5 @@
       "Pending": []
     }
   },
-  "crc32": "2ecc469a"
+  "crc32": "85333893"
 }
