@@ -259,7 +259,7 @@ namespace Snow.Sim.Tests.Dev
       Assert.That(d.Context.State.Players[0].Wallet.Clean, Is.EqualTo(clean), "dev pay tops up dirty; clean untouched");
     }
 
-    [Test, Ignore("M1-23 F1: 'give pistol' and skipto 16 set only the item.pistol flag; PlayerState.Pistol (M1-12) stays unowned, so the Sim hotbar keeps slot 2 locked")]
+    [Test]
     public void GivePistolOwnsTheSimPistol()
     {
       var d = DevRig.M1();

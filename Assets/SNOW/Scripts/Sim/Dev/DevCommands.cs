@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Snow.Sim.Combat;
 using Snow.Sim.Customers;
 using Snow.Sim.Police;
 using Snow.Sim.Story;
@@ -58,6 +59,7 @@ namespace Snow.Sim.Dev
     public PerceptionTuning Perception;
     public StreetTuning Street;
     public DayRules Day;
+    public CombatRules Combat;
 
     /// <summary>M1 rules from the loaded defs.</summary>
     public static DevContext FromDefs(GameState state, GameDefs defs, EventQueue events = null) => new DevContext
@@ -65,7 +67,7 @@ namespace Snow.Sim.Dev
       State = state, Events = events,
       Econ = EconomyRules.FromDefs(defs), Dex = DexRules.FromDefs(defs), Regulars = RegularsRules.FromDefs(defs),
       Gate = StageGateRules.FromDefs(defs), Raids = new RaidRules(), Perception = PerceptionTuning.FromDefs(defs),
-      Street = StreetTuning.FromDefs(defs), Day = DayRules.FromDefs(defs),
+      Street = StreetTuning.FromDefs(defs), Day = DayRules.FromDefs(defs), Combat = CombatRules.FromDefs(defs),
     };
 
     internal void FillDefaults()
@@ -77,6 +79,7 @@ namespace Snow.Sim.Dev
       if (Perception == null) Perception = new PerceptionTuning();
       if (Street == null) Street = new StreetTuning();
       if (Day == null) Day = new DayRules();
+      if (Combat == null) Combat = new CombatRules();
     }
   }
 
@@ -270,8 +273,9 @@ namespace Snow.Sim.Dev
       if (t.Length < 2) return Fail("usage: give <product> [N] [mix M] | give pistol");
       if (t[1] == "pistol" || t[1] == "gun")
       {
-        S.World.SetFlag(PistolFlag);
-        return new DevResult(true, "pistol given", DevRequest.GivePistol);
+        string err = ArmPistol();
+        if (err != null) return Fail(err);
+        return new DevResult(true, "pistol given", DevRequest.GivePistol); // loc-ok: dev diagnostic
       }
       string product = t[1];
       int count = 1, mix = _c.Econ.MixDefault;
@@ -288,7 +292,7 @@ namespace Snow.Sim.Dev
       int added = 0;
       while (added < count && bag.TryAdd(item)) added++;
       if (added == 0) return Fail("bag full (" + bag.PackCount + "/" + bag.Capacity + ")");
-      return Done("gave " + added + " x " + item + (added < count ? " (bag full)" : ""));
+      return Done("gave " + added + " x " + item + (added < count ? " (bag full)" : "")); // loc-ok: dev diagnostic
     }
 
     DevResult KnownCmd(string[] t)
@@ -332,7 +336,7 @@ namespace Snow.Sim.Dev
         case Beat.FirstRegular:
         {
           string jo = FirstRegularId();
-          if (jo == null) return "no regulars in the rules";
+          if (jo == null) return "no regulars in the rules"; // loc-ok: dev diagnostic
           NewRegulars().Unlock(jo, S.Clock.TotalSeconds);
           return null;
         }
@@ -347,12 +351,29 @@ namespace Snow.Sim.Dev
           if (_c.Econ.IsValidPack(item)) new Inventory(P.Inventory).TryAdd(item);
           return null;
         }
-        case Beat.Pistol:
-          S.World.SetFlag(PistolFlag);
-          return null;
+        case Beat.Pistol: return ArmPistol();
         case Beat.StageGate: return EnsureGate(log);
         default: return null; // 0, 1, 2, 4, 7, 8, 14, 15: no state of their own
       }
+    }
+
+    /// <summary>Owns the Sim pistol through PlayerCombat.BuyPistol (the dev tops up the price first, so it
+    /// costs nothing) and sets the item flag; an owned pistol gets a full magazine. Null on success.</summary>
+    string ArmPistol()
+    {
+      PistolState gun = P.Pistol ?? (P.Pistol = new PistolState());
+      var combat = new PlayerCombat(_c.Combat, gun);
+      if (!gun.Owned)
+      {
+        WalletState w = P.Wallet;
+        long price = Math.Max(0, _c.Combat.PistolPrice);
+        w.Dirty = AddClamped(w.Dirty, price);
+        CombatBuy r = combat.BuyPistol(new Wallet(w, _c.Econ), unlocked: true);
+        if (r != CombatBuy.Ok) { w.Dirty = Math.Max(0, w.Dirty - price); return "pistol: " + r; }
+      }
+      gun.Mag = Math.Max(gun.Mag, _c.Combat.StartLoaded);
+      S.World.SetFlag(PistolFlag);
+      return null;
     }
 
     Story.Dex NewDex() => new Story.Dex(S.Dex, _c.Dex, _c.Econ, _c.Player);
@@ -370,7 +391,7 @@ namespace Snow.Sim.Dev
     {
       if (dex.IsAvailable(S.Clock)) return;
       SkipClockTo(NextAt(S.Clock, _c.Dex.OpenMinute));
-      Note(log, "clock to " + S.Clock);
+      Note(log, "clock to " + S.Clock); // loc-ok: dev diagnostic
     }
 
     string EnsureFront(StringBuilder log)
@@ -379,7 +400,7 @@ namespace Snow.Sim.Dev
       if (S.Dex.FrontGiven) return null;
       EnsureDexHours(dex, log);
       DexResult r = dex.GiveFront(new Inventory(P.Inventory), S.Clock, _c.Events);
-      return r == DexResult.Ok || r == DexResult.AlreadyGiven ? null : "Dex front: " + r;
+      return r == DexResult.Ok || r == DexResult.AlreadyGiven ? null : "Dex front: " + r; // loc-ok: dev diagnostic
     }
 
     string EnsureRepaid(StringBuilder log)
@@ -391,11 +412,11 @@ namespace Snow.Sim.Dev
       {
         EnsureDexHours(dex, log);
         WalletState w = P.Wallet;
-        if (w.Dirty < S.Dex.Owed) { Note(log, "+" + (S.Dex.Owed - w.Dirty) + " dirty to pay Dex"); w.Dirty = S.Dex.Owed; }
+        if (w.Dirty < S.Dex.Owed) { Note(log, "+" + (S.Dex.Owed - w.Dirty) + " dirty to pay Dex"); w.Dirty = S.Dex.Owed; } // loc-ok: dev diagnostic
         DexPayResult pay = dex.Pay(new Wallet(w, _c.Econ), S.Dex.Owed, S.Clock, S.World, _c.Events);
-        if (!pay.Ok) return "Dex pay: " + pay.Result;
+        if (!pay.Ok) return "Dex pay: " + pay.Result; // loc-ok: dev diagnostic
       }
-      if (!S.Dex.FirstFrontRepaid) return "Dex tab not square";
+      if (!S.Dex.FirstFrontRepaid) return "Dex tab not square"; // loc-ok: dev diagnostic
       NewRegulars().UnlockByRule(_c.Dex.RepaidFlag, S.Clock.TotalSeconds);
       return null;
     }
@@ -407,7 +428,7 @@ namespace Snow.Sim.Dev
       if (S.Clock.Day < _c.Gate.MinDay)
       {
         SkipClockTo(GameClock.AbsoluteSeconds(_c.Gate.MinDay, 8 * 60));
-        Note(log, "clock to " + S.Clock);
+        Note(log, "clock to " + S.Clock); // loc-ok: dev diagnostic
       }
       var regs = NewRegulars();
       string jo = FirstRegularId();
@@ -418,7 +439,7 @@ namespace Snow.Sim.Dev
         int need = Math.Max(_c.Gate.NeedsRegularTrust, _c.Regulars.StageGateTrust);
         if (rs != null && rs.Trust < need) rs.Trust = Math.Min(100, need);
       }
-      if (!StoryBeats.Stage2GateOpen(_c.Gate, S.Dex, regs.StageGateTrustMet(), S.Clock.Day)) return "stage-2 gate still closed";
+      if (!StoryBeats.Stage2GateOpen(_c.Gate, S.Dex, regs.StageGateTrustMet(), S.Clock.Day)) return "stage-2 gate still closed"; // loc-ok: dev diagnostic
       return null;
     }
 
