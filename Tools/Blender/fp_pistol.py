@@ -101,14 +101,22 @@ sl.append(box("slidetop", (SW - 0.012, SL - 0.012, 0.006), (0, SY, STOP - 0.0015
 for i in range(4):
     for side in (-1, 1):
         sl.append(box("serr", (0.006, 0.007, 0.032), (side * (SW / 2 + 0.003 - 0.002), 0.035 + i * 0.011, SZ), dark, bevel=0.0025))
-# sights: 0.016 tall, sunk 0.003 into the slide top; dots face the shooter (+Y)
+# sights: 0.016 tall, sunk 0.003 into the slide top; dots face the shooter (+Y).
+# Classic three-dot picture: a thin front post seen through a square notch in the rear sight,
+# daylight either side. The notch is FN_W = 2.5x the post wide and as deep as the post stands
+# above the slide, so the post top sits exactly level with the notch top on the ADS eye line.
 sz = STOP + SIGHT_H / 2 - 0.003; stop = sz + SIGHT_H / 2
 FS_Y, RS_Y = SY - SL / 2 + 0.012, SY + SL / 2 - 0.012
-sl.append(box("fsight", (0.011, 0.012, SIGHT_H), (0, FS_Y, sz), dark, bevel=0.003))
-sl.append(cyl("fdot", 0.0038, 0.003, (0, FS_Y + 0.006, stop - 0.0055), lime, axis="Y", verts=16, bevel=0))
-sl.append(box("rsight", (0.036, 0.012, SIGHT_H), (0, RS_Y, sz), dark, bevel=0.003))
+FP_W = 0.008                 # front post width
+FN_W = 2.5 * FP_W            # rear notch width
+RP_W = 0.011                 # each rear post's width
+DOT_Z = stop - 0.0055        # all three dots on one line
+sl.append(box("fsight", (FP_W, 0.012, SIGHT_H), (0, FS_Y, sz), dark, bevel=0.002))
+sl.append(cyl("fdot", 0.0028, 0.003, (0, FS_Y + 0.006, DOT_Z), lime, axis="Y", verts=16, bevel=0))
 for side in (-1, 1):
-    sl.append(cyl("rdot", 0.0035, 0.003, (side * 0.0105, RS_Y + 0.006, stop - 0.0055), lime, axis="Y", verts=16, bevel=0))
+    px = side * (FN_W / 2 + RP_W / 2)
+    sl.append(box("rsight", (RP_W, 0.012, SIGHT_H), (px, RS_Y, sz), dark, bevel=0.002))
+    sl.append(cyl("rdot", 0.0033, 0.003, (px, RS_Y + 0.006, DOT_Z), lime, axis="Y", verts=16, bevel=0))
 # barrel peeks 0.012 out of the slide front; the bore sits at its face
 front = SY - SL / 2
 sl.append(cyl("barrel", 0.011, 0.024, (0, front, SZ), steel, axis="Y", verts=24, bevel=0.003))
@@ -123,7 +131,7 @@ mg = [box("magbody", (0.026, 0.04, 0.11), (0, 0.06, -0.075), steel, bevel=0.004,
 M = join(mg, "Mag"); recenter(M, (0, 0.065, -0.08)); M.parent = root
 
 mz = empty("Muzzle", (0, front - 0.0135, SZ), root)                  # bore face
-sight = empty("Sight", (0, RS_Y, stop), root)                         # top of the rear sight: the ADS eye line
+sight = empty("Sight", (0, RS_Y, stop), root)                         # top-centre of the rear notch: the ADS eye line
 eject = empty("Eject", (SW / 2 + 0.004, PORT_Y, PORT_Z), root)        # just outside the ejection port
 
 # designed with the right hand on +X; mirror so it is the right hand in Unity
@@ -133,4 +141,6 @@ if "--render" in sys.argv or os.environ.get("SNOW_RENDER"):
     prev = os.path.join(ROOT, "Tools", "Blender", "previews"); os.makedirs(prev, exist_ok=True)
     render(os.path.join(prev, "fp_pistol_side.png"), (-0.55, -0.15, 0.05), (0, 0.02, -0.04), lens=60)
     render(os.path.join(prev, "fp_pistol_fp.png"), (0.17, 0.42, 0.16), (0, -0.05, -0.02), lens=40)
+    # the ADS picture: from the eye line behind the rear notch, straight down the barrel
+    render(os.path.join(prev, "fp_pistol_ads.png"), (0, RS_Y + 0.22, stop), (0, FS_Y - 1.0, stop), lens=50)
 export("FP_Pistol")
