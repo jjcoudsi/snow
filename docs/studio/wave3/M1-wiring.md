@@ -6,3 +6,5 @@
 - Economy (M1-02): `EconomyRules.FromDefs`; bench packs `PlayerState.PackProduct`.
 - dex.winback event puts the regular's id in Cue (HUD needs it).
 - RegularsState must be saved (CustomersState.Regulars).
+- Day flow (M1-13): every skip calls ITimeSkipListener.OnTimeSkipped; Police applies KnownAfter/StarsAfter from Caught, Known x0.5 on sleep, SuspicionMulBp. PlayerState needs pistol/ammo fields (M1-12).
+- Dex (M1-03): delete LegacyRun/LegacyText/strikes/Vince game over when switching to M1; SimHost, HudPresenter, InteractionSystem use them now.

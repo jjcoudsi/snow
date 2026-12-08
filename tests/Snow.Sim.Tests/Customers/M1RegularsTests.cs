@@ -303,6 +303,54 @@ namespace Snow.Sim.Tests.Customers
     }
   }
 
+  public class M1TimeSkipTests
+  {
+    static Snow.Sim.Story.DayFlow Flow() => new Snow.Sim.Story.DayFlow(Snow.Sim.Story.DayRules.FromDefs(Reg.Defs()));
+
+    [Test]
+    public void WaltsEveningTextIsSentOnWakeWhenTwentyHundredWasSkipped()
+    {
+      var g = Reg.Make();
+      g.Regs.Unlock(Reg.Walt, 0);
+      var clock = Reg.At(1, 18);
+      g.Tick(clock);
+      Assert.That(g.Board.Open, Is.Empty);
+      var skip = Flow().SkipFor(clock, 6 * GameClock.SecondsPerHour, Snow.Sim.Story.SkipCause.Caught,
+        new Snow.Sim.Story.ITimeSkipListener[] { g.Regs }, g.Events);
+      Assert.That(skip.Crossed(20 * 60), Is.True);
+      Order o = g.OrderOf(Reg.Walt);
+      Assert.That(o, Is.Not.Null, "no silent skip of the 20:00 text");
+      Assert.That((o.OpenAt, o.DueAt), Is.EqualTo((Reg.At(2, 9).TotalSeconds, Reg.At(2, 10).TotalSeconds)));
+      Assert.That(g.Drain().Any(e => e.Kind == SimEventKind.Text && e.Text.StartsWith("walt.order.") && e.Value == o.Id), Is.True);
+      g.Tick(clock);
+      Assert.That(g.Board.Open.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void SkipPastTheWholeWindowPlacesNothingAndChargesNothing()
+    {
+      var g = Reg.Make();
+      g.Regs.Unlock(Reg.Walt, 0);
+      var clock = Reg.At(1, 19);
+      Flow().SkipTo(clock, Reg.At(2, 10, 30).TotalSeconds, Snow.Sim.Story.SkipCause.Other,
+        new Snow.Sim.Story.ITimeSkipListener[] { g.Regs }, g.Events);
+      g.Tick(clock);
+      Assert.That(g.Board.Open, Is.Empty);
+      Assert.That(g.S(Reg.Walt).Trust, Is.EqualTo(20));
+    }
+
+    [Test]
+    public void SkipWithoutTwentyHundredDoesNothing()
+    {
+      var g = Reg.Make();
+      g.Regs.Unlock(Reg.Walt, 0);
+      var clock = Reg.At(1, 9);
+      Flow().SkipFor(clock, 2 * GameClock.SecondsPerHour, Snow.Sim.Story.SkipCause.Busted,
+        new Snow.Sim.Story.ITimeSkipListener[] { g.Regs }, g.Events);
+      Assert.That(g.Board.Open, Is.Empty);
+    }
+  }
+
   public class M1SnitchLeaveWinBackTests
   {
     [Test]

@@ -172,8 +172,9 @@ namespace Snow.Sim
     public int ConversionSales;
   }
 
-  /// <summary>Rules over <see cref="RegularsState"/>. Holds no game state of its own.</summary>
-  public sealed class Regulars
+  /// <summary>Rules over <see cref="RegularsState"/>. Holds no game state of its own. Listens to clock skips
+  /// (sleep, pass out, caught) so Walt's 20:00 evening-before text is sent on wake, never dropped.</summary>
+  public sealed class Regulars : Snow.Sim.Story.ITimeSkipListener
   {
     public const string CueRefused = "refused", CueLeft = "left", CueSnitch = "snitch";
 
@@ -185,6 +186,9 @@ namespace Snow.Sim
 
     /// <summary>Transient input, set by the caller before Tick: the player holds product or Dex is selling.</summary>
     public bool SupplyAvailable = true;
+
+    /// <summary>The board this object places orders on (set by the OrderBoard constructor).</summary>
+    public OrderBoard Board { get; internal set; }
 
     /// <param name="rng">The "street" stream (the same one the OrderBoard uses).</param>
     public Regulars(RegularsState state, RegularsRules rules, Pcg32 rng)
@@ -337,17 +341,56 @@ namespace Snow.Sim
             dueAt = Math.Min(now + Rules.DueMinutes * GameClock.SecondsPerMinute, GameClock.AbsoluteSeconds(today, w.To));
           }
           if (s.LastWindowDay >= windowDay) continue;
-
-          _free.Clear();
-          foreach (string p in d.Places) if (!board.DropBusy(p)) _free.Add(p);
-          if (_free.Count == 0) break;
-          string place = _free.Count == 1 ? _free[0] : _free[_rng.NextInt(_free.Count)];
-          int packs = Rules.Trust.PacksFor(s.Trust, d.PacksMin, d.PacksMax);
-          long expires = dueAt + Rules.Trust.LateWindowMinutes * GameClock.SecondsPerMinute;
-          Order o = board.AddOrder(d.Id, place, d.ProductId, packs, d.MinMix, now, openAt, dueAt, expires, events);
-          s.LastWindowDay = windowDay;
-          events?.Push(new SimEvent(SimEventKind.Text, -1, d.Id, d.TextPrefix + ".order." + (char)('a' + o.Id % 3), value: o.Id));
+          Place(d, s, windowDay, openAt, dueAt, now, board, events);
           break;
+        }
+      }
+    }
+
+    /// <summary>Places one order (free place, packs from trust) and sends the order text. False if no place is free.</summary>
+    bool Place(RegularDef d, RegularState s, int windowDay, long openAt, long dueAt, long now, OrderBoard board, EventQueue events)
+    {
+      _free.Clear();
+      foreach (string p in d.Places) if (!board.DropBusy(p)) _free.Add(p);
+      if (_free.Count == 0) return false;
+      string place = _free.Count == 1 ? _free[0] : _free[_rng.NextInt(_free.Count)];
+      int packs = Rules.Trust.PacksFor(s.Trust, d.PacksMin, d.PacksMax);
+      long expires = dueAt + Rules.Trust.LateWindowMinutes * GameClock.SecondsPerMinute;
+      Order o = board.AddOrder(d.Id, place, d.ProductId, packs, d.MinMix, now, openAt, dueAt, expires, events);
+      s.LastWindowDay = windowDay;
+      events?.Push(new SimEvent(SimEventKind.Text, -1, d.Id, d.TextPrefix + ".order." + (char)('a' + o.Id % 3), value: o.Id));
+      return true;
+    }
+
+    /// <summary>
+    /// A clock skip (M1-13). For an evening-before regular whose text time (20:00) fell inside the skip, the
+    /// order for the following window is placed on wake, with its text, if that window has not ended yet.
+    /// A skip over the whole window (e.g. caught at 19:00 → 01:00 next night) drops nothing silently either:
+    /// the window is gone, so no order is placed and no miss is charged. Win-backs and idle catch up on the
+    /// next Tick as usual.
+    /// </summary>
+    public void OnTimeSkipped(in Snow.Sim.Story.TimeSkip skip, GameClock clock, EventQueue events)
+    {
+      OrderBoard board = Board;
+      if (board == null || clock == null || !board.M1) return;
+      if (Rules.NeedsSupply && !SupplyAvailable) return;
+      long now = clock.TotalSeconds;
+      foreach (var d in Rules.Regulars)
+      {
+        if (!d.OrderEveningBefore || !skip.Crossed(d.OrderTextMinute)) continue;
+        if (board.Open.Count >= Rules.MaxOpenTotal) return;
+        RegularState s = GetOrAdd(d.Id);
+        if (!s.Unlocked || s.Left || board.OpenFor(d.Id) > 0) continue;
+        // Day of the last text-time crossing inside the skip; its window is the next day.
+        int toDay = (int)(skip.ToSeconds / GameClock.SecondsPerDay) + 1;
+        int toMinute = (int)(skip.ToSeconds % GameClock.SecondsPerDay / GameClock.SecondsPerMinute);
+        int windowDay = (toMinute >= d.OrderTextMinute ? toDay : toDay - 1) + 1;
+        if (s.LastWindowDay >= windowDay) continue;
+        foreach (var w in d.Windows)
+        {
+          long openAt = GameClock.AbsoluteSeconds(windowDay, w.From), dueAt = GameClock.AbsoluteSeconds(windowDay, w.To);
+          if (now >= dueAt) continue;
+          if (Place(d, s, windowDay, openAt, dueAt, now, board, events)) break;
         }
       }
     }

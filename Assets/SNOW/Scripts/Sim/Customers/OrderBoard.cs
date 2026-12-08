@@ -98,6 +98,7 @@ namespace Snow.Sim
       _rng = rng ?? throw new ArgumentNullException(nameof(rng));
       _world = world;
       Regulars = regulars;
+      if (regulars != null) regulars.Board = this;
     }
 
     /// <summary>M1 mode: regulars place the orders.</summary>
