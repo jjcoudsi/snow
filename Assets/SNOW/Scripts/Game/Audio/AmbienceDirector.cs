@@ -13,7 +13,7 @@ namespace Snow
     const int BEDS = AmbienceSynth.BEDS;
     const float CROSSFADE = 3f;
     const int PRIO_ON = 160, PRIO_OFF = 255;
-    static readonly float[] TRIM_DB = { 0f, -4f, -3f, -5f };
+    static readonly float[] TRIM_DB = { -2f, -5.7f, -3.4f, -2.9f };   // per-bed RMS matched
 
     readonly AudioSource[] src = new AudioSource[BEDS];
     readonly AudioLowPassFilter[] lp = new AudioLowPassFilter[BEDS];

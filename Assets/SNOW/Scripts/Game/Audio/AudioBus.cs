@@ -93,7 +93,7 @@ namespace Snow
     {
       for (int i = 0; i < bus.Length; i++) bus[i] = new AudioBus();
       bus[(int)SfxBus.Music].trimDb = -10f;      // about -20 LUFS-S under SFX peaks
-      bus[(int)SfxBus.Ambience].trimDb = -14f;   // about -26 LUFS-S
+      bus[(int)SfxBus.Ambience].trimDb = -6f;    // with the bed trims: each bed about -26 dBFS RMS (≈ -26 LUFS-S target)
     }
 
     public AudioBus this[SfxBus b] { get { return bus[(int)b]; } }

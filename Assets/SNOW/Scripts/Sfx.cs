@@ -115,6 +115,7 @@ namespace Snow
     readonly MusicDirector music;
     readonly AmbienceDirector amb;
     SnowLimiter limiter;
+    AudioListener limiterListener;
     float nextListenerScan;
     bool isMuted, phoneOpen;
     LoopVoice hideLv;
@@ -788,15 +789,27 @@ namespace Snow
       }
     }
 
-    /// <summary>Puts the master limiter on the scene's AudioListener (checked once a second until found, and again if it goes away).</summary>
+    /// <summary>
+    /// Keeps the master limiter on the active AudioListener. Once a second: if the listener we hooked is gone or
+    /// disabled (or there was none), find the active one and attach or re-enable a SnowLimiter on it.
+    /// </summary>
     void HookLimiter(float now)
     {
-      if (limiter != null || now < nextListenerScan) return;
+      if (now < nextListenerScan) return;
       nextListenerScan = now + 1f;
-      AudioListener l = UnityEngine.Object.FindAnyObjectByType<AudioListener>();
+      if (limiter != null && limiterListener != null && limiterListener.isActiveAndEnabled)
+      {
+        if (!limiter.enabled) limiter.enabled = true;
+        return;
+      }
+      AudioListener[] all = UnityEngine.Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None);
+      AudioListener l = null;
+      for (int i = 0; i < all.Length; i++) if (all[i].isActiveAndEnabled) { l = all[i]; break; }
       if (l == null) return;
+      limiterListener = l;
       limiter = l.GetComponent<SnowLimiter>();
       if (limiter == null) limiter = l.gameObject.AddComponent<SnowLimiter>();
+      limiter.enabled = true;
     }
 
     // ------------------------------------------------------------------ synthesis helpers

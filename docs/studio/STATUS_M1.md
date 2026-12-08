@@ -11,7 +11,7 @@ Checks available without opening Unity: `tests/run.cmd` (Sim unit tests) and `te
 | M1-05 strings en.json | writer | narrative-director | review fixes in; Loc in | adaece7 |
 | M1-01 data JSON | systems-designer | qa-lead | review fixes in (data half) | 5178ec4 |
 | M1-20 Blender art (part 1) | technical-artist | art-director | part 1 done (art-director PASS, fixes in); part 2 after W2-09 | dd08f63 |
-| M1-19 Sfx.cs + code music (part 1) | sound-designer | audio-director | re-review (audio-director) | 974d133 |
+| M1-19 Sfx.cs + code music (part 1) | sound-designer | audio-director | done (audio-director PASS); call sites wired after W2-09 | 974d133 |
 | W2-02 + W2-12 asmdefs, packages, company name | lead-programmer | technical-director | done (TD PASS; R1 parity check -> devops) | e68d044 |
 | W2-03 Sim core (W2-04..08 ports follow) | lead-programmer | technical-director | done (engine-programmer PASS, R1 fixed) | a8513dc |
 | W2-04 economy + product port | lead-programmer | gameplay-programmer | done (gameplay-programmer PASS) | 718d5c3 |
