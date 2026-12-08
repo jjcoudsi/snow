@@ -72,6 +72,8 @@ namespace Snow.Sim.Police
     public float StopReachM = 1.9f;
     /// <summary>Not in police.json yet (data gap): a searching cop out of sight this long gives up.</summary>
     public float SearcherLoseSec = 6f;
+    /// <summary>Not in police.json yet (data gap, M1-08 F2): sprinting only counts as fleeing this long after "Hold it".</summary>
+    public float FleeGraceSec = 0.5f;
 
     // hearing
     public float GunshotM = 40f;
@@ -84,6 +86,8 @@ namespace Snow.Sim.Police
     public float InvestigateLookSec = 5f;
     /// <summary>Not in police.json yet (data gap): an investigating cop this close has reached the spot.</summary>
     public float InvestigateArriveM = 1.5f;
+    /// <summary>Not in police.json yet (data gap, M1-08 F3): an investigation that never reaches its spot ends after this.</summary>
+    public float InvestigateMaxSec = 20f;
 
     // stars
     public int StarsCap = 3;
@@ -179,6 +183,7 @@ namespace Snow.Sim.Police
       t.LooseAlwaysFound = d.Bool("police.stop.looseAlwaysFound", t.LooseAlwaysFound);
       t.StopReachM = F("police.stop.reachM", t.StopReachM);
       t.SearcherLoseSec = F("police.stop.searcherLoseSec", t.SearcherLoseSec);
+      t.FleeGraceSec = F("police.stop.fleeGraceSec", t.FleeGraceSec);
 
       t.GunshotM = F("police.hearing.gunshotM", t.GunshotM);
       t.FightM = F("police.hearing.fightM", t.FightM);
@@ -188,6 +193,7 @@ namespace Snow.Sim.Police
       t.ReactionMaxSec = F("police.hearing.reactionMaxSec", t.ReactionMaxSec);
       t.InvestigateLookSec = F("police.hearing.investigateLookSec", t.InvestigateLookSec);
       t.InvestigateArriveM = F("police.hearing.investigateArriveM", t.InvestigateArriveM);
+      t.InvestigateMaxSec = F("police.hearing.investigateMaxSec", t.InvestigateMaxSec);
 
       t.StarsCap = d.Int("police.stars.capM1", t.StarsCap);
       JsonNode floors = d.Get("police.stars.floors");

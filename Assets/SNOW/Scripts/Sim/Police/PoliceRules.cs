@@ -57,6 +57,7 @@ namespace Snow.Sim.Police
       var r = new PoliceTickResult();
       Awareness.UpdateSight(s, p);
       if (!(dt > 0f)) return r;
+      if (Rng == null) throw new System.InvalidOperationException("M1 police rules need PoliceRules.Rng (the police stream)");
       Awareness.Tick(s, dt, p, Rng, events);
       Wanted.CheckAim(s, p, events);
       r.StopDue = Search.Tick(s, dt, p, events);

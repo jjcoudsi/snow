@@ -36,6 +36,7 @@ namespace Snow.Sim.Police
     public bool Tick(PoliceState s, float dt, in PolicePlayerInput p, EventQueue events)
     {
       if (!(dt > 0f)) return false;
+      s.StopCallT += dt;
       if (s.InStop)
       {
         var cop = s.Cop(s.StopCopId);
@@ -61,7 +62,7 @@ namespace Snow.Sim.Police
         }
         if (searcher == null) return false;
         searcher.Mode = CopMode.Search; searcher.Lost = 0f; searcher.HeardT = -1f;
-        s.StopAnchor = p.Pos;
+        s.StopAnchor = p.Pos; s.StopCallT = 0f;
         if (events != null)
         {
           events.Push(SimEvent.Note(_player, PoliceText.Stop));
@@ -91,8 +92,9 @@ namespace Snow.Sim.Police
       return false;
     }
 
+    /// <summary>Walked more than fleeDistanceM from the "Hold it" spot, or sprinting once the reaction grace is over (F2).</summary>
     bool Fleeing(PoliceState s, in PolicePlayerInput p) =>
-      p.Sprinting || Awareness.Dist(s.StopAnchor, p.Pos) > _t.FleeDistanceM;
+      (p.Sprinting && s.StopCallT >= _t.FleeGraceSec) || Awareness.Dist(s.StopAnchor, p.Pos) > _t.FleeDistanceM;
 
     void Flee(PoliceState s, in PolicePlayerInput p, EventQueue events)
     {
@@ -109,7 +111,10 @@ namespace Snow.Sim.Police
       var cop = s.Cop(s.StopCopId);
       s.StopCopId = -1; s.StopT = 0f;
       bool found = _t.LooseAlwaysFound && looseCans > 0;
-      if (packSpecials != null && policeRng != null)
+      if (policeRng == null && packSpecials != null)
+        for (int i = 0; i < packSpecials.Count; i++)
+          if (packSpecials[i] > 0) throw new System.ArgumentNullException(nameof(policeRng), "a search roll needs the police RNG stream");
+      if (packSpecials != null)
         for (int i = 0; i < packSpecials.Count; i++)
         {
           int sp = packSpecials[i];

@@ -140,11 +140,15 @@ namespace Snow.Sim.Police
           }
         }
 
-        // investigating: walk there (Runtime), look around, back to patrol
-        if (c.Mode == CopMode.Investigate && Dist(c.Pos, c.InvestigatePos) <= _t.InvestigateArriveM)
+        // investigating: walk there (Runtime), look around, back to patrol; unreachable spots time out (F3)
+        if (c.Mode == CopMode.Investigate)
         {
-          c.InvestigateT -= dt;
-          if (c.InvestigateT <= 0f) { c.Mode = CopMode.Patrol; c.InvestigateT = 0f; }
+          c.InvestigateAge += dt;
+          if (Dist(c.Pos, c.InvestigatePos) <= _t.InvestigateArriveM) c.InvestigateT -= dt;
+          if (c.InvestigateT <= 0f || c.InvestigateAge >= _t.InvestigateMaxSec)
+          {
+            c.Mode = CopMode.Patrol; c.InvestigateT = 0f; c.InvestigateAge = 0f;
+          }
         }
       }
     }
@@ -221,7 +225,8 @@ namespace Snow.Sim.Police
     {
       c.HeardPos = at;
       if (c.HeardT >= 0f) return; // already reacting: aim at the newest sound, keep the timer
-      float u = rng != null ? rng.Next01() : 0.5f;
+      if (rng == null) throw new System.ArgumentNullException(nameof(rng), "M1 hearing needs the police RNG stream (PoliceRules.Rng)");
+      float u = rng.Next01();
       c.HeardT = _t.ReactionMinSec + (_t.ReactionMaxSec - _t.ReactionMinSec) * u;
     }
 
@@ -231,6 +236,7 @@ namespace Snow.Sim.Police
       c.Mode = CopMode.Investigate;
       c.InvestigatePos = spot;
       c.InvestigateT = _t.InvestigateLookSec;
+      c.InvestigateAge = 0f;
       if (!was && events != null) events.Push(SimEvent.Note(_player, PoliceText.Investigate));
     }
   }

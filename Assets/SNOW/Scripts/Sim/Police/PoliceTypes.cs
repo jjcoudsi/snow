@@ -40,6 +40,8 @@ namespace Snow.Sim.Police
     public V3 InvestigatePos;
     /// <summary>Look-around seconds left once at <see cref="InvestigatePos"/>.</summary>
     public float InvestigateT;
+    /// <summary>Seconds since this investigation started (times out at InvestigateMaxSec).</summary>
+    public float InvestigateAge;
 
     /// <summary>Not down and not on a raid run: counts as a patrol-capable witness in today's rules.</summary>
     public bool Active => Mode != CopMode.Down && Mode != CopMode.Raid;

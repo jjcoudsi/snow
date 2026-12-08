@@ -28,6 +28,8 @@ namespace Snow.Sim.Police
     public float Known;
     /// <summary>Where the player stood when the searching cop called "Hold it" (flee distance is measured from here).</summary>
     public V3 StopAnchor;
+    /// <summary>Seconds since the current "Hold it" (sprint-flee grace).</summary>
+    public float StopCallT;
 
     /// <summary>Stars shown to the player: M1 stars, else today's single WANTED level.</summary>
     public int Stars(PoliceTuning t) => StarLevel > 0 ? StarLevel : Wanted ? t.WantedStars : 0;

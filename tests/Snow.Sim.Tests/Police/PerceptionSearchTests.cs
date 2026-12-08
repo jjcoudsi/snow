@@ -142,6 +142,8 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
       var p = StopAt(1.5f);
       R.Tick(S, Dt, p, Q);
       R.Tick(S, Dt, P(product: true, sprint: true), Q);
+      Assert.That(S.StarLevel, Is.EqualTo(0)); // reaction grace after "Hold it" (F2)
+      Run(T.FleeGraceSec, P(product: true, sprint: true));
       Assert.That(S.StarLevel, Is.EqualTo(1));
     }
 

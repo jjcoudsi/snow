@@ -63,16 +63,20 @@ namespace Snow.Sim.Police
       return true;
     }
 
-    /// <summary>Pistol raised with a cop inside the aim cone while any cop sees the player: star 3 floor.</summary>
+    /// <summary>Pistol raised at a cop in the line of fire (inside the aim cone, clear line, within sight range R)
+    /// while any cop sees the player: star 3 floor (M1-08 F1).</summary>
     public bool CheckAim(PoliceState s, in PolicePlayerInput p, EventQueue events)
     {
       if (!p.GunInHand || !p.Aiming) return false;
+      float k = s.Known < 0f ? 0f : s.Known > 1f ? 1f : s.Known;
+      float maxM = _t.SightRangeM * (1f + _t.KnownRangeMul * k);
       bool seen = false, aimed = false;
       foreach (var c in s.Cops)
       {
         if (c.Mode == CopMode.Down) continue;
         if (c.Sees) seen = true;
-        if (Awareness.InCone(p.AimDir, c.Pos.XZ - p.Pos.XZ, _t.AimConeDeg)) aimed = true;
+        if (c.ClearLine && Awareness.Dist(c.Pos, p.Pos) <= maxM
+            && Awareness.InCone(p.AimDir, c.Pos.XZ - p.Pos.XZ, _t.AimConeDeg)) aimed = true;
       }
       if (!seen || !aimed) return false;
       RaiseFloor(s, StarTrigger.PistolAimedAtCop, p, events);

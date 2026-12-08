@@ -270,7 +270,7 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
       Assert.That(S.StarLevel, Is.EqualTo(0));
     }
 
-    [Test, Ignore("M1-08 F1: the aimed-at cop must be in the player's line of fire (clear line, sensible range)")]
+    [Test]
     public void AimAtCopBehindWallFarAway_IsNotAStar()
     {
       var witness = Cop(1, 5f);                       // sees the player, not aimed at
@@ -482,7 +482,7 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
       Assert.That(c.Awareness, Is.LessThan(40f));
     }
 
-    [Test, Ignore("M1-08 F3: an investigation that never reaches its spot must time out, or the meter holds forever")]
+    [Test]
     public void InvestigationTimesOutIfSpotUnreachable()
     {
       var c = Cop(1, 30f, facingPlayer: false);
@@ -568,7 +568,7 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
       Assert.That(S.StarLevel, Is.EqualTo(0));
     }
 
-    [Test, Ignore("M1-08 F2: sprinting at the instant 'Hold it' is called is not 'sprinting off'; needs a reaction grace")]
+    [Test]
     public void SprintingWhenStopIsCalled_GetsAReactionGrace()
     {
       var c = Cop(1, 6f);
