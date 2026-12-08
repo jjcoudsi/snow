@@ -55,7 +55,7 @@ namespace Snow.Sim
         if (rep < Rules.DealerRep) return new DealerVisit(DealerAction.NeedRep, 0, 0);
         if (wallet.TrySpend(Rules.DealerPrice, cleanOnly: true) != MoneyResult.Ok) return new DealerVisit(DealerAction.NeedClean, 0, 0);
         State.Hired = true;
-        events?.Push(SimEvent.TextMsg(-1, RaidText.FromDex, RaidText.DexHired));
+        events?.Push(SimEvent.TextMsg(-1, RaidText.FromDealer, RaidText.DealerHired));
         return new DealerVisit(DealerAction.Hired, 0, 0);
       }
       long collected = 0;
@@ -87,7 +87,7 @@ namespace Snow.Sim
         r.Arrested = true;
         r.Lost = State.Stock.Count + 1;
         State.Stock.Clear();
-        events?.Push(SimEvent.TextMsg(-1, RaidText.FromDex, RaidText.DexJailed));
+        events?.Push(SimEvent.TextMsg(-1, RaidText.FromDealer, RaidText.DealerJailed));
         return r;
       }
       if (value > long.MaxValue - State.Box) value = long.MaxValue - State.Box;

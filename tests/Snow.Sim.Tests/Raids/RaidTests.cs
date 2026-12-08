@@ -300,8 +300,11 @@ namespace Snow.Sim.Tests.Raids
       Assert.That(d.Visit(2, bag, w).Action, Is.EqualTo(DealerAction.NeedRep));
       Assert.That(d.Visit(3, bag, w).Action, Is.EqualTo(DealerAction.NeedClean));
       w.State.Clean = 350;
-      Assert.That(d.Visit(3, bag, w).Action, Is.EqualTo(DealerAction.Hired));
+      var q = new EventQueue();
+      Assert.That(d.Visit(3, bag, w, q).Action, Is.EqualTo(DealerAction.Hired));
       Assert.That(w.Clean, Is.EqualTo(0));
+      var ev = new List<SimEvent>(); q.Drain(ev);
+      Assert.That((ev.Single().From, ev.Single().Text), Is.EqualTo(("dealer", "dealer.hired")));
     }
 
     [Test]

@@ -44,19 +44,19 @@ namespace Snow.Sim
     public static RaidRules Legacy() => new RaidRules();
   }
 
-  /// <summary>String ids the raid and dealer rules emit. Not all exist in strings/en.json yet (see report).</summary>
+  /// <summary>String ids the raid and dealer rules emit (strings/en.json). The dealer is not Dex (Dex is the M1 supplier).</summary>
   public static class RaidText
   {
     public const string FromPike = "pike";
     public const string FromScanner = "scanner";
-    public const string FromDex = "dex";
+    public const string FromDealer = "dealer";
     public const string Warning = "raid.warning";
     public const string SquadMoving = "raid.squadMoving";
     public const string Seized = "raid.seized";
     public const string Nothing = "raid.nothing";
     public const string Repelled = "raid.repelled";
     public const string Abandoned = "raid.abandoned";
-    public const string DexHired = "dex.hired";
-    public const string DexJailed = "dex.jailed";
+    public const string DealerHired = "dealer.hired";
+    public const string DealerJailed = "dealer.jailed";
   }
 }

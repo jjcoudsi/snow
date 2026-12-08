@@ -27,6 +27,10 @@ namespace Snow.Sim
     public RaidsState Raids = new RaidsState();
     /// <summary>The hired dealer (W2-06, Sim/Raids/Dealer.cs).</summary>
     public DealerState Dealer = new DealerState();
+    /// <summary>Demand saturation per zone and product (M1-02, Sim/Economy/Saturation.cs).</summary>
+    public SaturationState Saturation = new SaturationState();
+    /// <summary>Story, inbox, jobs and day stats (W2-08, Sim/Story).</summary>
+    public Snow.Sim.Story.StoryState Story = new Snow.Sim.Story.StoryState();
 
     /// <summary>Player by index; null when out of range (commands carry the index, R2).</summary>
     public PlayerState Player(int index) =>
@@ -103,6 +107,8 @@ namespace Snow.Sim
     public InventoryState Inventory = new InventoryState();
     /// <summary>Special cans per pack the bench packs next (Z/X). Range comes from EconomyRules.</summary>
     public int PackMix = 3;
+    /// <summary>Product id the bench packs next (Q at the bench, M1-02); null = the rules' default product.</summary>
+    public string PackProduct;
   }
 
   /// <summary>Wallet data (rules in Sim/Economy/Wallet.cs): whole dollars, never negative, no floats.</summary>
@@ -114,7 +120,7 @@ namespace Snow.Sim
     /// <summary>Game day the per-day limits below were last reset (SEC-03: reset on day change, never on load).</summary>
     public int LimitsDay;
     /// <summary>Dirty dollars put through each machine on <see cref="LimitsDay"/> (ids, sorted for stable saves).
-    /// Today's rule caps the dirty input; M1-02 decides whether the M1 cap counts dirty or clean.</summary>
+    /// The cap counts dirty in (decided).</summary>
     public List<MachineUse> LaunderedToday = new List<MachineUse>();
   }
 
