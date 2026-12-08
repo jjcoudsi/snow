@@ -356,8 +356,9 @@ namespace Snow.Sim.Tests.Economy
       s.RecordSale(Zone, M1.SC, 0);
       Assert.That(s.Ppm(Zone, M1.BP, 0), Is.EqualTo(1_000_000));
       Assert.That(s.Ppm("depot_flats", M1.SC, 0), Is.EqualTo(1_000_000));
-      Assert.That(s.RecordSale("nowhere", M1.SC, 0), Is.EqualTo(1_000_000));
-      Assert.That(s.State.Entries.Count, Is.EqualTo(1));
+      Assert.That(s.RecordSale("nowhere", M1.SC, 0), Is.EqualTo(960_000)); // RF-1: shared "_other" bucket
+      Assert.That(s.Ppm(null, M1.SC, 0), Is.EqualTo(960_000));
+      Assert.That(s.State.Entries.Count, Is.EqualTo(2));
     }
 
     [Test]

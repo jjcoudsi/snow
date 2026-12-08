@@ -37,24 +37,34 @@ namespace Snow.Sim
       Rules = rules ?? throw new ArgumentNullException(nameof(rules));
     }
 
-    bool Tracks(string zoneId, string productId) =>
-      Rules.SaturationEnabled && zoneId != null && productId != null && Rules.SaturationZones.Contains(zoneId);
+    /// <summary>Shared bucket for any zone id outside the tuning zones (typo, other case, null, the ground
+    /// between zones): saturated together, never free full price (M1-02 review RF-1).</summary>
+    public const string OtherZone = "_other";
+
+    bool Tracks(string productId) => Rules.SaturationEnabled && productId != null;
+
+    /// <summary>The bucket a zone id saturates in: itself when it is a tuning zone, else <see cref="OtherZone"/>.</summary>
+    public string BucketOf(string zoneId) =>
+      zoneId != null && Rules.SaturationZones.Contains(zoneId) ? zoneId : OtherZone;
 
     /// <summary>Current multiplier in ppm (1,000,000 = full price) at game time <paramref name="nowSec"/>.</summary>
     public int Ppm(string zoneId, string productId, long nowSec)
     {
-      if (!Tracks(zoneId, productId)) return EconomyRules.FullPpm;
+      if (!Tracks(productId)) return EconomyRules.FullPpm;
+      zoneId = BucketOf(zoneId);
       int i = Find(zoneId, productId, out _);
       return i < 0 ? EconomyRules.FullPpm : Recovered(State.Entries[i], nowSec);
     }
 
     /// <summary>
     /// Records one sale (call after pricing it with <see cref="Ppm"/>). Returns the new value in ppm.
-    /// Untracked zones or products, and legacy rules, change nothing and return full price.
+    /// Unknown zones share the <see cref="OtherZone"/> bucket. A null product, and legacy rules, change
+    /// nothing and return full price.
     /// </summary>
     public int RecordSale(string zoneId, string productId, long nowSec)
     {
-      if (!Tracks(zoneId, productId)) return EconomyRules.FullPpm;
+      if (!Tracks(productId)) return EconomyRules.FullPpm;
+      zoneId = BucketOf(zoneId);
       int i = Find(zoneId, productId, out int insertAt);
       int cur = i < 0 ? EconomyRules.FullPpm : Recovered(State.Entries[i], nowSec);
       long next = (long)cur * Rules.SatPerSalePpm / EconomyRules.FullPpm;

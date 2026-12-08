@@ -276,7 +276,6 @@ namespace Snow.Sim.Tests.Economy
     /// zones) is never saturated: unlimited full-price selling there. The rules must not hand out full
     /// price for an unknown zone.</summary>
     [Test]
-    [Ignore("M1-02 review RF-1: open. Builder removes this Ignore with the fix.")]
     public void UnknownZoneIsStillSaturated()
     {
       var r = Rv.R();

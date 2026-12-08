@@ -8,7 +8,8 @@ namespace Snow.Sim
 {
   public sealed class OrderRules
   {
-    /// <summary>True: today's spawn rules. False: M1 rules (M1-07 adds the branches).</summary>
+    /// <summary>True: today's spawn rules. False: M1 rules; with a Regulars object the board takes orders from
+    /// the regulars (M1-07).</summary>
     public bool LegacyRules = true;
 
     /// <summary>SnowConfig.maxOrders.</summary>
@@ -64,6 +65,7 @@ namespace Snow.Sim
       if (o.MaxOpenPerCustomer > 0) r.MaxOpenPerCustomer = o.MaxOpenPerCustomer;
       if (o.DueGameHours > 0) r.DueMinutes = (int)System.Math.Round(o.DueGameHours * 60);
       r.DueCapMinute = -1; // open-ended 24 h clock (GAME_PLAN 6.1)
+      if (o.TrustLateWindowGameHours > 0) r.LateGraceMinutes = (int)System.Math.Round(o.TrustLateWindowGameHours * 60); // M1: late ≤ 1 game hour
       return r;
     }
   }

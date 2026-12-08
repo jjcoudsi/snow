@@ -3,6 +3,8 @@
 // with ids (customer id, drop id, absolute game seconds); the Runtime owns the models at drops.
 // Fixes: OJ-01 (orders expire LateGraceMinutes after due, through the same miss penalty, also across
 // the night), G-08/OJ-02 (a customer with an open order is never picked again).
+// M1-07: with OrderRules.LegacyRules == false and a Regulars object, orders come from the three regulars
+// (windows, trust, refusals, snitching; see Regulars.cs) instead of today's random spawner.
 using System;
 using System.Collections.Generic;
 
@@ -20,9 +22,31 @@ namespace Snow.Sim
     public int MinMix;
     /// <summary>Absolute game seconds (GameClock.TotalSeconds).</summary>
     public long PlacedAt, DueAt, ExpiresAt;
+    /// <summary>M1: product asked for (null = any, today's orders).</summary>
+    public string ProductId;
+    /// <summary>M1: hand-over possible from this game second (Walt's window opens next morning); 0 = at once.</summary>
+    public long OpenAt;
+    /// <summary>M1: a hand-over was refused once already (the trust loss is not taken twice).</summary>
+    public bool Refused;
   }
 
-  public enum DealOutcome { Delivered, DeliveredLate, NotEnoughPacks, NoSuchOrder, Invalid }
+  public enum DealOutcome
+  {
+    Delivered, DeliveredLate, NotEnoughPacks, NoSuchOrder, Invalid,
+    /// <summary>M1: the regular's window has not opened yet; nothing changed.</summary>
+    NotYet,
+    /// <summary>M1: short, wrong product or under-mix; no packs taken, the order stays open.</summary>
+    Refused,
+  }
+
+  /// <summary>ARCHITECTURE §4 customer contract.</summary>
+  public interface ICustomerService
+  {
+    IReadOnlyList<Order> Open { get; }
+    void Tick(float dt, GameClock clock);
+    DealResult Deliver(int orderId, IInventory bag, IWallet wallet);
+    int TrustOf(string customerId);
+  }
 
   public readonly struct DealResult
   {
@@ -31,13 +55,19 @@ namespace Snow.Sim
     public readonly string CustomerId;
     public readonly long Pay;
     public readonly int Packs;
+    /// <summary>M1: trust change from this hand-over (regulars only).</summary>
+    public readonly int TrustDelta;
+    /// <summary>M1: the regular snitched (the police glue sets Known = max(K, 0.6)).</summary>
+    public readonly bool Snitched;
     public DealResult(DealOutcome outcome, int orderId, string customerId, long pay, int packs)
-    { Outcome = outcome; OrderId = orderId; CustomerId = customerId; Pay = pay; Packs = packs; }
+      : this(outcome, orderId, customerId, pay, packs, 0, false) { }
+    public DealResult(DealOutcome outcome, int orderId, string customerId, long pay, int packs, int trustDelta, bool snitched)
+    { Outcome = outcome; OrderId = orderId; CustomerId = customerId; Pay = pay; Packs = packs; TrustDelta = trustDelta; Snitched = snitched; }
     public bool Ok => Outcome == DealOutcome.Delivered || Outcome == DealOutcome.DeliveredLate;
   }
 
   /// <summary>Rules over <see cref="CustomersState"/>. Holds no game state of its own.</summary>
-  public sealed class OrderBoard
+  public sealed class OrderBoard : ICustomerService
   {
     /// <summary>OrderClosed events carry one of these in Cue.</summary>
     public const string CueDelivered = "delivered", CueMissed = "missed";
@@ -49,15 +79,36 @@ namespace Snow.Sim
     readonly List<string> _free = new List<string>();
     readonly List<PackItem> _taken = new List<PackItem>();
 
+    /// <summary>M1 regulars (null under legacy rules).</summary>
+    public readonly Regulars Regulars;
+    /// <summary>Economy rules for the ICustomerService Deliver overload (set by the owner).</summary>
+    public EconomyRules Econ;
+    long _lastNow;
+
     /// <param name="rng">The "street" stream (GameState.Rng.Street).</param>
     /// <param name="world">Hands out order ids; null uses a local counter in State.</param>
-    public OrderBoard(CustomersState state, OrderRules rules, Pcg32 rng, WorldState world = null)
+    /// <param name="regulars">M1 regulars; used only when <see cref="OrderRules.LegacyRules"/> is false.</param>
+    public OrderBoard(CustomersState state, OrderRules rules, Pcg32 rng, WorldState world = null, Regulars regulars = null)
     {
       State = state ?? throw new ArgumentNullException(nameof(state));
       Rules = rules ?? throw new ArgumentNullException(nameof(rules));
       _rng = rng ?? throw new ArgumentNullException(nameof(rng));
       _world = world;
+      Regulars = regulars;
     }
+
+    /// <summary>M1 mode: regulars place the orders.</summary>
+    public bool M1 => !Rules.LegacyRules && Regulars != null;
+
+    /// <summary>Trust of a regular 0-100; -1 for anyone else (and under legacy rules).</summary>
+    public int TrustOf(string customerId) => Regulars != null ? Regulars.TrustOf(customerId) : -1;
+
+    void ICustomerService.Tick(float dt, GameClock clock) => Tick(dt, clock);
+
+    DealResult ICustomerService.Deliver(int orderId, IInventory bag, IWallet wallet) =>
+      bag is Inventory inv && wallet is Wallet w && Econ != null
+        ? Deliver(orderId, inv, w, Econ, _lastNow)
+        : new DealResult(DealOutcome.Invalid, orderId, null, 0, 0);
 
     public IReadOnlyList<Order> Open => State.Orders;
     public int Rep => State.Rep;
@@ -128,6 +179,13 @@ namespace Snow.Sim
     public void Tick(double dt, GameClock clock, EventQueue events = null)
     {
       if (clock == null) return;
+      _lastNow = clock.TotalSeconds;
+      if (M1)
+      {
+        Expire(clock.TotalSeconds, events);
+        Regulars.Tick(clock, this, events);
+        return;
+      }
       if (dt > 0) State.NextOrderSec -= dt;
       if (State.Started && State.NextOrderSec <= 0)
       {
@@ -150,8 +208,10 @@ namespace Snow.Sim
         State.Orders.RemoveAt(i);
         State.Rep = Math.Max(0, State.Rep - Rules.RepPerMiss);
         events?.Push(new SimEvent(SimEventKind.OrderClosed, -1, o.CustomerId, cue: CueMissed, value: o.Id));
-        if (Rules.MissTextId != null) events?.Push(SimEvent.TextMsg(-1, o.CustomerId, Rules.MissTextId));
+        if (M1) Regulars.OnMissed(o, now, this, events);
+        else if (Rules.MissTextId != null) events?.Push(SimEvent.TextMsg(-1, o.CustomerId, Rules.MissTextId));
         n++;
+        if (i > State.Orders.Count) i = State.Orders.Count; // OnMissed may close the regular's orders
       }
       return n;
     }
@@ -201,6 +261,40 @@ namespace Snow.Sim
       return o;
     }
 
+    /// <summary>Adds an order placed by the M1 regulars (ids from the world counter, OrderAdded event).</summary>
+    internal Order AddOrder(string customer, string drop, string productId, int packs, int minMix, long placed,
+      long openAt, long due, long expires, EventQueue events)
+    {
+      var o = new Order
+      {
+        Id = _world != null ? _world.AllocateId() : State.NextLocalId++,
+        CustomerId = customer, DropId = drop, ProductId = productId, Packs = packs, MinMix = minMix,
+        PlacedAt = placed, OpenAt = openAt, DueAt = due, ExpiresAt = expires,
+      };
+      State.Orders.Add(o);
+      events?.Push(new SimEvent(SimEventKind.OrderAdded, -1, customer, value: o.Id));
+      return o;
+    }
+
+    internal void RemoveDelivered(Order o, EventQueue events)
+    {
+      State.Orders.Remove(o);
+      State.Rep += Rules.RepPerDelivery;
+      events?.Push(new SimEvent(SimEventKind.OrderClosed, -1, o.CustomerId, cue: CueDelivered, value: o.Id));
+    }
+
+    /// <summary>Closes every open order of a customer with <paramref name="cue"/> (a regular who left).</summary>
+    internal void RemoveOrdersOf(string customerId, string cue, EventQueue events)
+    {
+      for (int i = State.Orders.Count - 1; i >= 0; i--)
+      {
+        Order o = State.Orders[i];
+        if (!string.Equals(o.CustomerId, customerId, StringComparison.Ordinal)) continue;
+        State.Orders.RemoveAt(i);
+        events?.Push(new SimEvent(SimEventKind.OrderClosed, -1, o.CustomerId, cue: cue, value: o.Id));
+      }
+    }
+
     string Pick(List<string> list) => list[Math.Min(list.Count - 1, (int)(_rng.Next01() * list.Count))];
 
     // ---- delivery ---------------------------------------------------------------------------------
@@ -210,11 +304,16 @@ namespace Snow.Sim
     /// in dirty cash, rep + RepPerDelivery. Allowed until the order expires; after DueAt it is DeliveredLate.
     /// Short or unknown order: nothing changes.
     /// </summary>
-    public DealResult Deliver(int orderId, Inventory bag, Wallet wallet, EconomyRules econ, long now, EventQueue events = null)
+    public DealResult Deliver(int orderId, Inventory bag, Wallet wallet, EconomyRules econ, long now, EventQueue events = null) =>
+      Deliver(orderId, bag, wallet, econ, now, copSaw: false, events);
+
+    /// <summary>As above; M1 regulars also take −5 trust when <paramref name="copSaw"/> (see Regulars.Deliver).</summary>
+    public DealResult Deliver(int orderId, Inventory bag, Wallet wallet, EconomyRules econ, long now, bool copSaw, EventQueue events = null)
     {
       if (bag == null || wallet == null || econ == null) return new DealResult(DealOutcome.Invalid, orderId, null, 0, 0);
       Order o = Find(orderId);
       if (!IsLive(o, now)) return new DealResult(DealOutcome.NoSuchOrder, orderId, o?.CustomerId, 0, 0);
+      if (M1 && Regulars.Rules.Def(o.CustomerId) != null) return Regulars.Deliver(this, o, bag, wallet, econ, now, copSaw, events);
       _taken.Clear();
       long pay = bag.TryDeliver(econ, o.Packs, o.MinMix, _taken);
       if (pay < 0) return new DealResult(DealOutcome.NotEnoughPacks, o.Id, o.CustomerId, 0, 0);
