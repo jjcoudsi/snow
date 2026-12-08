@@ -1,4 +1,4 @@
-﻿# SNOW — Architecture
+# SNOW — Architecture
 
 Owner: producer, from technical-director (authority on tech), lead-programmer, engine-programmer, unity-specialist, devops-engineer, ui-programmer, unity-ui-specialist, security-engineer, network-programmer and tools-programmer reports. Nothing here has been compiled; every Unity-side claim **needs a Unity test**.
 
