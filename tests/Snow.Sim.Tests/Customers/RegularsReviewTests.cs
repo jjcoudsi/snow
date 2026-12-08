@@ -167,7 +167,7 @@ namespace Snow.Sim.Tests.Customers
     }
 
     [Test]
-    public void LateUpToTheGraceEdgeGivesTwoThenTheEdgeIsAMiss()
+    public void LateUpToAndIncludingTheGraceEdgeGivesTwoThenOneSecondMoreIsAMiss()
     {
       var g = Reg.Make();
       g.Regs.Unlock(Reg.Jo, Abs(1, 8));
@@ -190,9 +190,18 @@ namespace Snow.Sim.Tests.Customers
       g.Tick(AtAbs(Abs(3, 13)));
       o = g.OrderOf(Reg.Jo);
       before = g.S(Reg.Jo).Trust;
-      var edge = g.Board.Deliver(o.Id, g.Bag, g.Wallet, g.Econ, o.ExpiresAt, false, g.Events);
-      Assert.That(edge.Outcome, Is.EqualTo(DealOutcome.NoSuchOrder), "exactly 1 h late is already gone (advisory: plan says ≤ 1 h)");
       g.Tick(AtAbs(o.ExpiresAt));
+      Assert.That(g.OrderOf(Reg.Jo), Is.Not.Null, "exactly 1 h late is still open (plan: late ≤ 1 h)");
+      g.Give(Reg.SC, 6, o.Packs);
+      var edge = g.Board.Deliver(o.Id, g.Bag, g.Wallet, g.Econ, o.ExpiresAt, false, g.Events);
+      Assert.That(edge.Outcome, Is.EqualTo(DealOutcome.DeliveredLate), "exactly 1 h late is late (+2)");
+      Assert.That(g.S(Reg.Jo).Trust - before, Is.EqualTo(2));
+
+      g.Tick(AtAbs(Abs(4, 13)));
+      o = g.OrderOf(Reg.Jo);
+      before = g.S(Reg.Jo).Trust;
+      Assert.That(g.Board.Deliver(o.Id, g.Bag, g.Wallet, g.Econ, o.ExpiresAt + 1, false, g.Events).Outcome, Is.EqualTo(DealOutcome.NoSuchOrder));
+      g.Tick(AtAbs(o.ExpiresAt + 1));
       Assert.That(g.S(Reg.Jo).Trust, Is.EqualTo(before - 15));
     }
 

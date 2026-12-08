@@ -244,7 +244,7 @@ namespace Snow.Sim.Tests.StreetReviewSuite
       }
     }
 
-    [Test, Ignore("M1-06 F3: a haggler's counter can be above the ask he just refused")]
+    [Test]
     public void CounterIsNeverAboveTheRefusedAsk()
     {
       var s = Deal.Open(C(StreetType.Haggler), "street_cut", 3, null, 100, V3.Zero);
@@ -255,7 +255,7 @@ namespace Snow.Sim.Tests.StreetReviewSuite
 
     // ---------------------------------------------------------------- bad asks / zero product ----------
 
-    [Test, Ignore("M1-06 F1: Ask must refuse asks <= 0 (today $0 and negative asks sell at ~100%)")]
+    [Test]
     public void NonPositiveAskNeverSells()
     {
       foreach (long ask in new long[] { 0, -5, long.MinValue })
@@ -276,7 +276,7 @@ namespace Snow.Sim.Tests.StreetReviewSuite
       Assert.That(Deal.Ask(s, 5, new Seq(0f)), Is.EqualTo(StreetDealPhase.Open));
     }
 
-    [Test, Ignore("M1-06 F2: P0 <= 0 (mix 0 / unknown product) lets a haggler counter $0 and AcceptCounter sells for $0")]
+    [Test]
     public void ZeroProductCanNeverBeSold()
     {
       var s = Deal.Open(C(StreetType.Haggler), "street_cut", 0, null, 0, V3.Zero);
@@ -285,7 +285,7 @@ namespace Snow.Sim.Tests.StreetReviewSuite
       Assert.That(s.Phase, Is.Not.EqualTo(StreetDealPhase.Sold));
     }
 
-    [Test, Ignore("M1-06 F4: Settle on the same Sold panel twice pays and saturates twice")]
+    [Test]
     public void SettleIsOncePerPanel()
     {
       var wallet = new Wallet(new WalletState { Dirty = 0, LimitsDay = 1 }, Econ);

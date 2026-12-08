@@ -328,6 +328,28 @@ namespace Snow.Sim.Tests.StreetDealSuite
     }
 
     [Test]
+    public void SettleTakesDexStreetCutWhenActive()
+    {
+      var econ = EconomyRules.FromDefs(D);
+      var rules = Snow.Sim.Story.DexRules.FromDefs(D);
+      var state = Snow.Sim.Story.Dex.NewState(rules);
+      state.Late = true; state.Owed = 300; state.ResetsSinceDue = rules.TakeCutFromReset;
+      var dex = new Snow.Sim.Story.Dex(state, rules, econ);
+      var wallet = new Wallet(new WalletState { Dirty = 0, LimitsDay = 1 }, econ);
+      var s = Deal.Open(C(StreetType.Buyer), "street_cut", 3, null, 66, V3.Zero);
+      s.Phase = StreetDealPhase.Sold; s.Price = 66;
+      Deal.Settle(s, wallet, null, null, 0, null, null, default, null, dex);
+      Assert.That(s.DexShare, Is.EqualTo(33));
+      Assert.That(wallet.Dirty, Is.EqualTo(33));
+      Assert.That(state.Owed, Is.EqualTo(267));
+      // no Dex (or cut off): full price
+      var s2 = Deal.Open(C(StreetType.Buyer), "street_cut", 3, null, 66, V3.Zero);
+      s2.Phase = StreetDealPhase.Sold; s2.Price = 66;
+      Deal.Settle(s2, wallet, null, null, 0, null, null, default, null);
+      Assert.That(wallet.Dirty, Is.EqualTo(99));
+    }
+
+    [Test]
     public void PanelClosesOnSearchOrStars()
     {
       var s = Deal.Open(C(StreetType.Buyer), "street_cut", 3, null, 100, V3.Zero);

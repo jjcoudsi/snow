@@ -7,6 +7,7 @@
 // All rolls use the street RNG stream.
 using System;
 using Snow.Sim.Police;
+using Snow.Sim.Story;
 
 namespace Snow.Sim.Customers
 {
@@ -33,6 +34,10 @@ namespace Snow.Sim.Customers
     public WalkReason Walk;
     public double DialLeft;
     public V3 Spot;
+    /// <summary>Settle has run for this panel (F4: once per panel).</summary>
+    public bool Settled;
+    /// <summary>Dex's street cut taken at settle (the player banked Price - DexShare).</summary>
+    public long DexShare;
 
     public bool Closed => Phase == StreetDealPhase.Sold || Phase == StreetDealPhase.Walked || Phase == StreetDealPhase.Robbed
                           || Phase == StreetDealPhase.Called || Phase == StreetDealPhase.TalkedDown;
@@ -92,7 +97,9 @@ namespace Snow.Sim.Customers
         return s.Phase;
       }
       StreetTypeDef def = _t.Def(s.Customer.Type);
-      double r = s.P0 > 0 ? ask / (double)s.P0 : double.PositiveInfinity;
+      // F1/F2: a non-positive ask or nothing worth selling (P0 <= 0) is refused without a roll and never countered.
+      bool unsellable = ask <= 0 || s.P0 <= 0;
+      double r = unsellable ? double.PositiveInfinity : ask / (double)s.P0;
       bool tooHigh = r > _t.MaxRatio + 1e-9;
       // Over the cap: refused without a roll.
       if (!tooHigh && street.Next01() < AcceptChance(r, def.R50Offset))
@@ -103,20 +110,23 @@ namespace Snow.Sim.Customers
       s.Refusals++;
       if (s.Refusals >= _t.RefusalsToWalk) return WalkAway(s, tooHigh ? WalkReason.TooHigh : WalkReason.Refusals);
       if (s.Rounds >= _t.PatienceRounds) return WalkAway(s, WalkReason.Patience);
-      if (def.Counters)
+      s.Counter = 0;
+      s.Phase = StreetDealPhase.Open;
+      if (def.Counters && !unsellable)
       {
         double u = street.Next01();
-        s.Counter = (long)Math.Round(s.P0 * (_t.CounterBase + _t.CounterSpread * u), MidpointRounding.AwayFromZero);
-        s.Phase = StreetDealPhase.Countered;
+        long counter = (long)Math.Round(s.P0 * (_t.CounterBase + _t.CounterSpread * u), MidpointRounding.AwayFromZero);
+        long cap = ask - (_t.AskStep > 0 ? _t.AskStep : 1); // F3: never above the ask he refused
+        if (counter > cap) counter = cap;
+        if (counter > 0) { s.Counter = counter; s.Phase = StreetDealPhase.Countered; }
       }
-      else s.Phase = StreetDealPhase.Open;
       return s.Phase;
     }
 
     /// <summary>The player takes the counter offer.</summary>
     public bool AcceptCounter(StreetDealState s)
     {
-      if (s == null || s.Phase != StreetDealPhase.Countered) return false;
+      if (s == null || s.Phase != StreetDealPhase.Countered || s.Counter <= 0 || s.P0 <= 0) return false;
       s.Phase = StreetDealPhase.Sold; s.Price = s.Counter;
       return true;
     }
@@ -159,13 +169,17 @@ namespace Snow.Sim.Customers
       return police != null && policeState != null ? police.CallerInvestigate(policeState, s.Spot, events) : -1;
     }
 
-    /// <summary>Books a finished sale: dirty cash, saturation, the usual-price counter, and "seen dealing"
-    /// (PoliceRules.ReportDeal). The Runtime removes the pack. Returns whether a cop saw it.</summary>
+    /// <summary>Books a finished sale once: Dex's street cut (Dex.TakeStreetCut, when given), dirty cash for the
+    /// rest, saturation, the usual-price counter, and "seen dealing" (PoliceRules.ReportDeal). The Runtime
+    /// removes the pack. Returns whether a cop saw it.</summary>
     public bool Settle(StreetDealState s, IWallet wallet, Saturation saturation, StreetState street, long nowSec,
-                       PoliceRules police, PoliceState policeState, in PolicePlayerInput player, EventQueue events)
+                       PoliceRules police, PoliceState policeState, in PolicePlayerInput player, EventQueue events,
+                       Dex dex = null, WorldState world = null)
     {
-      if (s == null || s.Phase != StreetDealPhase.Sold) return false;
-      wallet?.Earn(s.Price);
+      if (s == null || s.Phase != StreetDealPhase.Sold || s.Settled || s.Price <= 0) return false;
+      s.Settled = true;
+      s.DexShare = dex != null ? dex.TakeStreetCut(s.Price, nowSec, world, events) : 0;
+      if (s.Price - s.DexShare > 0) wallet?.Earn(s.Price - s.DexShare);
       saturation?.RecordSale(s.ZoneId, s.ProductId, nowSec);
       street?.AddSale(s.ProductId);
       return police != null && policeState != null && police.ReportDeal(policeState, player, events);

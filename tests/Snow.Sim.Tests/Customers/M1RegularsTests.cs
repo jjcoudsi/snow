@@ -162,7 +162,7 @@ namespace Snow.Sim.Tests.Customers
     {
       var g = Reg.Make();
       g.Regs.Unlock(Reg.Jo, 0);
-      g.Tick(Reg.At(1, 17));
+      g.Tick(Reg.At(1, 17, 1));
       Assert.That(g.OrderOf(Reg.Jo).DueAt, Is.EqualTo(Reg.At(1, 18).TotalSeconds));
     }
 
@@ -238,7 +238,7 @@ namespace Snow.Sim.Tests.Customers
       DealResult r = g.Deliver(Reg.Jo, Reg.At(1, 16, 30));
       Assert.That((r.Outcome, r.TrustDelta), Is.EqualTo((DealOutcome.DeliveredLate, 2)));
       g.Tick(Reg.At(2, 13));
-      g.Tick(Reg.At(2, 17));
+      g.Tick(Reg.At(2, 17, 1));
       Assert.That(g.Board.Open, Is.Empty);
       Assert.That(g.S(Reg.Jo).Trust, Is.EqualTo(22 - 15));
       Assert.That(g.Drain().Any(e => e.Text == "jo.missed"), Is.True);
@@ -298,7 +298,8 @@ namespace Snow.Sim.Tests.Customers
       Assert.That(svc.Open.Count, Is.EqualTo(1));
       Assert.That((svc.TrustOf(Reg.Jo), svc.TrustOf("nobody")), Is.EqualTo((20, -1)));
       g.Give(Reg.SC, 2);
-      Assert.That(svc.Deliver(svc.Open[0].Id, g.Bag, g.Wallet).Ok, Is.True);
+      DealResult r = svc.Deliver(svc.Open[0].Id, g.Bag, g.Wallet, copSaw: true);
+      Assert.That((r.Ok, r.TrustDelta), Is.EqualTo((true, 7 - 5)));
     }
   }
 
@@ -314,7 +315,7 @@ namespace Snow.Sim.Tests.Customers
         var g = Reg.Make((ulong)seed);
         g.Regs.Unlock(Reg.Walt, 0);
         g.Tick(Reg.At(1, 20));
-        g.Tick(Reg.At(2, 11));
+        g.Tick(Reg.At(2, 11, 1));
         var ev = g.Drain();
         Assert.That(g.S(Reg.Walt).Trust, Is.EqualTo(5));
         if (ev.Any(e => e.Cue == Regulars.CueSnitch && e.Value == 6000)) hits++;
@@ -329,7 +330,7 @@ namespace Snow.Sim.Tests.Customers
       g.Regs.Unlock(Reg.Walt, 0);
       g.S(Reg.Walt).Trust = 40;
       g.Tick(Reg.At(1, 20));
-      g.Tick(Reg.At(2, 11));
+      g.Tick(Reg.At(2, 11, 1));
       Assert.That(g.S(Reg.Walt).Trust, Is.EqualTo(25));
       Assert.That(g.Drain().Any(e => e.Cue == Regulars.CueSnitch), Is.False);
     }
@@ -346,14 +347,14 @@ namespace Snow.Sim.Tests.Customers
         int day = 1 + round * 4;
         g.Tick(Reg.At(day, 13));
         Assert.That(g.OrderOf(Reg.Jo), Is.Not.Null, "round " + round);
-        g.Tick(Reg.At(day, 17));
+        g.Tick(Reg.At(day, 17, 1));
         Assert.That((s.Left, s.Trust), Is.EqualTo((true, 0)));
         Assert.That(g.Board.Open, Is.Empty);
         Assert.That(g.Regs.TrustOf(Reg.Jo), Is.EqualTo(0));
-        g.Tick(Reg.At(day + 2, 16, 59));
+        g.Tick(Reg.At(day + 2, 17));
         Assert.That(s.Left, Is.True);
         g.Drain();
-        g.Tick(Reg.At(day + 2, 17));
+        g.Tick(Reg.At(day + 2, 17, 1));
         Assert.That((s.Left, s.Trust, s.WinBacks), Is.EqualTo((false, 20, round + 1)));
         Assert.That(g.Drain().Any(e => e.From == "dex" && e.Text == "dex.winback" && e.Cue == Reg.Jo), Is.True);
         g.Tick(Reg.At(day + 2, 20)); // the order Jo placed on her return lapses (−15, she stays)
@@ -373,7 +374,7 @@ namespace Snow.Sim.Tests.Customers
         g.S(Reg.Jo).Trust = 10;
         int day = 1 + round * 4;
         g.Tick(Reg.At(day, 13));
-        g.Tick(Reg.At(day, 17));
+        g.Tick(Reg.At(day, 17, 1));
         g.Tick(Reg.At(day + 3, 9));
       }
       Assert.That(g.S(Reg.Jo).Left, Is.True);
@@ -444,7 +445,7 @@ namespace Snow.Sim.Tests.Customers
       g.Regs.Unlock(Reg.Jo, 0);
       g.S(Reg.Jo).Trust = 10;
       g.Tick(Reg.At(1, 13));
-      g.Tick(Reg.At(1, 17));
+      g.Tick(Reg.At(1, 17, 1));
       Assert.That(g.S(Reg.Jo).Left, Is.True);
       int day = 4, orders = 0;
       g.Tick(Reg.At(day, 12));
