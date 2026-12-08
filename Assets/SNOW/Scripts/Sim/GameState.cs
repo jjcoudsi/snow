@@ -1,6 +1,6 @@
 // Snow.Sim: the whole saveable game state (ARCHITECTURE §2 rules 6, 9; network rules R1, R3, R5).
 // Plain data: ids not object references, enums not mode strings, no engine types, no statics.
-// Module fields are placeholders until their Wave 2/3 owners fill them (W2-04 wallet/inventory, ...).
+// Module fields are filled by their Wave 2/3 owners (W2-04: wallet, inventory, stashes, pack mix; rules in Sim/Economy, Sim/Product).
 using System;
 using System.Collections.Generic;
 
@@ -19,6 +19,8 @@ namespace Snow.Sim
     public SimRandom Rng;
     public PlayerState[] Players;
     public WorldState World;
+    /// <summary>Police module state (W2-07, Sim/Police).</summary>
+    public Snow.Sim.Police.PoliceState Police = new Snow.Sim.Police.PoliceState();
 
     /// <summary>Player by index; null when out of range (commands carry the index, R2).</summary>
     public PlayerState Player(int index) =>
@@ -48,9 +50,33 @@ namespace Snow.Sim
           p.SpawnId = defs.Start.Spawn;
           p.Inventory.PackCapacity = defs.Economy.CarryPacks;
           p.Inventory.LooseCanCapacity = defs.Economy.CarryLooseCans;
+          p.PackMix = defs.Economy.MixDefault;
         }
+        p.Wallet.LimitsDay = s.Clock.Day;
         s.Players[i] = p;
       }
+      s.World.Stashes.Add(new StashState { Id = StashState.MotelId, Owned = true });
+      return s;
+    }
+
+    /// <summary>
+    /// A fresh game on explicit economy rules (W2-04). With <see cref="EconomyRules.LegacyRules"/> this is
+    /// today's prototype start: start cash dirty, SnowConfig carry limits, mix 3, motel owned, garage for sale.
+    /// </summary>
+    public static GameState NewGame(ulong seed, GameDefs defs, EconomyRules rules)
+    {
+      var s = NewGame(seed, defs);
+      if (rules == null) return s;
+      foreach (var p in s.Players)
+      {
+        p.Wallet.Dirty = rules.StartDirty;
+        p.Wallet.Clean = rules.StartClean;
+        p.Inventory.PackCapacity = rules.CarryPacks;
+        p.Inventory.LooseCanCapacity = rules.CarryCans;
+        p.PackMix = rules.MixDefault;
+      }
+      if (rules.HasGarage && s.World.FindStash(StashState.GarageId) == null)
+        s.World.Stashes.Add(new StashState { Id = StashState.GarageId, Owned = false });
       return s;
     }
   }
@@ -69,9 +95,11 @@ namespace Snow.Sim
     public float Known;
     public WalletState Wallet = new WalletState();
     public InventoryState Inventory = new InventoryState();
+    /// <summary>Special cans per pack the bench packs next (Z/X). Range comes from EconomyRules.</summary>
+    public int PackMix = 3;
   }
 
-  /// <summary>Placeholder for W2-04's Wallet: whole dollars, never negative, no floats.</summary>
+  /// <summary>Wallet data (rules in Sim/Economy/Wallet.cs): whole dollars, never negative, no floats.</summary>
   [Serializable]
   public sealed class WalletState
   {
@@ -79,7 +107,8 @@ namespace Snow.Sim
     public long Clean;
     /// <summary>Game day the per-day limits below were last reset (SEC-03: reset on day change, never on load).</summary>
     public int LimitsDay;
-    /// <summary>Clean dollars laundered today per machine id (ids, sorted for stable saves).</summary>
+    /// <summary>Dirty dollars put through each machine on <see cref="LimitsDay"/> (ids, sorted for stable saves).
+    /// Today's rule caps the dirty input; M1-02 decides whether the M1 cap counts dirty or clean.</summary>
     public List<MachineUse> LaunderedToday = new List<MachineUse>();
   }
 
@@ -90,7 +119,8 @@ namespace Snow.Sim
     public long Amount;
   }
 
-  /// <summary>Placeholder for W2-04's Inventory: what the player carries, by product id.</summary>
+  /// <summary>What the player carries, by product id (rules in Sim/Product/Inventory.cs). Lists are kept
+  /// sorted (product id, then mix) with no zero counts, so equal bags save identically.</summary>
   [Serializable]
   public sealed class InventoryState
   {
@@ -116,6 +146,21 @@ namespace Snow.Sim
     public int Count;
   }
 
+  /// <summary>A bench stash (rules in Sim/Product/Stash.cs). No carry limit; heat is today's raid meter.</summary>
+  [Serializable]
+  public sealed class StashState
+  {
+    public const string MotelId = "motel";
+    public const string GarageId = "garage";
+
+    public string Id;
+    public bool Owned;
+    public List<PackStack> Packs = new List<PackStack>();
+    public List<CanStack> LooseCans = new List<CanStack>();
+    /// <summary>Raid heat (not money). Packing and stored stock raise it; the raid module reads it.</summary>
+    public double Heat;
+  }
+
   /// <summary>World state shared by all players. Collections hold ids and plain records only.</summary>
   [Serializable]
   public sealed class WorldState
@@ -124,6 +169,15 @@ namespace Snow.Sim
     public int NextId = 1;
     /// <summary>Story/progress flags that fired (ids, kept sorted for stable saves).</summary>
     public List<string> Flags = new List<string>();
+    /// <summary>Bench stashes by id (motel first).</summary>
+    public List<StashState> Stashes = new List<StashState>();
+
+    public StashState FindStash(string id)
+    {
+      if (id == null) return null;
+      foreach (var st in Stashes) if (st.Id == id) return st;
+      return null;
+    }
 
     public int AllocateId() => NextId++;
 
