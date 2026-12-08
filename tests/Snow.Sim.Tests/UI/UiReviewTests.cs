@@ -225,7 +225,6 @@ namespace Snow.Sim.Tests.UI
     }
 
     [Test]
-    [Ignore("M1-16 F1: Q during a caller's dial must close the panel (GAME_PLAN 8.1: Q walks away)")]
     public void QWhileACallerDialsLetsThePlayerWalk()
     {
       var ui = new UiRouter();
@@ -240,7 +239,6 @@ namespace Snow.Sim.Tests.UI
     }
 
     [Test]
-    [Ignore("M1-16 F2: stars or damage during a caller's dial must close the panel as walked (GAME_PLAN 8.1)")]
     public void StarsWhileACallerDialsCloseThePanel()
     {
       var ui = new UiRouter();
@@ -348,7 +346,6 @@ namespace Snow.Sim.Tests.UI
     }
 
     [Test]
-    [Ignore("M1-16 F3: Save slots opened from the phone are built with a default gate (Ok=false, no reason)")]
     public void PhoneSaveSlotsUseTheLiveGate()
     {
       var ui = new UiRouter();
@@ -364,7 +361,6 @@ namespace Snow.Sim.Tests.UI
     }
 
     [Test]
-    [Ignore("M1-16 F4: UiRouter.Pause() wipes MenuContext.SecondsSinceSave, so 'last save N min ago' confirms never show")]
     public void PauseKeepsTheSaveAgeForQuitConfirms()
     {
       var ui = new UiRouter();
@@ -523,7 +519,6 @@ namespace Snow.Sim.Tests.UI
     }
 
     [Test]
-    [Ignore("M1-16 F6: HUD stars ignore PlayerState.Stars while the save gate honours it (dev 'stars 2': no stars shown, save refused)")]
     public void HudStarsAgreeWithTheSaveGate()
     {
       var gs = GameState.NewGame(1, null);

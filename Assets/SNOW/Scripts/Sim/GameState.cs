@@ -198,6 +198,7 @@ namespace Snow.Sim
     /// <summary>Trusted regulars: trust, tiers, windows (M1-07, Sim/Customers/Regulars.cs).</summary>
     public RegularsState Regulars = new RegularsState();
     public Snow.Sim.Events.EventsState Events = new Snow.Sim.Events.EventsState();
+    public Snow.Sim.UI.PhoneReadMarks ReadMarks = new Snow.Sim.UI.PhoneReadMarks();
   }
 
   /// <summary>Raid state (rules in Sim/Raids/RaidSystem.cs). At most one raid at a time.</summary>

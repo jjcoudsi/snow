@@ -27,7 +27,7 @@ namespace Snow.Game
   {
     GameContext _x;
     const float VW = 1280, VH = 720;
-    static readonly string[] APPS = { "Messages", "Jobs", "Bank", "Heat" };
+    static readonly string[] APPS = { "ui.legacy.app.messages", "ui.legacy.app.jobs", "ui.legacy.app.bank", "ui.legacy.app.heat" };
     static readonly K[] DIGITS = { K.D1, K.D2, K.D3, K.D4, K.D5, K.D6 };
     GUIStyle _style;
     readonly List<Note> _notes = new List<Note>();
@@ -77,7 +77,7 @@ namespace Snow.Game
       switch (e.Kind)
       {
         case SimEventKind.Text:
-          Note(FromName(e.From) + ": new message", Shapes.Hex("#ffe36e"));
+          Note(Loc.Format("ui.legacy.note.text", _args.Clear().Set("name", FromName(e.From))), Shapes.Hex("#ffe36e"));
           sfx.Play(e.From == RaidText.FromDealer ? "textDex" : "textOther");
           break;
         case SimEventKind.Note: OnNote(e.Text); break;
@@ -126,7 +126,7 @@ namespace Snow.Game
     {
       j.FillArgs(_args);
       if (j.Kind == JobKind.Order) { _args.Set("name", InteractionSystem.CustomerName(j.Name)).Set("place", _x.View.DropName(j.Place)).Set("product", ProductName(j.Product)); }
-      if (j.Kind == JobKind.Pack) _args.Set("stash", j.Place == StashState.GarageId ? "Garage" : "Motel");
+      if (j.Kind == JobKind.Pack) _args.Set("stash", Loc.Get(j.Place == StashState.GarageId ? "ui.stash.garage" : "ui.stash.motel"));
       return _args;
     }
 
@@ -172,7 +172,7 @@ namespace Snow.Game
       var facts = new HudFacts
       {
         SelectedSlot = cb.Slot >= 0 && cb.Slot < LegacyToM1Slot.Length ? LegacyToM1Slot[cb.Slot] : 0,
-        PistolOwned = true, // the legacy loadout starts with the pistol
+        PistolOwned = Sim.Player.Pistol.Owned,
         Ammo = cb.Ammo,
         PhoneOpen = PhoneOpen,
         Objective = Active,
@@ -212,7 +212,7 @@ namespace Snow.Game
         if (SnowInput.Pressed(K.Up) || wheel > 0) { _phoneSel = Mathf.Max(0, _phoneSel - 1); _x.Sfx.Play("click"); }
         if (SnowInput.Pressed(K.Down) || wheel < 0) { _phoneSel = Mathf.Min(Mathf.Max(0, n - 1), _phoneSel + 1); _x.Sfx.Play("click"); }
         if (_phoneApp == 1 && (SnowInput.Pressed(K.Enter) || _x.FireClick()) && _phoneSel < n && Sim.Run.Board.Select(Sim.Story, _phoneSel))
-        { Note("Job set: " + JobTitle(Jobs[_phoneSel]), Palette.Gold); _x.Sfx.Play("pop"); }
+        { string job = JobTitle(Jobs[_phoneSel]); Note(Loc.Format("ui.legacy.note.jobSet", _args.Clear().Set("job", job)), Palette.Gold); _x.Sfx.Play("pop"); }
       }
       else
       {
@@ -220,9 +220,9 @@ namespace Snow.Game
           if (SnowInput.Pressed(DIGITS[k]))
           {
             if (k == 5) OpenPhone(true);
-            else { cb.Slot = k; _x.Sfx.Play(k == 0 ? "equipPistol" : k == 1 ? "equipFists" : "click"); }
+            else if (cb.Select(k)) _x.Sfx.Play(k == 0 ? "equipPistol" : k == 1 ? "equipFists" : "click");
           }
-        if (wheel != 0) cb.Slot = (cb.Slot + (wheel < 0 ? 1 : 4)) % 5;
+        if (wheel != 0) cb.Cycle(wheel < 0 ? 1 : -1);
       }
     }
 
@@ -238,17 +238,17 @@ namespace Snow.Game
       {
         case SnowGame.Scene.Title: DrawTitle(); break;
         case SnowGame.Scene.Play: DrawHud(); break;
-        case SnowGame.Scene.Pause: DrawHud(); Fill(new Rect(0, 0, VW, VH), new Color(0, 0, 0, 0.5f)); Label("Paused", VW / 2, VH / 2, 52, Color.white, TextAnchor.MiddleCenter, true); Label("P to resume", VW / 2, VH / 2 + 52, 20, new Color(0.8f, 0.8f, 0.8f), TextAnchor.MiddleCenter); break;
+        case SnowGame.Scene.Pause: DrawHud(); Fill(new Rect(0, 0, VW, VH), new Color(0, 0, 0, 0.5f)); Label(Loc.Get("ui.pause.title"), VW / 2, VH / 2, 52, Color.white, TextAnchor.MiddleCenter, true); Label(Loc.Get("ui.legacy.pause.resume"), VW / 2, VH / 2 + 52, 20, new Color(0.8f, 0.8f, 0.8f), TextAnchor.MiddleCenter); break;
         case SnowGame.Scene.Summary: DrawSummary(); break;
         case SnowGame.Scene.Over:
           Fill(new Rect(0, 0, VW, VH), new Color(0.12f, 0, 0, 0.65f));
           Label(EndText(), VW / 2, VH / 2 - 24, 36, Palette.Alert, TextAnchor.MiddleCenter, true);
-          Label("You made it to day " + Sim.Clock.Day + ". R to restart", VW / 2, VH / 2 + 40, 24, new Color(0.93f, 0.93f, 0.93f), TextAnchor.MiddleCenter);
+          Label(Loc.Format("ui.legacy.over.day", _args.Clear().Set("day", Sim.Clock.Day)), VW / 2, VH / 2 + 40, 24, new Color(0.93f, 0.93f, 0.93f), TextAnchor.MiddleCenter);
           break;
         case SnowGame.Scene.Results:
           Fill(new Rect(0, 0, VW, VH), new Color(0, 0.08f, 0.16f, 0.7f));
           Label(EndText(), VW / 2, VH / 2 - 24, 38, Palette.Good, TextAnchor.MiddleCenter, true);
-          Label("Cash left over " + M(story.EndAmount) + ". Enter to play again", VW / 2, VH / 2 + 40, 24, new Color(0.93f, 0.93f, 0.93f), TextAnchor.MiddleCenter);
+          Label(Loc.Format("ui.legacy.won.cash", _args.Clear().Set("amount", story.EndAmount)), VW / 2, VH / 2 + 40, 24, new Color(0.93f, 0.93f, 0.93f), TextAnchor.MiddleCenter);
           break;
       }
     }
@@ -314,9 +314,9 @@ namespace Snow.Game
         if (packT > 0) { RR(new Rect(VW / 2 - 100, VH / 2 + 80, 200, 8), 4, new Color(1, 1, 1, 0.2f)); RR(new Rect(VW / 2 - 100, VH / 2 + 80, 200 * packT, 8), 4, Shapes.Hex("#2f7fe0")); }
       }
       DrawHealth(); DrawHotbar(); DrawNotes(); DrawPhone();
-      if (Sim.Wanted) Label("WANTED", 28, 34, 22, new Color(1, 0.3f, 0.3f), TextAnchor.MiddleLeft, true);
-      if (Sim.Police.InStop) { RR(new Rect(VW / 2 - 230, VH / 2 - 120, 460, 48), 14, new Color(0.16f, 0, 0, 0.75f)); Label("Hands where I can see them. Searching...", VW / 2, VH / 2 - 96, 17, Palette.Alert, TextAnchor.MiddleCenter, true); }
-      if (!_x.Locked && !PhoneOpen) Label("Click to look around with the mouse", VW / 2, VH - 112, 13, new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
+      if (Sim.Wanted) Label(Loc.Get("ui.legacy.wanted"), 28, 34, 22, new Color(1, 0.3f, 0.3f), TextAnchor.MiddleLeft, true);
+      if (Sim.Police.InStop) { RR(new Rect(VW / 2 - 230, VH / 2 - 120, 460, 48), 14, new Color(0.16f, 0, 0, 0.75f)); Label(Loc.Get("cop.search.hud"), VW / 2, VH / 2 - 96, 17, Palette.Alert, TextAnchor.MiddleCenter, true); }
+      if (!_x.Locked && !PhoneOpen) Label(Loc.Get("ui.legacy.clickToLook"), VW / 2, VH - 112, 13, new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
     }
 
     // hit marker timing (seconds): body and head hold then fade; a kill pops from a larger scale and lasts longer
@@ -354,7 +354,7 @@ namespace Snow.Game
       }
     }
 
-    static readonly string[] COMPASS = { "N", "E", "S", "W" };
+    static readonly string[] COMPASS = { "hud.compass.n", "hud.compass.e", "hud.compass.s", "hud.compass.w" };
     static readonly float[] COMPASS_ANG = { Mathf.PI, Mathf.PI / 2, 0, -Mathf.PI / 2 };
 
     void DrawCompass(Job j)
@@ -374,7 +374,7 @@ namespace Snow.Game
       for (int i = 0; i < 4; i++)
       {
         float rel = Mathf.DeltaAngle(heading * Mathf.Rad2Deg, COMPASS_ANG[i] * Mathf.Rad2Deg) * Mathf.Deg2Rad;
-        Label(COMPASS[i], cx + rel * pxPerRad + ox, y + 1 + oy, 15, i == 0 ? Palette.Gold : Color.white, TextAnchor.MiddleCenter, true);
+        Label(Loc.Get(COMPASS[i]), cx + rel * pxPerRad + ox, y + 1 + oy, 15, i == 0 ? Palette.Gold : Color.white, TextAnchor.MiddleCenter, true);
       }
       var story = Sim.Story;
       var open = Sim.Orders.Open;
@@ -405,7 +405,7 @@ namespace Snow.Game
       var cb = _x.Combat; var bag = Sim.Bag; var w = Sim.Wallet;
       int n = 5; float sw = 62, gap = 8, x0 = VW / 2 - (n * sw + (n - 1) * gap) / 2, y = VH - 78;
       int cans = bag.LooseCans, packs = bag.PackCount;
-      string[] counts = { cb.ReloadT > 0 ? "reload" : cb.Ammo.ToString(), "", cans > 0 ? (cans / (float)Sim.Econ.CansPerBag).ToString("0.0") : "", packs > 0 ? packs.ToString() : "", M(w.Total) };
+      string[] counts = { !Sim.Player.Pistol.Owned ? "" : cb.ReloadT > 0 ? Loc.Get("hud.reloading") : Loc.Format("hud.ammo", _args.Clear().Set("count", cb.Ammo).Set("reserve", cb.Reserve)), "", cans > 0 ? (cans / (float)Sim.Econ.CansPerBag).ToString("0.0") : "", packs > 0 ? packs.ToString() : "", M(w.Total) };
       for (int k = 0; k < n; k++)
       {
         float x = x0 + k * (sw + gap); bool sel = k == cb.Slot;
@@ -419,7 +419,7 @@ namespace Snow.Game
       float px = x0 + n * (sw + gap) + 12;
       RR(new Rect(px, y + 10, 46, 46), 10, Palette.Panel);
       RR(new Rect(px + 15, y + 17, 16, 28), 4, Shapes.Hex("#dfe6f2")); RR(new Rect(px + 17, y + 20, 12, 20), 2, Shapes.Hex("#2a3550"));
-      Label("Tab", px + 23, y + 66, 11, new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter, true);
+      Label(Loc.Get("ui.legacy.phone.key"), px + 23, y + 66, 11, new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter, true);
       int unread = Unread;
       if (unread > 0) { RR(new Rect(px + 33, y + 4, 18, 18), 9, Shapes.Hex("#ff4d6d")); Label(unread.ToString(), px + 42, y + 13, 11, Color.white, TextAnchor.MiddleCenter, true); }
     }
@@ -441,7 +441,7 @@ namespace Snow.Game
 
     void DrawHealth()
     {
-      float h = Mathf.Max(0, _x.Combat.Health / _x.C.health), x = 28, y = VH - 46;
+      float h = Mathf.Max(0, _x.Combat.Health / _x.Combat.MaxHealth), x = 28, y = VH - 46;
       RR(new Rect(x - 6, y - 14, 220, 32), 12, Palette.Panel);
       RR(new Rect(x, y - 7, 9, 9), 4.5f, Shapes.Hex("#ff5d73")); RR(new Rect(x + 7, y - 7, 9, 9), 4.5f, Shapes.Hex("#ff5d73"));
       Diamond(x + 8, y + 1, 10, Shapes.Hex("#ff5d73"));
@@ -471,13 +471,13 @@ namespace Snow.Game
       RR(new Rect(x, y, pw, ph), 32, Shapes.Hex("#0d1220"));
       RR(new Rect(x + pw / 2 - 40, y + 10, 80, 18), 9, Shapes.Hex("#14161d"));
       Label(GameContext.Clock(clock.MinuteOfDay), x + 34, y + 20, 13, Color.white, TextAnchor.MiddleLeft, true);
-      Label("Day " + clock.Day, x + pw - 30, y + 20, 13, Color.white, TextAnchor.MiddleRight, true);
+      Label(Loc.Format("ui.legacy.phone.day", _args.Clear().Set("day", clock.Day)), x + pw - 30, y + 20, 13, Color.white, TextAnchor.MiddleRight, true);
       float tw = (pw - 24) / APPS.Length;
       for (int i = 0; i < APPS.Length; i++)
       {
         bool sel = i == _phoneApp;
         RR(new Rect(x + 12 + i * tw, y + 42, tw - 6, 34), 12, sel ? Shapes.Hex("#2f7fe0") : Shapes.Hex("#1b2236"));
-        Label(APPS[i], x + 12 + i * tw + (tw - 6) / 2, y + 59, 13, sel ? Color.white : Shapes.Hex("#9fb0d0"), TextAnchor.MiddleCenter, true);
+        Label(Loc.Get(APPS[i]), x + 12 + i * tw + (tw - 6) / 2, y + 59, 13, sel ? Color.white : Shapes.Hex("#9fb0d0"), TextAnchor.MiddleCenter, true);
       }
       float cx = x + 18, top = y + 96, cw = pw - 36, yy = top, bottom = y + ph - 44;
       Color sub = Shapes.Hex("#a9b5cf"), card = Shapes.Hex("#1b2236");
@@ -508,37 +508,37 @@ namespace Snow.Game
           if (act) RR(new Rect(cx, yy, 6, 54), 3, Palette.Gold);
           Label(JobTitle(jb), cx + 16, yy + 18, 14, jb.Hot ? Palette.Alert : Color.white, TextAnchor.MiddleLeft, true);
           Label(JobSub(jb), cx + 16, yy + 38, 12, sub, TextAnchor.MiddleLeft);
-          if (act) Label("ACTIVE", cx + cw - 12, yy + 18, 11, Palette.Gold, TextAnchor.MiddleRight, true);
+          if (act) Label(Loc.Get("ui.legacy.job.active"), cx + cw - 12, yy + 18, 11, Palette.Gold, TextAnchor.MiddleRight, true);
           yy += 62;
         }
-        Label("Up / Down, Enter or click: set the job the compass follows", x + pw / 2, y + ph - 30, 11, Shapes.Hex("#7f8aa6"), TextAnchor.MiddleCenter);
+        Label(Loc.Get("ui.legacy.jobs.help"), x + pw / 2, y + ph - 30, 11, Shapes.Hex("#7f8aa6"), TextAnchor.MiddleCenter);
       }
       else if (_phoneApp == 2)
       {
         var w = Sim.Wallet; var dex = Sim.Dex.State; var legacy = Sim.Legacy;
-        BankRow(cx, ref yy, cw, card, sub, "Dirty cash", M(w.Dirty), "#ffe36e");
-        BankRow(cx, ref yy, cw, card, sub, "Clean cash", M(w.Clean), "#9ff59a");
-        BankRow(cx, ref yy, cw, card, sub, "Debt left", M(legacy.DebtTotal() - story.DebtPaid), "#ff9a8a");
-        int nd; long amt; if (legacy.NextDebt(clock.Day, out nd, out amt)) BankRow(cx, ref yy, cw, card, sub, "Next payment", M(amt) + " · day " + nd, "#ffffff");
-        BankRow(cx, ref yy, cw, card, sub, "Bag", Sim.Bag.LooseCans + " cans · " + Sim.Bag.PackCount + "/" + Sim.Bag.Capacity + " packs", "#ffffff");
-        BankRow(cx, ref yy, cw, card, sub, "Reputation", Sim.Orders.Rep.ToString(), "#ffffff");
-        if (dex.Hired) BankRow(cx, ref yy, cw, card, sub, "Dex", dex.Jailed ? "in jail" : dex.Stock.Count + " packs · " + M(dex.Box), "#c9a6ff");
+        BankRow(cx, ref yy, cw, card, sub, Loc.Get("ui.legacy.bank.dirty"), M(w.Dirty), "#ffe36e");
+        BankRow(cx, ref yy, cw, card, sub, Loc.Get("ui.legacy.bank.clean"), M(w.Clean), "#9ff59a");
+        BankRow(cx, ref yy, cw, card, sub, Loc.Get("ui.legacy.bank.debt"), M(legacy.DebtTotal() - story.DebtPaid), "#ff9a8a");
+        int nd; long amt; if (legacy.NextDebt(clock.Day, out nd, out amt)) BankRow(cx, ref yy, cw, card, sub, Loc.Get("ui.legacy.bank.next"), Loc.Format("ui.legacy.bank.nextValue", _args.Clear().Set("amount", amt).Set("day", nd)), "#ffffff");
+        BankRow(cx, ref yy, cw, card, sub, Loc.Get("ui.legacy.bank.bag"), Loc.Format("ui.legacy.bank.bagValue", _args.Clear().Set("cans", Sim.Bag.LooseCans).Set("packs", Sim.Bag.PackCount).Set("max", Sim.Bag.Capacity)), "#ffffff");
+        BankRow(cx, ref yy, cw, card, sub, Loc.Get("ui.legacy.bank.rep"), Loc.Int(Sim.Orders.Rep), "#ffffff");
+        if (dex.Hired) BankRow(cx, ref yy, cw, card, sub, Loc.Get("name.dex"), dex.Jailed ? Loc.Get("ui.legacy.bank.dexJailed") : Loc.Format("ui.legacy.bank.dexValue", _args.Clear().Set("count", dex.Stock.Count).Set("amount", dex.Box)), "#c9a6ff");
       }
       else
       {
         var police = Sim.Police;
-        Bar(cx, ref yy, cw, "Street suspicion", Sim.Suspicion01, police.Wanted ? new Color(1, 0.3f, 0.3f) : Shapes.Hex("#ffb347"), police.Wanted ? "WANTED" : Mathf.RoundToInt(police.Suspicion) + "%");
+        Bar(cx, ref yy, cw, Loc.Get("ui.legacy.heat.suspicion"), Sim.Suspicion01, police.Wanted ? new Color(1, 0.3f, 0.3f) : Shapes.Hex("#ffb347"), police.Wanted ? Loc.Get("ui.legacy.wanted") : Loc.Format("ui.legacy.heat.percent", _args.Clear().Set("n", Mathf.RoundToInt(police.Suspicion))));
         foreach (var id in new[] { StashState.MotelId, StashState.GarageId })
         {
           var sh = Sim.Stash(id); if (sh == null || !sh.State.Owned) continue;
-          Bar(cx, ref yy, cw, (id == StashState.MotelId ? "Motel" : "Garage") + " stash heat", (float)(sh.State.Heat / Sim.RaidRules.RaidLine), Shapes.Hex("#ff6f6f"), sh.LooseCans + " cans · " + sh.PackCount + " packs");
+          Bar(cx, ref yy, cw, Loc.Get(id == StashState.MotelId ? "ui.legacy.heat.motel" : "ui.legacy.heat.garage"), (float)(sh.State.Heat / Sim.RaidRules.RaidLine), Shapes.Hex("#ff6f6f"), Loc.Format("ui.legacy.heat.stock", _args.Clear().Set("cans", sh.LooseCans).Set("packs", sh.PackCount)));
         }
-        Label("Strikes " + story.Strikes + " / " + Sim.Legacy.Strikes, cx + 14, yy + 14, 14, story.Strikes > 0 ? Shapes.Hex("#ff9a8a") : Color.white, TextAnchor.MiddleLeft, true);
+        Label(Loc.Format("ui.legacy.heat.strikes", _args.Clear().Set("count", story.Strikes).Set("max", Sim.Legacy.Strikes)), cx + 14, yy + 14, 14, story.Strikes > 0 ? Shapes.Hex("#ff9a8a") : Color.white, TextAnchor.MiddleLeft, true);
         var raid = Sim.Raids.Active;
-        if (raid != null) Label("Raid on the " + raid.StashId + " at " + GameContext.Clock((int)(raid.At % GameClock.SecondsPerDay / 60)), cx + 14, yy + 40, 14, Palette.Alert, TextAnchor.MiddleLeft, true);
-        if (!Sim.Bribed) Label("Officer Pike takes " + M((long)_x.C.bribePrice) + " clean to lose files", cx + 14, yy + 66, 12, sub, TextAnchor.MiddleLeft);
+        if (raid != null) Label(Loc.Format("ui.legacy.heat.raid", _args.Clear().Set("stash", Loc.Get(raid.StashId == StashState.GarageId ? "ui.stash.garage" : "ui.stash.motel")).Set("time", raid.At % GameClock.SecondsPerDay / 60)), cx + 14, yy + 40, 14, Palette.Alert, TextAnchor.MiddleLeft, true);
+        if (!Sim.Bribed) Label(Loc.Format("ui.legacy.heat.pike", _args.Clear().Set("amount", (long)_x.C.bribePrice)), cx + 14, yy + 66, 12, sub, TextAnchor.MiddleLeft);
       }
-      Label("Q / E: apps   Tab: put away", x + pw / 2, y + ph - 12, 11, Shapes.Hex("#7f8aa6"), TextAnchor.MiddleCenter);
+      Label(Loc.Get("ui.legacy.phone.help"), x + pw / 2, y + ph - 12, 11, Shapes.Hex("#7f8aa6"), TextAnchor.MiddleCenter);
     }
 
     void BankRow(float cx, ref float yy, float cw, Color card, Color sub, string left, string right, string hex)
@@ -570,41 +570,40 @@ namespace Snow.Game
     }
 
     static readonly string[] TITLE_LINES = {
-      "Mouse: look (click to lock)   WASD: move   Shift: sprint   Space: jump   C: crouch",
-      "Left click: shoot / punch   R: reload   1-6: inventory   E: interact   Hold F: pack at a bench",
-      "Tab: pull out your phone (Q / E: apps, Up / Down + Enter: set the job)",
-      "P: pause   M: mute" };
+      "ui.legacy.title.controls1", "ui.legacy.title.controls2", "ui.legacy.title.controls3", "ui.legacy.title.controls4" };
 
     void DrawTitle()
     {
       Fill(new Rect(0, 0, VW, VH), new Color(0.04f, 0.055f, 0.11f, 0.35f));
       Logo(VW / 2, 110, 40);
-      Label("SNOW", VW / 2, 220, 110, Shapes.Hex("#eaf7ff"), TextAnchor.MiddleCenter, true);
-      Label("Every six-pack has a secret.", VW / 2, 290, 24, Color.white, TextAnchor.MiddleCenter, true);
+      Label(Loc.Get("ui.title.name"), VW / 2, 220, 110, Shapes.Hex("#eaf7ff"), TextAnchor.MiddleCenter, true);
+      Label(Loc.Get("ui.title.tag"), VW / 2, 290, 24, Color.white, TextAnchor.MiddleCenter, true);
       RR(new Rect(VW / 2 - 430, 340, 860, 230), 18, new Color(0.04f, 0.055f, 0.11f, 0.75f));
-      for (int i = 0; i < TITLE_LINES.Length; i++) Label(TITLE_LINES[i], VW / 2, 378 + i * 38, 17, Shapes.Hex("#e6ebf5"), TextAnchor.MiddleCenter);
-      Label("Pay Vince " + M(Sim.Legacy.DebtTotal()) + " in " + Sim.Legacy.Days + " days. Don't get busted.", VW / 2, 540, 18, Palette.Gold, TextAnchor.MiddleCenter, true);
-      Label("Press Enter to start", VW / 2, 640, 28, Color.white, TextAnchor.MiddleCenter, true);
+      for (int i = 0; i < TITLE_LINES.Length; i++) Label(Loc.Get(TITLE_LINES[i]), VW / 2, 378 + i * 38, 17, Shapes.Hex("#e6ebf5"), TextAnchor.MiddleCenter);
+      Label(Loc.Format("ui.legacy.title.goal", _args.Clear().Set("amount", Sim.Legacy.DebtTotal()).Set("days", Sim.Legacy.Days)), VW / 2, 540, 18, Palette.Gold, TextAnchor.MiddleCenter, true);
+      Label(Loc.Get("ui.legacy.title.start"), VW / 2, 640, 28, Color.white, TextAnchor.MiddleCenter, true);
     }
 
     void DrawSummary()
     {
       var story = Sim.Story; var st = story.SummaryStats; var w = Sim.Wallet; var legacy = Sim.Legacy;
       RR(new Rect(VW / 2 - 330, 60, 660, 600), 18, new Color(0.04f, 0.055f, 0.11f, 0.85f));
-      Label("End of day " + story.SummaryDay, VW / 2, 150, 40, Color.white, TextAnchor.MiddleCenter, true);
+      Label(Loc.Format("ui.legacy.summary.title", _args.Clear().Set("day", story.SummaryDay)), VW / 2, 150, 40, Color.white, TextAnchor.MiddleCenter, true);
       string[,] rows = {
-        { "Packs sold", st.Sold + (st.Dealer > 0 ? " (" + st.Dealer + " by Dex)" : "") }, { "Earned (dirty)", M(st.Earned) },
-        { "Laundered", M(st.Laundered) }, { "Spent", M(st.Spent) }, { "Packs seized", st.Seized.ToString() },
-        { "Paid to Vince", story.SummaryDue > 0 ? M(story.SummaryDue) : "nothing due" }, { "Cash now", M(w.Dirty) + " dirty, " + M(w.Clean) + " clean" },
-        { "Debt left", M(legacy.DebtTotal() - story.DebtPaid) } };
+        { "ui.legacy.summary.sold", st.Dealer > 0 ? Loc.Format("ui.legacy.summary.soldDex", _args.Clear().Set("count", st.Sold).Set("dex", st.Dealer)) : Loc.Int(st.Sold) },
+        { "ui.legacy.summary.earned", M(st.Earned) }, { "ui.legacy.summary.laundered", M(st.Laundered) }, { "ui.legacy.summary.spent", M(st.Spent) },
+        { "ui.legacy.summary.seized", Loc.Int(st.Seized) },
+        { "ui.legacy.summary.paid", story.SummaryDue > 0 ? M(story.SummaryDue) : Loc.Get("ui.legacy.summary.nothingDue") },
+        { "ui.legacy.summary.cash", Loc.Format("ui.legacy.summary.cashValue", _args.Clear().Set("dirty", w.Dirty).Set("clean", w.Clean)) },
+        { "ui.legacy.bank.debt", M(legacy.DebtTotal() - story.DebtPaid) } };
       for (int i = 0; i < rows.GetLength(0); i++)
       {
-        Label(rows[i, 0], VW / 2 - 20, 232 + i * 40, 21, Shapes.Hex("#aab3c7"), TextAnchor.MiddleRight);
+        Label(Loc.Get(rows[i, 0]), VW / 2 - 20, 232 + i * 40, 21, Shapes.Hex("#aab3c7"), TextAnchor.MiddleRight);
         Label(rows[i, 1], VW / 2 + 20, 232 + i * 40, 21, Color.white, TextAnchor.MiddleLeft, true);
       }
       int nd; long amt;
-      Label(legacy.NextDebt(story.SummaryDay + 1, out nd, out amt) ? "Next: " + M(amt) + " due on day " + nd : "No more payments", VW / 2, 580, 21, Palette.Gold, TextAnchor.MiddleCenter, true);
-      Label("Stash heat cools overnight. Enter for the next day.", VW / 2, 625, 18, Shapes.Hex("#cfd6e6"), TextAnchor.MiddleCenter);
+      Label(legacy.NextDebt(story.SummaryDay + 1, out nd, out amt) ? Loc.Format("ui.legacy.summary.next", _args.Clear().Set("amount", amt).Set("day", nd)) : Loc.Get("ui.legacy.summary.noMore"), VW / 2, 580, 21, Palette.Gold, TextAnchor.MiddleCenter, true);
+      Label(Loc.Get("ui.legacy.summary.continue"), VW / 2, 625, 18, Shapes.Hex("#cfd6e6"), TextAnchor.MiddleCenter);
     }
   }
 }

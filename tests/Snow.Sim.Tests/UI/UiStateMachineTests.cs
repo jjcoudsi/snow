@@ -505,6 +505,48 @@ namespace Snow.Sim.Tests.UI
     }
 
     [Test]
+    public void SnapshotChipsCompassSavedDiscAndKnownTimeLeft()
+    {
+      var gs = GameState.NewGame(1, null);
+      gs.Police.Known = 0.5f;
+      gs.Police.Cops.Add(new CopRecord { Id = 1, Mode = CopMode.Patrol, Sees = true, Awareness = 80f });
+      var f = new HudFacts
+      {
+        ProductInHand = true, Sprinting = true, SeenDealing = true,
+        PlayerPos = new V3(0, 0, 0), HasObjectiveTarget = true, ObjectiveTarget = new V3(3, 0, 4),
+        SavedThisSession = true, SecondsSinceSaved = 0.5f,
+      };
+      var snap = new HudSnapshotBuilder().Build(gs, f, null, null);
+      Assert.That(snap.ChipCount, Is.EqualTo(2), "at most two chips");
+      Assert.That(snap.Chip(0), Is.EqualTo(ReasonChip.SeenDealing));
+      Assert.That(snap.Chip(1), Is.EqualTo(ReasonChip.ProductInHand));
+      Assert.That(snap.TopFill01, Is.EqualTo(0.8f).Within(1e-5f));
+      Assert.That(snap.Compass.HasTarget, Is.True);
+      Assert.That(snap.Compass.Distance, Is.EqualTo(5f).Within(1e-4f));
+      Assert.That(snap.SavedDisc, Is.True);
+      Assert.That(snap.KnownSecondsLeft, Is.EqualTo(0.5f / new PerceptionTuning().KnownFadePerSec).Within(0.01f));
+
+      gs.Police.Cops[0].Sees = false;
+      f.SecondsSinceSaved = 5f;
+      snap = new HudSnapshotBuilder().Build(gs, f, null, null);
+      Assert.That(snap.ChipCount, Is.EqualTo(0), "no chips when no eye is filling");
+      Assert.That(snap.SavedDisc, Is.False);
+      Assert.That(new HudSnapshotBuilder().Build(gs, default, null, null).SavedDisc, Is.False, "no disc before any save");
+    }
+
+    [Test]
+    public void CallerKeepsDiallingAfterQButThePanelCloses()
+    {
+      var ui = new UiRouter();
+      OpenSale(ui, StreetType.Caller);
+      ui.Sale.Select(); ui.Sale.Select();
+      ui.Sale.Interrupt(WalkReason.Damage);
+      Assert.That(ui.Sale.IsOpen, Is.False);
+      Assert.That(ui.Sale.CallerStillDialing, Is.True);
+      Assert.That(ui.Sale.ClosedReasonId, Is.EqualTo(UiIds.SaleClosedHurt));
+    }
+
+    [Test]
     public void SnapshotsAreDoubleBuffered()
     {
       var gs = GameState.NewGame(1, null);

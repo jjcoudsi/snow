@@ -26,6 +26,7 @@ namespace Snow.Sim.UI
     Func<string, long> _p0For;
     readonly List<string> _products = new List<string>(4);
     float _hold;
+    WalkReason _closedBy;
 
     public SalePanel Panel { get; private set; } = SalePanel.Closed;
     public bool IsOpen => Panel != SalePanel.Closed;
@@ -38,14 +39,19 @@ namespace Snow.Sim.UI
     public int Patience => _deal == null || Deal == null ? 0 : Math.Max(0, _deal.Tuning.PatienceRounds - Deal.Rounds);
     /// <summary>A sold panel whose cash has not been booked yet: call StreetDeal.Settle, then the panel shows the outcome.</summary>
     public bool ReadyToSettle => Deal != null && Deal.Phase == StreetDealPhase.Sold && !Deal.Settled;
+    /// <summary>The player left the panel (Q or an interrupt) while the caller still dials. The deal keeps
+    /// going in the world: the Runtime keeps calling StreetDeal.Tick on <see cref="Deal"/> until it is Called
+    /// or TalkedDown, and keeps SaveGateInput.CallerDialing true meanwhile.</summary>
+    public bool CallerStillDialing => !IsOpen && Deal != null && Deal.Phase == StreetDealPhase.Dialing;
 
     /// <summary>Why the panel closed as walked (string id), or null.</summary>
     public string ClosedReasonId
     {
       get
       {
-        if (Deal == null || Deal.Phase != StreetDealPhase.Walked) return null;
-        switch (Deal.Walk)
+        if (Deal == null) return null;
+        var why = Deal.Phase == StreetDealPhase.Walked ? Deal.Walk : Deal.Phase == StreetDealPhase.Dialing ? _closedBy : WalkReason.None;
+        switch (why)
         {
           case WalkReason.SearchStarted: return UiIds.SaleClosedSearch;
           case WalkReason.Stars: return UiIds.SaleClosedStars;
@@ -70,7 +76,7 @@ namespace Snow.Sim.UI
       if (products != null) for (int i = 0; i < products.Count; i++) _products.Add(products[i]);
       ProductIndex = Math.Max(0, _products.IndexOf(state.ProductId));
       Ask = _deal.SnapAsk(state.P0);
-      _hold = 0;
+      _hold = 0; _closedBy = WalkReason.None;
       if (state.Phase == StreetDealPhase.Robbed) { Panel = SalePanel.Closed; return; }
       Panel = state.Closed ? SalePanel.Outcome : SalePanel.Reading;
     }
@@ -114,12 +120,22 @@ namespace Snow.Sim.UI
     /// <summary>Q: walk away. A dialling caller keeps dialling.</summary>
     public void WalkAway() => Interrupt(WalkReason.PlayerLeft);
 
-    /// <summary>Damage, out of reach, search, stars.</summary>
+    /// <summary>Damage, out of reach, search, stars. A dialling caller keeps dialling, but the panel closes so the
+    /// player is free (GAME_PLAN 8.1); see <see cref="CallerStillDialing"/>.</summary>
     public void Interrupt(WalkReason why)
     {
       if (Deal == null || !IsOpen || Panel == SalePanel.Outcome) return;
       _deal.WalkAway(Deal, why);
+      if (Deal.Phase == StreetDealPhase.Dialing) { _closedBy = why; Panel = SalePanel.Closed; _hold = 0; return; }
       Sync();
+    }
+
+    static WalkReason PoliceReason(PoliceState p)
+    {
+      if (p == null) return WalkReason.None;
+      if (p.InStop || p.AnySearching) return WalkReason.SearchStarted;
+      if (p.StarLevel > 0 || p.Wanted) return WalkReason.Stars;
+      return WalkReason.None;
     }
 
     /// <summary>Per frame: police interrupts, the caller's dial timer, the outcome hold.</summary>
@@ -133,7 +149,8 @@ namespace Snow.Sim.UI
         if (_hold >= OutcomeHoldSec) Panel = SalePanel.Closed;
         return;
       }
-      if (_deal.CheckPolice(Deal, policeState)) { Sync(); return; }
+      var why = PoliceReason(policeState);
+      if (why != WalkReason.None) { Interrupt(why); return; }
       if (Deal.Phase == StreetDealPhase.Dialing) { _deal.Tick(Deal, dt, police, policeState, events); Sync(); }
     }
 

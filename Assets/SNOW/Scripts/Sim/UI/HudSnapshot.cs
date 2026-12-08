@@ -23,6 +23,21 @@ namespace Snow.Sim.UI
 
   public enum HotbarKind { Fists, Pistol, Bag, Cash }
 
+  /// <summary>Why a cop's eye is filling (GAME_PLAN 11.2 reason chips; en.json chip.*). Append only.</summary>
+  public enum ReasonChip { None, ProductInHand, Carrying, Pistol, Sprinting, Trespass, Known, LightsOut, SeenDealing }
+
+  /// <summary>Where the compass job points.</summary>
+  public readonly struct CompassView
+  {
+    public readonly bool HasTarget;
+    public readonly V3 Target;
+    /// <summary>Ground distance from the player, metres.</summary>
+    public readonly float Distance;
+    /// <summary>World bearing to the target, radians (0 = +Z, clockwise).</summary>
+    public readonly float Bearing;
+    public CompassView(V3 target, float distance, float bearing) { HasTarget = true; Target = target; Distance = distance; Bearing = bearing; }
+  }
+
   public readonly struct HotbarSlot
   {
     public readonly HotbarKind Kind;
@@ -66,18 +81,33 @@ namespace Snow.Sim.UI
     public bool PhoneOpen;
     /// <summary>The compass job (from SimHost's job board), or null.</summary>
     public Job Objective;
-    /// <summary>The save gate this frame (the "Saved" disc and the greyed Save rows read it).</summary>
+    /// <summary>The save gate this frame (the greyed Save rows read it).</summary>
     public SaveGateResult Gate;
+    public V3 PlayerPos;
+    /// <summary>The compass job's world position (Job holds only a target id; the Runtime resolves it).</summary>
+    public bool HasObjectiveTarget;
+    public V3 ObjectiveTarget;
+    /// <summary>Real seconds since the last successful save (manual or auto), when <see cref="SavedThisSession"/>.</summary>
+    public bool SavedThisSession;
+    public float SecondsSinceSaved;
+    /// <summary>What the player is doing that a cop can read (sets the reason chips).</summary>
+    public bool ProductInHand, CarryingProduct, GunOut, Sprinting, Trespassing, LightsOut;
+    /// <summary>A cop saw a deal in the last few seconds.</summary>
+    public bool SeenDealing;
   }
 
   public sealed class HudSnapshot
   {
     public const int HotbarSlots = 4;
     public const int StarCap = 3;
+    public const int MaxChips = 2;
+    /// <summary>The "Saved" disc shows this long after a save (ux-designer §6).</summary>
+    public const float SavedDiscSec = 2f;
 
     internal readonly HotbarSlot[] _hotbar = new HotbarSlot[HotbarSlots];
     internal readonly List<CopEye> _eyes = new List<CopEye>(16);
     internal readonly List<NoteView> _notes = new List<NoteView>(NoteFeed.Max);
+    internal readonly ReasonChip[] _chips = new ReasonChip[MaxChips];
 
     /// <summary>Increases every build; views can skip work when it hasn't changed.</summary>
     public int Frame { get; internal set; }
@@ -104,6 +134,17 @@ namespace Snow.Sim.UI
     /// <summary>Known K 0..1; the badge shows while Known &gt; 0.</summary>
     public float Known { get; internal set; }
     public bool KnownActive => Known > 0f;
+    /// <summary>Real seconds until Known fades to 0 at the current fade rate (0 when not Known).</summary>
+    public float KnownSecondsLeft { get; internal set; }
+
+    /// <summary>Reason chips (at most 2) while a cop's eye is filling; None past <see cref="ChipCount"/>.</summary>
+    public ReasonChip Chip(int index) => _chips[index];
+    public int ChipCount { get; internal set; }
+    /// <summary>The fullest noticing/wanting-to-stop cop's meter 0..1 (for the off-screen edge arc).</summary>
+    public float TopFill01 { get; internal set; }
+    public CompassView Compass { get; internal set; }
+    /// <summary>Show the "Saved" disc.</summary>
+    public bool SavedDisc { get; internal set; }
 
     public IReadOnlyList<CopEye> Eyes => _eyes;
     public ObjectiveView Objective { get; internal set; }
@@ -145,7 +186,7 @@ namespace Snow.Sim.UI
       o.Health = p != null ? p.Health : 100;
       o.HealthVisible = f.HealthVisible || (p != null && p.Health < 100);
 
-      int stars = police == null ? 0 : police.StarLevel > 0 ? police.StarLevel : police.Wanted ? 1 : 0;
+      int stars = UiRules.Stars(s, null, player);
       o.Stars = stars > HudSnapshot.StarCap ? HudSnapshot.StarCap : stars;
       o.StarsGrey = police != null && stars > 0 && police.Searching;
       float hideT = _t.HideSecFor(stars);
@@ -154,6 +195,7 @@ namespace Snow.Sim.UI
       o.Lkp = police != null ? police.Lkp : default;
       o.InStop = police != null && police.InStop;
       o.Known = police != null ? Clamp01(police.Known) : 0f;
+      o.KnownSecondsLeft = o.Known > 0f && _t.KnownFadePerSec > 0f ? o.Known / _t.KnownFadePerSec : 0f;
 
       o._eyes.Clear();
       if (police != null)
@@ -164,6 +206,20 @@ namespace Snow.Sim.UI
           if (st != EyeState.None)
             o._eyes.Add(new CopEye(c.Id, c.Pos, st, _t.MeterMax > 0 ? Clamp01(c.Awareness / _t.MeterMax) : 0f));
         }
+
+      float top = 0f;
+      for (int i = 0; i < o._eyes.Count; i++)
+        if ((o._eyes[i].State == EyeState.Noticing || o._eyes[i].State == EyeState.WantsStop) && o._eyes[i].Fill01 > top) top = o._eyes[i].Fill01;
+      o.TopFill01 = top;
+      BuildChips(o, f, top > 0f || AnyEye(o, EyeState.WantsStop), o.Known > 0f);
+
+      if (f.HasObjectiveTarget)
+      {
+        float dx = f.ObjectiveTarget.X - f.PlayerPos.X, dz = f.ObjectiveTarget.Z - f.PlayerPos.Z;
+        o.Compass = new CompassView(f.ObjectiveTarget, (float)System.Math.Sqrt(dx * dx + dz * dz), (float)System.Math.Atan2(dx, dz));
+      }
+      else o.Compass = default;
+      o.SavedDisc = f.SavedThisSession && f.SecondsSinceSaved < HudSnapshot.SavedDiscSec;
 
       var j = f.Objective;
       o.Objective = j != null ? new ObjectiveView(j.Kind, j.TitleId, j.SubId, j.OrderId, j.Hot) : default;
@@ -196,6 +252,33 @@ namespace Snow.Sim.UI
       if (c.Mode == CopMode.Search) return EyeState.WantsStop;
       if (!c.Sees) return EyeState.None;
       return c.Awareness > 0f ? EyeState.Noticing : EyeState.Sees;
+    }
+
+    static bool AnyEye(HudSnapshot o, EyeState st)
+    {
+      for (int i = 0; i < o._eyes.Count; i++) if (o._eyes[i].State == st) return true;
+      return false;
+    }
+
+    // Most telling cause first; at most two.
+    static void BuildChips(HudSnapshot o, in HudFacts f, bool filling, bool known)
+    {
+      o.ChipCount = 0;
+      for (int i = 0; i < HudSnapshot.MaxChips; i++) o._chips[i] = ReasonChip.None;
+      if (!filling) return;
+      Chip(o, f.SeenDealing, ReasonChip.SeenDealing);
+      Chip(o, f.GunOut, ReasonChip.Pistol);
+      Chip(o, f.ProductInHand, ReasonChip.ProductInHand);
+      Chip(o, f.Trespassing, ReasonChip.Trespass);
+      Chip(o, f.Sprinting, ReasonChip.Sprinting);
+      Chip(o, f.CarryingProduct && !f.ProductInHand, ReasonChip.Carrying);
+      Chip(o, known, ReasonChip.Known);
+      Chip(o, f.LightsOut, ReasonChip.LightsOut);
+    }
+
+    static void Chip(HudSnapshot o, bool on, ReasonChip c)
+    {
+      if (on && o.ChipCount < HudSnapshot.MaxChips) o._chips[o.ChipCount++] = c;
     }
 
     static long PackCount(InventoryState inv)

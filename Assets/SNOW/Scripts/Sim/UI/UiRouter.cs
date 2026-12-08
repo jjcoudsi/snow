@@ -31,6 +31,20 @@ namespace Snow.Sim.UI
 
     public CursorPolicy Cursor => Focus.Cursor;
 
+    /// <summary>Gate and save age; the Runtime sets it once per frame. Pause and the phone's menus open with it.</summary>
+    public MenuContext Context
+    {
+      get => Menus.Context;
+      set => Menus.Refresh(value);
+    }
+
+    // Keeps the save age, takes this frame's gate.
+    void RefreshGate(in SaveGateResult gate)
+    {
+      var c = Menus.Context; c.Gate = gate;
+      Menus.Refresh(c);
+    }
+
     public void BeginFrame() => Focus.BeginFrame();
 
     /// <summary>Back to gameplay with everything closed (new run, load, title).</summary>
@@ -92,6 +106,7 @@ namespace Snow.Sim.UI
             case UiCommand.Back: if (Phone.Back()) { Focus.Remove(UiLayer.Phone); r.PhoneToggled = true; } break;
             case UiCommand.Select:
               r.Phone = Phone.Select(inbox, jobCount, contactCount, gate);
+              if (r.Phone.Kind != PhoneIntentKind.None && r.Phone.Kind != PhoneIntentKind.SetWaypoint) RefreshGate(gate);
               if (r.Phone.Kind == PhoneIntentKind.OpenSave) { Menus.OpenSlots(SlotMode.Save); Focus.Push(UiLayer.Menu); }
               else if (r.Phone.Kind == PhoneIntentKind.OpenLoad) { Menus.OpenSlots(SlotMode.Load); Focus.Push(UiLayer.Menu); }
               else if (r.Phone.Kind == PhoneIntentKind.OpenSettings) { Menus.OpenSettings(); Focus.Push(UiLayer.Menu); }
@@ -147,8 +162,8 @@ namespace Snow.Sim.UI
 
     void Pause(in SaveGateResult gate)
     {
+      RefreshGate(gate);
       Menus.OpenPause();
-      Menus.Refresh(new MenuContext { Gate = gate });
       Focus.Push(UiLayer.Menu);
     }
 

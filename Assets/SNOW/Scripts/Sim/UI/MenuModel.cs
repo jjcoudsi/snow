@@ -84,6 +84,8 @@ namespace Snow.Sim.UI
     public int Sel { get; private set; }
     public int Tab { get; private set; }
     public IReadOnlyList<MenuItem> Items => _items;
+    /// <summary>The context from the last Refresh (gate and save age).</summary>
+    public MenuContext Context => _ctx;
     /// <summary>Confirm: the question's string id.</summary>
     public string ConfirmId { get; private set; }
 

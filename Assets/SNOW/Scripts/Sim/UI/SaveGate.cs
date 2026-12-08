@@ -29,12 +29,10 @@ namespace Snow.Sim.UI
       var p = s.Police;
       if (p != null)
       {
-        i.Stars = p.StarLevel > 0 ? p.StarLevel : p.Wanted ? 1 : 0;
         i.Searching = p.Searching || p.AnySearching;
         i.InStop = p.InStop;
       }
-      var pl = s.Player(0);
-      if (pl != null && pl.Stars > i.Stars) i.Stars = pl.Stars;
+      i.Stars = UiRules.Stars(s);
       i.RaidLive = s.Raids != null && s.Raids.Active != null && s.Raids.Active.SquadSent;
       i.Busy = s.Story != null && s.Story.Phase != RunPhase.Playing;
       return i;
