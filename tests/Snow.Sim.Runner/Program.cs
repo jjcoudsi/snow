@@ -6,6 +6,7 @@ namespace Snow.Sim.Runner
   {
     public static int Main(string[] args)
     {
+      if (args.Length > 0 && args[0] == "escapelab") return EscapeLab.Run(args);
       Console.WriteLine("runner ok (" + SimInfo.Name + ")");
       return 0;
     }
