@@ -59,7 +59,8 @@ namespace Snow
       _x.Cam.clearFlags = CameraClearFlags.SolidColor;
       camGo.AddComponent<AudioListener>();
       camGo.tag = "MainCamera";
-      gameObject.AddComponent<MoodDirector>().Init(_x);  // M1-21: sun, ambient, fog, sky, volumes
+      _x.Mood = gameObject.AddComponent<MoodDirector>(); _x.Mood.Init(_x);  // M1-21: sun, ambient, fog, sky, volumes
+      _x.Save = new Autosaver(); _x.Save.Init(_x);
       _x.Feel.Init(_x);  // view models hang off the camera
       _x.Sfx = new Sfx(gameObject, C.volume);
       _x.Fx.Init(_x); _x.Look.Init(_x); _x.Combat.Init(_x); _x.Cops.Init(_x); _x.Interact.Init(_x); _x.Hud.Init(_x);
@@ -108,6 +109,7 @@ namespace Snow
       _x.Sim.NewGame(_x.C);
       _x.Interact.ResetRun();
       _x.Hud.ResetRun();
+      _x.Save.ResetRun();
       _x.Combat.Reset();
       _x.Motor.PlaceAtMotel();
       _x.Cops.SpawnPatrols();
@@ -118,6 +120,7 @@ namespace Snow
     void NextDay()
     {
       _x.Sim.NextDay();
+      _x.Save.OnDayStart();
       _x.Motor.PlaceAtMotel();
       _x.Combat.ResetHealth();
       _x.Cops.SpawnPatrols();
@@ -226,6 +229,7 @@ namespace Snow
       _x.View.AnimatePeople(dt);
       if (!sim.Police.InStop && sim.Run.Playing && _x.Combat.TickHealth(dt)) Blackout();
       _x.View.TickMood(dt);
+      _x.Save.Tick();
       CheckPhase();
     }
 

@@ -25,6 +25,8 @@ namespace Snow.Game
     public WorldView View;
     public InteractionSystem Interact;
     public HudPresenter Hud;
+    public MoodDirector Mood;
+    public Autosaver Save;
 
     /// <summary>Cosmetic randomness (spread jitter, flashes, puffs, shells). Never saved.</summary>
     public Pcg32 FxRng;

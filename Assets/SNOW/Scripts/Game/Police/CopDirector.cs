@@ -73,10 +73,25 @@ namespace Snow.Game
         Id = id, Rec = rec, Pos = p, FireT = 1 + _x.Rng(), Flank = (_x.Rng() - 0.5f) * 8,
         Model = Person.Make(_x.Dynamic, COP), LastMode = rec.Mode,
       };
+      AddLightBar(c.Model.transform);
       c.Target = NextNode(c);
       Sim.Hits.Add(id, TargetKind.Cop);
       Agents.Add(c);
       return c;
+    }
+
+    /// <summary>Two cap lamps sharing MoodDirector's siren materials (sharedMaterial, never .material: GAME_PLAN 11.4).</summary>
+    void AddLightBar(Transform model)
+    {
+      var mood = _x.Mood; if (mood == null) return;
+      for (int k = 0; k < 2; k++)
+      {
+        var lamp = Shapes.Box(model, new Vector3(0.08f, 0.045f, 0.06f), "#ffffff", new Vector3(k == 0 ? -0.07f : 0.07f, 2.13f, 0.02f));
+        var r = lamp.GetComponent<MeshRenderer>();
+        r.sharedMaterial = k == 0 ? mood.SirenRed : mood.SirenBlue;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var col = lamp.GetComponent<Collider>(); if (col != null) Object.Destroy(col);
+      }
     }
 
     /// <summary>The raid squad the Sim just created: models at the door, each walking to its spot.</summary>
@@ -196,7 +211,7 @@ namespace Snow.Game
       bool found = Sim.ResolveStop(_x.Motor.Pos);
       if (found)
       {
-        _x.Hud.Note("They found the special cans. Seized. Strike " + Sim.Story.Strikes + "/" + Sim.Legacy.Strikes + ".", Palette.Alert);
+        _x.Hud.NoteId("cop.search.found.a", Palette.Alert);  // strike count: writer to add cop.search.seized
         _x.Sfx.Play("searchFound");
       }
       else
@@ -309,6 +324,7 @@ namespace Snow.Game
       float moving = _x.Motor.Speed;
       float chance = Mathf.Max(0.08f, C.copAccuracy - d * 0.012f - (moving > 5 ? 0.22f : moving > 2 ? 0.1f : 0) - _x.Motor.Crouch * 0.1f);
       _x.Sfx.PlayAt("copShot", c.Pos + Vector3.up * 1.4f);
+      if (_x.Mood != null) _x.Mood.NotifyShot();
       _x.Fx.Tracer(c.Pos + Vector3.up * 1.4f, pos + new Vector3((_x.Rng() - 0.5f) * 1.5f, 1.2f, (_x.Rng() - 0.5f) * 1.5f), "#ffe08a");
       if (rng.Next01() < chance) _x.Combat.TakeHit(CopAttack.Damage(Sim.CombatRules, HitSource.CopPistol), HitMath.PipAngleDeg(GameContext.ToSim(pos), GameContext.ToSim(cam.transform.forward), GameContext.ToSim(c.Pos)));
       else if (_x.Rng() < 0.6f) _x.Sfx.PlayAt("nearMiss", cam.transform.position + cam.transform.right * (_x.Rng() - 0.5f) * 2f);
