@@ -4,8 +4,9 @@ using System;
 
 namespace Snow.Sim.Police
 {
-  /// <summary>What a cop is doing (today's mode strings as an enum).</summary>
-  public enum CopMode { Patrol, Search, Hostile, Raid, Down }
+  /// <summary>What a cop is doing (today's mode strings as an enum). Append only (saved).
+  /// Investigate (M1-08): walking to a heard sound or a caller's spot, then looking around.</summary>
+  public enum CopMode { Patrol, Search, Hostile, Raid, Down, Investigate }
 
   /// <summary>One cop as the rules see it. The Runtime owns movement; the rules own Mode and Lost.</summary>
   [Serializable]
@@ -23,6 +24,23 @@ namespace Snow.Sim.Police
     /// <summary>Seconds a searching cop has been out of touch with the player.</summary>
     public float Lost;
 
+    // ---- M1-08 perception (used when PoliceRules.LegacyRules == false) ----
+    /// <summary>Input: ground-plane facing (need not be unit length). Zero = sees only within the near radius.</summary>
+    public V2 Facing;
+    /// <summary>Input: walls between this cop and the player for hearing (-1 = unknown: 0 if ClearLine, else 1).</summary>
+    public int WallsToPlayer = -1;
+    /// <summary>Awareness meter 0..MeterMax. Only filled while this cop sees the player.</summary>
+    public float Awareness;
+    /// <summary>Seconds since this cop last saw the player (drives decay).</summary>
+    public float UnseenT;
+    /// <summary>Seconds until a heard sound turns into Investigate (-1 = nothing pending).</summary>
+    public float HeardT = -1f;
+    public V3 HeardPos;
+    /// <summary>Where an investigating cop goes (the sound or caller spot, never the live player).</summary>
+    public V3 InvestigatePos;
+    /// <summary>Look-around seconds left once at <see cref="InvestigatePos"/>.</summary>
+    public float InvestigateT;
+
     /// <summary>Not down and not on a raid run: counts as a patrol-capable witness in today's rules.</summary>
     public bool Active => Mode != CopMode.Down && Mode != CopMode.Raid;
   }
@@ -38,10 +56,22 @@ namespace Snow.Sim.Police
     public bool ProductInHand;
     /// <summary>Pistol slot selected.</summary>
     public bool GunInHand;
+
+    // ---- M1-08 inputs (ignored by the legacy rules) ----
+    public bool Crouched;
+    /// <summary>Inside a trespass volume.</summary>
+    public bool Trespassing;
+    /// <summary>Lights Out (night) is on.</summary>
+    public bool LightsOut;
+    /// <summary>Pistol raised (aim held).</summary>
+    public bool Aiming;
+    /// <summary>Ground-plane aim direction while <see cref="Aiming"/>.</summary>
+    public V2 AimDir;
   }
 
-  /// <summary>Kinds of crime that can make the player wanted on the spot.</summary>
-  public enum CrimeKind { Gunshot, HitCop, PunchCop }
+  /// <summary>Kinds of crime that can make the player wanted on the spot.
+  /// Append only. M1 maps each kind to a star floor (WantedSystem.TriggerFor).</summary>
+  public enum CrimeKind { Gunshot, HitCop, PunchCop, PunchCivilian, HitCivilian, AimAtCop, BulletNearCop, ResistArrest, ResistSearch }
 
   /// <summary>What the frame's tick wants the Runtime to do.</summary>
   public struct PoliceTickResult
@@ -72,6 +102,11 @@ namespace Snow.Sim.Police
     public const string Wanted = "note.wanted";
     public const string BackupClosing = "note.backupClosing";
     public const string OfficerDown = "note.officerDown";
+    // M1-08
+    public const string Investigate = "cop.investigate.a";
+    public const string HeardShot = "cop.heard.shot";
+    public const string Fled = "cop.flee.a";
+    public const string Called = "note.called";
 
     public const string CueBad = "bad";
     public const string CueWin = "win";

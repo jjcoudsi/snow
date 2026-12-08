@@ -21,8 +21,16 @@ namespace Snow.Sim.Police
     public int StopCopId = -1;
     public List<CopRecord> Cops = new List<CopRecord>();
 
-    /// <summary>Stars shown to the player: today WANTED is one level.</summary>
-    public int Stars(PoliceTuning t) => Wanted ? t.WantedStars : 0;
+    // ---- M1-08 (PoliceRules.LegacyRules == false) ----
+    /// <summary>M1 stars 0..cap (W). Legacy rules leave it 0 and use <see cref="Wanted"/>.</summary>
+    public int StarLevel;
+    /// <summary>Known K 0..1 (written by M1-09 Known; read here for sight, fill and recognition).</summary>
+    public float Known;
+    /// <summary>Where the player stood when the searching cop called "Hold it" (flee distance is measured from here).</summary>
+    public V3 StopAnchor;
+
+    /// <summary>Stars shown to the player: M1 stars, else today's single WANTED level.</summary>
+    public int Stars(PoliceTuning t) => StarLevel > 0 ? StarLevel : Wanted ? t.WantedStars : 0;
 
     /// <summary>The player is frozen in a stop-and-search.</summary>
     public bool InStop => StopCopId >= 0;
