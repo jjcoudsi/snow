@@ -1,43 +1,36 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Shadow compile of Assets/SNOW/Scripts/**/Editor/** (Assembly-CSharp-Editor) against Unity 6.6's
-    editor DLLs and the Editor flavor of ../ShadowCompile.csproj. Unity compiles editor assemblies
-    against its .NET Framework 4.8 profile (unity-4.8-api), so this project does too.
-    Build ../ShadowCompile.csproj with -p:ShadowFlavor=Editor first (tests\shadow-compile.cmd does).
+    Shadow compile of the Snow.Editor asmdef (Assets/SNOW/Scripts/Editor/**, Editor only) against Unity 6.6's
+    editor DLLs, Snow.Runtime (Editor flavor) and Snow.Sim. Unity compiles editor-only assemblies against its
+    .NET Framework 4.8 profile (unity-4.8-api), so this project does too.
+    Needs ../ShadowCompile.csproj -p:ShadowFlavor=Editor built first (tests\shadow-compile.cmd does). Also builds
+    ../Tests (the Snow.Sim.Tests.Unity asmdef) through a ProjectReference, so this step covers both editor-only assemblies.
   -->
   <Import Project="../Unity.props" />
 
   <PropertyGroup>
-    <AssemblyName>Assembly-CSharp-Editor</AssemblyName>
-    <RootNamespace />
+    <AssemblyName>Snow.Editor</AssemblyName>
+    <RootNamespace>Snow.EditorTools</RootNamespace>
     <OutputPath>$(MSBuildThisFileDirectory)bin/</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <DefineConstants>$(UnityCommonDefines);NET_4_6;NET_UNITY_4_8;$(UnityEditorDefines);UNITY_EDITOR_ONLY_COMPILATION</DefineConstants>
-    <RuntimeShadowDll>$(MSBuildThisFileDirectory)../bin/Editor/Assembly-CSharp.dll</RuntimeShadowDll>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Any folder named Editor, at any depth (Unity's rule). -->
-    <Compile Include="$(ScriptsDir)**/Editor/**/*.cs" />
-  </ItemGroup>
-
-  <!-- BCL: Unity's .NET Framework 4.8 profile, as in Assembly-CSharp-Editor.rsp. -->
-  <PropertyGroup>
-    <Unity48Api>$(UnityData)UnityReferenceAssemblies/unity-4.8-api/</Unity48Api>
-  </PropertyGroup>
-  <ItemGroup>
-    <Reference Include="$(Unity48Api)mscorlib.dll;$(Unity48Api)System.dll;$(Unity48Api)System.Core.dll;$(Unity48Api)System.Xml.dll;$(Unity48Api)System.Xml.Linq.dll;$(Unity48Api)System.Data.dll;$(Unity48Api)System.Data.DataSetExtensions.dll;$(Unity48Api)System.Drawing.dll;$(Unity48Api)System.Numerics.dll;$(Unity48Api)System.Numerics.Vectors.dll;$(Unity48Api)System.Net.Http.dll;$(Unity48Api)System.IO.Compression.dll;$(Unity48Api)System.IO.Compression.FileSystem.dll;$(Unity48Api)System.Runtime.Serialization.dll;$(Unity48Api)System.Transactions.dll;$(Unity48Api)System.ComponentModel.Composition.dll;$(Unity48Api)Microsoft.CSharp.dll" />
-    <Reference Include="$(Unity48Api)Facades/*.dll" />
-    <Reference Include="$(UnityData)BCLExtensions/TargetingPacks/netstandard2.1/ref/*.dll" />
-    <Reference Include="$(UnityManaged)Bootstrap/Unity.Scripting.dll" />
+    <Compile Include="$(ScriptsDir)Editor/**/*.cs" />
   </ItemGroup>
 
   <ItemGroup>
+    <Reference Include="@(_Unity48Bcl)" />
     <Reference Include="$(UnityManaged)UnityEngine/UnityEngine*.dll" />
     <Reference Include="$(UnityManaged)UnityEngine/UnityEditor*.dll" />
     <Reference Include="$(UnityManaged)UnityEditor.Graphs.dll" />
-    <Reference Include="@(_UnityPackageDll)" />
-    <Reference Include="$(RuntimeShadowDll)" />
+    <Reference Include="$(ShadowRuntimeEditorDll)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Sim/ShadowCompile.Sim.csproj" GlobalPropertiesToRemove="ShadowFlavor" Private="false" />
+    <!-- The EditMode test asmdef is built in this step too (not referenced, just compiled). -->
+    <ProjectReference Include="../Tests/ShadowCompile.Tests.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemDefinitionGroup>
@@ -47,7 +40,7 @@
   </ItemDefinitionGroup>
 
   <Target Name="ShadowCheckRuntimeDll" BeforeTargets="ResolveAssemblyReferences">
-    <Error Condition="!Exists('$(RuntimeShadowDll)')"
-           Text="$(RuntimeShadowDll) is missing. Build ../ShadowCompile.csproj -p:ShadowFlavor=Editor first (tests\shadow-compile.cmd does this)." />
+    <Error Condition="!Exists('$(ShadowRuntimeEditorDll)')"
+           Text="$(ShadowRuntimeEditorDll) is missing. Build ../ShadowCompile.csproj -p:ShadowFlavor=Editor first (tests\shadow-compile.cmd does this)." />
   </Target>
 </Project>

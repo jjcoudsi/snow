@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Shadow compile of Assets/SNOW/Scripts/Sim/** as Unity builds the Snow.Sim asmdef:
+    noEngineReferences, so only Unity's .NET Standard 2.1 BCL is on the reference path.
+    tests\Snow.Sim does the same against the SDK's BCL; this copy feeds the later shadow steps.
+  -->
+  <Import Project="../Unity.props" />
+
+  <PropertyGroup>
+    <AssemblyName>Snow.Sim</AssemblyName>
+    <RootNamespace>Snow.Sim</RootNamespace>
+    <OutputPath>$(MSBuildThisFileDirectory)bin/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DefineConstants>$(UnityCommonDefines);$(UnityNetStandardDefines)</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(ScriptsDir)Sim/**/*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="@(_UnityNetStandardBcl)" />
+  </ItemGroup>
+
+  <ItemDefinitionGroup>
+    <Reference>
+      <Private>false</Private>
+    </Reference>
+  </ItemDefinitionGroup>
+</Project>

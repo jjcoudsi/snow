@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Shadow compile of the Snow.Sim.Tests.Unity asmdef (Assets/SNOW/Tests/EditMode/**): Editor only,
+    UNITY_INCLUDE_TESTS, references Snow.Sim, UnityEngine/UnityEditor.TestRunner and Unity's custom nunit.framework.dll.
+    Built by ../Editor/ShadowCompile.Editor.csproj (the EditorScripts step of tests\shadow-compile.cmd).
+  -->
+  <Import Project="../Unity.props" />
+
+  <PropertyGroup>
+    <AssemblyName>Snow.Sim.Tests.Unity</AssemblyName>
+    <RootNamespace>Snow.Sim.Tests.Unity</RootNamespace>
+    <OutputPath>$(MSBuildThisFileDirectory)bin/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DefineConstants>$(UnityCommonDefines);NET_4_6;NET_UNITY_4_8;$(UnityEditorDefines);UNITY_EDITOR_ONLY_COMPILATION</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(TestsDir)EditMode/**/*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <_NUnitDll Include="$(RepoRoot)Library/PackageCache/com.unity.ext.nunit@*/net472/unity-custom/nunit.framework.dll" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="@(_Unity48Bcl)" />
+    <Reference Include="$(UnityManaged)UnityEngine/UnityEngine*.dll" />
+    <Reference Include="$(UnityManaged)UnityEngine/UnityEditor*.dll" />
+    <Reference Include="$(ScriptAssembliesDir)UnityEngine.TestRunner.dll" />
+    <Reference Include="$(ScriptAssembliesDir)UnityEditor.TestRunner.dll" />
+    <Reference Include="@(_NUnitDll)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Sim/ShadowCompile.Sim.csproj" GlobalPropertiesToRemove="ShadowFlavor" Private="false" />
+  </ItemGroup>
+
+  <ItemDefinitionGroup>
+    <Reference>
+      <Private>false</Private>
+    </Reference>
+  </ItemDefinitionGroup>
+
+  <Target Name="ShadowCheckTestDeps" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'@(_NUnitDll)' == ''" Text="nunit.framework.dll not found under Library/PackageCache/com.unity.ext.nunit@*. Open the project in Unity so it resolves com.unity.test-framework." />
+    <Error Condition="!Exists('$(ScriptAssembliesDir)UnityEngine.TestRunner.dll')" Text="UnityEngine.TestRunner.dll not in Library/ScriptAssemblies. Open the project in Unity so it builds the test framework." />
+  </Target>
+</Project>

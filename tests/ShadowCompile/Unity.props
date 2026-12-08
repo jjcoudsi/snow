@@ -15,7 +15,11 @@
     <UnityManaged>$(UnityData)Managed/</UnityManaged>
     <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../').Replace('\','/'))</RepoRoot>
     <ScriptsDir>$(RepoRoot)Assets/SNOW/Scripts/</ScriptsDir>
+    <TestsDir>$(RepoRoot)Assets/SNOW/Tests/</TestsDir>
     <ScriptAssembliesDir>$(RepoRoot)Library/ScriptAssemblies/</ScriptAssembliesDir>
+    <ShadowDir>$(RepoRoot)tests/ShadowCompile/</ShadowDir>
+    <!-- Snow.Runtime (Editor flavor) as built by step 2 of tests\shadow-compile.cmd; Snow.Editor references it. -->
+    <ShadowRuntimeEditorDll>$(ShadowDir)bin/Editor/Snow.Runtime.dll</ShadowRuntimeEditorDll>
 
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>9.0</LangVersion>
@@ -42,12 +46,41 @@
     <UnityEditorDefines>UNITY_EDITOR;UNITY_EDITOR_64;UNITY_EDITOR_WIN;UNITY_INCLUDE_TESTS;UNITY_ENABLE_CHECKS;ENABLE_UNITY_COLLECTIONS_CHECKS</UnityEditorDefines>
   </PropertyGroup>
 
-  <!-- Package assemblies Unity has already built (URP, Input System, TextMeshPro, UGUI, ...).
-       Assembly-CSharp* is our own code; test-only assemblies are not auto-referenced by Unity either. -->
+  <!-- Assembly split mirrors the asmdefs (docs/ARCHITECTURE.md):
+         Snow.Sim               Scripts/Sim/**          noEngineReferences: BCL only
+         Snow.Runtime           Scripts/** (not Sim/, not Editor/)
+         Snow.Editor            Scripts/Editor/**       Editor only
+         Snow.Sim.Tests.Unity   Tests/EditMode/**       Editor only, UNITY_INCLUDE_TESTS
+       Each project references only what its asmdef lists, so a missing asmdef reference fails here too. -->
+
+  <!-- Unity's .NET Standard 2.1 profile (player and runtime assemblies), as in Assembly-CSharp.rsp. -->
   <ItemGroup>
-    <_UnityPackageDll Include="$(ScriptAssembliesDir)*.dll"
-                      Exclude="$(ScriptAssembliesDir)Assembly-CSharp*.dll;$(ScriptAssembliesDir)*TestRunner*.dll;$(ScriptAssembliesDir)*TestFramework*.dll;$(ScriptAssembliesDir)*PerformanceTesting*.dll;$(ScriptAssembliesDir)*DocCodeSamples*.dll;$(ScriptAssembliesDir)*.Tests.*.dll;$(ScriptAssembliesDir)Snow.*.dll" />
-    <_UnityPackageRuntimeDll Include="@(_UnityPackageDll)" Condition="!$([System.String]::Copy('%(Filename)').Contains('Editor'))" />
+    <_UnityNetStandardBcl Include="$(UnityData)NetStandard/ref/2.1.0/netstandard.dll" />
+    <_UnityNetStandardBcl Include="$(UnityData)NetStandard/compat/2.1.0/shims/netfx/*.dll" />
+    <_UnityNetStandardBcl Include="$(UnityData)NetStandard/compat/2.1.0/shims/netstandard/*.dll" />
+    <_UnityNetStandardBcl Include="$(UnityData)NetStandard/Extensions/2.0.0/*.dll" />
+    <_UnityNetStandardBcl Include="$(UnityData)BCLExtensions/TargetingPacks/netstandard2.1/ref/*.dll" />
+    <_UnityNetStandardBcl Include="$(UnityManaged)Bootstrap/Unity.Scripting.dll" />
+  </ItemGroup>
+
+  <!-- Unity's .NET Framework 4.8 profile (editor-only assemblies), as in Assembly-CSharp-Editor.rsp. -->
+  <PropertyGroup>
+    <Unity48Api>$(UnityData)UnityReferenceAssemblies/unity-4.8-api/</Unity48Api>
+  </PropertyGroup>
+  <ItemGroup>
+    <_Unity48Bcl Include="$(Unity48Api)mscorlib.dll;$(Unity48Api)System.dll;$(Unity48Api)System.Core.dll;$(Unity48Api)System.Xml.dll;$(Unity48Api)System.Xml.Linq.dll;$(Unity48Api)System.Data.dll;$(Unity48Api)System.Data.DataSetExtensions.dll;$(Unity48Api)System.Drawing.dll;$(Unity48Api)System.Numerics.dll;$(Unity48Api)System.Numerics.Vectors.dll;$(Unity48Api)System.Net.Http.dll;$(Unity48Api)System.IO.Compression.dll;$(Unity48Api)System.IO.Compression.FileSystem.dll;$(Unity48Api)System.Runtime.Serialization.dll;$(Unity48Api)System.Transactions.dll;$(Unity48Api)System.ComponentModel.Composition.dll;$(Unity48Api)Microsoft.CSharp.dll" />
+    <_Unity48Bcl Include="$(Unity48Api)Facades/*.dll" />
+    <_Unity48Bcl Include="$(UnityData)BCLExtensions/TargetingPacks/netstandard2.1/ref/*.dll" />
+    <_Unity48Bcl Include="$(UnityManaged)Bootstrap/Unity.Scripting.dll" />
+  </ItemGroup>
+
+  <!-- Snow.Runtime's package references (asmdef "references", by name). Unity.AI.Navigation is optional:
+       its DLL only appears in Library/ScriptAssemblies after the editor resolves the package, and no code uses it yet. -->
+  <ItemGroup>
+    <_SnowRuntimePackageRef Include="$(ScriptAssembliesDir)Unity.InputSystem.dll" />
+    <_SnowRuntimePackageRef Include="$(ScriptAssembliesDir)Unity.RenderPipelines.Universal.Runtime.dll" />
+    <_SnowRuntimePackageRef Include="$(ScriptAssembliesDir)Unity.RenderPipelines.Core.Runtime.dll" />
+    <_SnowRuntimePackageRef Include="$(ScriptAssembliesDir)Unity.AI.Navigation.dll" Condition="Exists('$(ScriptAssembliesDir)Unity.AI.Navigation.dll')" />
   </ItemGroup>
 
   <Target Name="ShadowCheckUnity" BeforeTargets="ResolveAssemblyReferences;CoreCompile">

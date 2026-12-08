@@ -1,17 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Shadow compile of Assets/SNOW/Scripts/** (everything except Editor/**) against the installed
-    Unity 6.6 DLLs. Two flavors, picked with -p:ShadowFlavor=:
+    Shadow compile of the Snow.Runtime asmdef (Assets/SNOW/Scripts/** minus Sim/ and Editor/) against the
+    installed Unity 6.6 DLLs. References only what Snow.Runtime.asmdef lists. Two flavors, -p:ShadowFlavor=:
       Player (default)  UnityEngine modules only, no UNITY_EDITOR define: what a standalone build compiles.
-      Editor            adds UnityEditor modules and UNITY_EDITOR: what the editor compiles (Assembly-CSharp).
-    Run tests\shadow-compile.cmd rather than building this directly.
+      Editor            adds UnityEditor modules and UNITY_EDITOR: what the editor compiles.
+    Snow.Sim is built first through the ProjectReference to Sim/. Run tests\shadow-compile.cmd rather than building this directly.
   -->
   <Import Project="Unity.props" />
 
   <PropertyGroup>
     <ShadowFlavor Condition="'$(ShadowFlavor)' == ''">Player</ShadowFlavor>
-    <AssemblyName>Assembly-CSharp</AssemblyName>
-    <RootNamespace />
+    <AssemblyName>Snow.Runtime</AssemblyName>
+    <RootNamespace>Snow</RootNamespace>
     <OutputPath>$(MSBuildThisFileDirectory)bin/$(ShadowFlavor)/</OutputPath>
     <IntermediateOutputPath>$(MSBuildThisFileDirectory)obj/$(ShadowFlavor)/$(Configuration)/</IntermediateOutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
@@ -20,28 +20,19 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="$(ScriptsDir)**/*.cs" Exclude="$(ScriptsDir)Editor/**;$(ScriptsDir)**/Editor/**" />
+    <!-- With an asmdef, a nested Editor/ folder is NOT special: it belongs to Snow.Runtime, as here. -->
+    <Compile Include="$(ScriptsDir)**/*.cs" Exclude="$(ScriptsDir)Editor/**;$(ScriptsDir)Sim/**" />
   </ItemGroup>
 
-  <!-- BCL: Unity's .NET Standard 2.1 profile, as in Assembly-CSharp.rsp. -->
   <ItemGroup>
-    <Reference Include="$(UnityData)NetStandard/ref/2.1.0/netstandard.dll" />
-    <Reference Include="$(UnityData)NetStandard/compat/2.1.0/shims/netfx/*.dll" />
-    <Reference Include="$(UnityData)NetStandard/compat/2.1.0/shims/netstandard/*.dll" />
-    <Reference Include="$(UnityData)NetStandard/Extensions/2.0.0/*.dll" />
-    <Reference Include="$(UnityData)BCLExtensions/TargetingPacks/netstandard2.1/ref/*.dll" />
-    <Reference Include="$(UnityManaged)Bootstrap/Unity.Scripting.dll" />
-  </ItemGroup>
-
-  <!-- Engine modules (and editor modules for the Editor flavor). -->
-  <ItemGroup>
+    <Reference Include="@(_UnityNetStandardBcl)" />
     <Reference Include="$(UnityManaged)UnityEngine/UnityEngine*.dll" />
-    <Reference Include="@(_UnityPackageRuntimeDll)" Condition="'$(ShadowFlavor)' != 'Editor'" />
+    <ProjectReference Include="Sim/ShadowCompile.Sim.csproj" GlobalPropertiesToRemove="ShadowFlavor" Private="false" />
+    <Reference Include="@(_SnowRuntimePackageRef)" />
   </ItemGroup>
   <ItemGroup Condition="'$(ShadowFlavor)' == 'Editor'">
     <Reference Include="$(UnityManaged)UnityEngine/UnityEditor*.dll" />
     <Reference Include="$(UnityManaged)UnityEditor.Graphs.dll" />
-    <Reference Include="@(_UnityPackageDll)" />
   </ItemGroup>
 
   <ItemDefinitionGroup>
@@ -49,4 +40,9 @@
       <Private>false</Private>
     </Reference>
   </ItemDefinitionGroup>
+
+  <Target Name="ShadowCheckDeps" BeforeTargets="ResolveAssemblyReferences">
+    <Warning Condition="!Exists('$(ScriptAssembliesDir)Unity.AI.Navigation.dll')"
+             Text="Unity.AI.Navigation.dll not in Library/ScriptAssemblies yet (the editor resolves the package on next focus); compiled without it." />
+  </Target>
 </Project>
