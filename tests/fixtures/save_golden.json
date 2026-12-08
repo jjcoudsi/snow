@@ -292,6 +292,26 @@
       "NextLocalId": 1,
       "Regulars": {
         "List": []
+      },
+      "Events": {
+        "Started": false,
+        "LastBeatAt": 0,
+        "NextRollAt": 0,
+        "QuietUntil": 0,
+        "LightOnlyUntil": 0,
+        "LastEventAt": -1,
+        "LiveId": "",
+        "LiveStartedAt": 0,
+        "LiveEndsAt": 0,
+        "LivePlace": "",
+        "LiveBarked": false,
+        "LiveChoiceUsed": false,
+        "LiveForced": false,
+        "LastFired": [],
+        "Fired": 0,
+        "Forced": 0,
+        "Starved": 0,
+        "LastReason": ""
       }
     },
     "Street": {
@@ -411,5 +431,5 @@
       "LastMercyLimitsDay": 0
     }
   },
-  "crc32": "b7a07655"
+  "crc32": "991e856e"
 }
