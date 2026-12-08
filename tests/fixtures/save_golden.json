@@ -238,19 +238,7 @@
         0,
         -2.25
       ],
-      "StopCallT": 0,
-      "Searching": false,
-      "Lkp": [
-        0,
-        0,
-        0
-      ],
-      "EscapeUnseenT": 0,
-      "ResightT": 0,
-      "HideE": 0,
-      "PeakStars": 0,
-      "OutfitUsedThisEpisode": false,
-      "LastBribeDay": -1
+      "StopCallT": 0
     },
     "Customers": {
       "Orders": [
@@ -405,5 +393,5 @@
       "LastMercyLimitsDay": 0
     }
   },
-  "crc32": "d319c860"
+  "crc32": "0e058103"
 }
