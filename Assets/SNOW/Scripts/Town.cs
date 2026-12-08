@@ -1,0 +1,316 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// Bayview, SNOW's beach town, built from code on a metre grid: roads, sidewalks, a park,
+// eleven rounded buildings with signs and awnings, palms, a pier, cars, lamps and Snowcap props.
+// The beach is to +z ("south" on the compass); every building has box colliders.
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Snow
+{
+  public class BuildingDef
+  {
+    public string id; public int i, j; public string[] label; public string wall, trim; public float h; public string signBg, signFg;
+    public BuildingDef(string id, int i, int j, string[] label, string wall, string trim, float h, string signBg, string signFg)
+    { this.id = id; this.i = i; this.j = j; this.label = label; this.wall = wall; this.trim = trim; this.h = h; this.signBg = signBg; this.signFg = signFg; }
+  }
+
+  public class Building
+  {
+    public BuildingDef def; public Rect footprint; public Vector3 door; public int outward; public Transform root;
+  }
+
+  public class Town
+  {
+    public static readonly float[] RX = { 0, 46, 92, 138, 184 };   // north-south road centres
+    public static readonly float[] RZ = { 0, 40, 80, 120 };        // east-west road centres
+    public const float ROAD = 9f, SIDE = 3.5f;
+    public static float Shore { get { return RZ[3] + 16f; } }
+
+    public readonly Dictionary<string, Building> buildings = new Dictionary<string, Building>();
+    public readonly List<Transform> palms = new List<Transform>();
+    public readonly List<Vector3> nodes = new List<Vector3>();
+    public Transform root, water;
+    public Rect park;
+
+    static readonly BuildingDef[] DEFS = {
+      new BuildingDef("motel", 0, 0, new[] { "SUNRISE MOTEL", "vacancy" }, "#ffb3a7", "#e2574c", 7, "#ffdf6b", "#c0392b"),
+      new BuildingDef("diner", 1, 0, new[] { "MEL'S DINER", "pie all day" }, "#fff0a8", "#e9a23b", 6, "#ff6b6b", "#ffffff"),
+      new BuildingDef("apts", 2, 0, new[] { "PALM APTS" }, "#b9eedb", "#3fae8c", 12, "#3fae8c", "#ffffff"),
+      new BuildingDef("garage", 3, 0, new[] { "GARAGE", "for sale" }, "#d4cfc8", "#8a8279", 6, "#555555", "#ffd34d"),
+      new BuildingDef("laundro", 0, 1, new[] { "SUDS", "laundromat" }, "#cfe0ff", "#5b7fe0", 6, "#5b7fe0", "#ffffff"),
+      new BuildingDef("police", 2, 1, new[] { "POLICE" }, "#e3e8f2", "#2d3e6b", 9, "#2d3e6b", "#ffffff"),
+      new BuildingDef("apts2", 3, 1, new[] { "SEAVIEW FLATS" }, "#ffd0e6", "#d0609a", 11, "#d0609a", "#ffffff"),
+      new BuildingDef("arcade", 0, 2, new[] { "PIXEL ARCADE" }, "#ddc6ff", "#7a4fd6", 7, "#1b1036", "#ff6fe0"),
+      new BuildingDef("shops", 1, 2, new[] { "STRIP MALL", "deals deals deals" }, "#fff3d1", "#d1a640", 6, "#d1a640", "#ffffff"),
+      new BuildingDef("church", 2, 2, new[] { "BAYVIEW CHAPEL" }, "#f7f1e6", "#a8764e", 9, "#a8764e", "#ffffff"),
+      new BuildingDef("depot", 3, 2, new[] { "SNOWCAP", "bottling depot" }, "#eaf7ff", "#2f7fe0", 8, "#2f7fe0", "#eaf7ff"),
+    };
+
+    public static Rect BlockRect(int i, int j)
+    {
+      float x0 = RX[i] + ROAD / 2, z0 = RZ[j] + ROAD / 2, x1 = RX[i + 1] - ROAD / 2, z1 = RZ[j + 1] - ROAD / 2;
+      return Rect.MinMaxRect(x0, z0, x1, z1);
+    }
+
+    static void Collider(Transform parent, Vector3 center, Vector3 size)
+    {
+      var go = new GameObject("collider");
+      go.transform.SetParent(parent, false);
+      var bc = go.AddComponent<BoxCollider>();
+      bc.center = center; bc.size = size;
+    }
+
+    public void Build(Transform parent)
+    {
+      root = new GameObject("Town").transform;
+      root.SetParent(parent, false);
+      park = BlockRect(1, 1);
+
+      // ground, sand and sea
+      var sand = Shapes.Box(root, new Vector3(600, 1, 600), "#f0d9a4", new Vector3(92, -0.5f, 60));
+      sand.AddComponent<BoxCollider>();
+      water = Shapes.Box(root, new Vector3(600, 0.2f, 300), "#3cc4d0", new Vector3(92, 0.05f, Shore + 150)).transform;
+      water.GetComponent<MeshRenderer>().sharedMaterial = Shapes.Mat("#3cc4d0", 0.85f, 0.1f);
+      // invisible walls: the sea (with a gap for the pier) and the town edges
+      Collider(root, new Vector3(-42, 3, Shore + 102), new Vector3(316, 6, 200));
+      Collider(root, new Vector3(262, 3, Shore + 102), new Vector3(276, 6, 200));
+      Collider(root, new Vector3(120, 3, Shore + 114), new Vector3(9, 6, 200));
+      Collider(root, new Vector3(92, 3, -40), new Vector3(600, 6, 56));
+      Collider(root, new Vector3(-40, 3, 60), new Vector3(56, 6, 600));
+      Collider(root, new Vector3(224, 3, 60), new Vector3(56, 6, 600));
+
+      // sidewalks, roads, lane dashes
+      for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 3; j++)
+        {
+          var b = BlockRect(i, j);
+          Shapes.RBox(root, b.width, 0.25f, b.height, 0.12f, "#e9e4d8", new Vector3(b.center.x, 0, b.center.y), 0.1f);
+        }
+      foreach (float z in RZ) Shapes.Box(root, new Vector3(RX[4] - RX[0] + ROAD, 0.06f, ROAD), "#4a4f5e", new Vector3((RX[0] + RX[4]) / 2, 0.03f, z));
+      foreach (float x in RX) Shapes.Box(root, new Vector3(ROAD, 0.065f, RZ[3] - RZ[0] + ROAD), "#4a4f5e", new Vector3(x, 0.032f, (RZ[0] + RZ[3]) / 2));
+      foreach (float z in RZ)
+        for (float x = RX[0]; x < RX[4]; x += 4)
+          if (!NearAny(x + 1, RX)) Shapes.Box(root, new Vector3(2, 0.02f, 0.25f), "#ffe9a8", new Vector3(x + 1, 0.075f, z));
+      foreach (float x in RX)
+        for (float z = RZ[0]; z < RZ[3]; z += 4)
+          if (!NearAny(z + 1, RZ)) Shapes.Box(root, new Vector3(0.25f, 0.02f, 2), "#ffe9a8", new Vector3(x, 0.077f, z + 1));
+
+      // park with a fountain topped by a giant Snowcap can
+      Shapes.RBox(root, park.width - 2, 0.35f, park.height - 2, 0.2f, "#88d66e", new Vector3(park.center.x, 0, park.center.y), 0.1f);
+      Shapes.Box(root, new Vector3(park.width - 2, 0.05f, 3), "#ecd9a8", new Vector3(park.center.x, 0.37f, park.center.y));
+      Shapes.Box(root, new Vector3(3, 0.05f, park.height - 2), "#ecd9a8", new Vector3(park.center.x, 0.37f, park.center.y));
+      Fountain(new Vector3(park.center.x, 0.35f, park.center.y));
+      float[,] pp = { { 6, 6 }, { 30, 5 }, { 8, 24 }, { 32, 25 }, { 14, 14 }, { 26, 16 } };
+      for (int k = 0; k < pp.GetLength(0); k++) Palm(new Vector3(park.xMin + pp[k, 0], 0.35f, park.yMin + pp[k, 1]), (int)(pp[k, 0] * 7 + pp[k, 1]) % 5);
+
+      // beach: palms, huts, pier
+      for (float x = 4; x < 190; x += 17) Palm(new Vector3(x, 0, RZ[3] + 9 + (x % 3)), (int)x % 5);
+      foreach (float x in new float[] { 28, 60, 160 }) BeachHut(new Vector3(x, 0, RZ[3] + 11));
+      Shapes.RBox(root, 8, 0.4f, 16, 0.1f, "#b07d4f", new Vector3(120, 0.2f, Shore + 6));
+      Collider(root, new Vector3(120, 0.3f, Shore + 6), new Vector3(8, 0.2f, 16));
+      foreach (var off in new[] { new Vector2(-3.5f, 0), new Vector2(3.5f, 0), new Vector2(-3.5f, 7), new Vector2(3.5f, 7), new Vector2(-3.5f, 13), new Vector2(3.5f, 13) })
+        Shapes.Cyl(root, 0.25f, 2, "#8a5d36", new Vector3(120 + off.x, -0.4f, Shore + off.y));
+
+      foreach (var d in DEFS) buildings[d.id] = MakeBuilding(d);
+
+      Billboard(new Vector3(RX[2] + 12, 0, RZ[3] + 6.5f));
+      Billboard(new Vector3(RX[0] + 22, 0, RZ[1] + 5.5f));
+      string[] carCols = { "#ff7b54", "#5ec2ff", "#ffd23f", "#9b7bff", "#5ee6a0", "#ff8fc7" };
+      Car(new Vector3(RX[1] + 12, 0, RZ[0] + 5.2f), 0, carCols[0]);
+      Car(new Vector3(RX[2] - 14, 0, RZ[2] + 5.2f), 0, carCols[1]);
+      Car(new Vector3(RX[3] + 9, 0, RZ[1] - 5.2f), 180, carCols[2]);
+      Car(new Vector3(RX[4] - 5.2f, 0, RZ[2] - 14), 90, carCols[3]);
+      Car(new Vector3(RX[1] - 5.2f, 0, RZ[1] + 12), -90, carCols[4]);
+      Car(new Vector3(RX[3] + 25, 0, RZ[3] - 5.2f), 180, carCols[5]);
+      foreach (float x in RX) foreach (float z in RZ) Lamp(new Vector3(x + ROAD / 2 + 0.8f, 0, z + ROAD / 2 + 0.8f));
+
+      // sidewalk corners the police walk between
+      foreach (float x in RX) foreach (float z in RZ)
+          for (int ox = -1; ox <= 1; ox += 2) for (int oz = -1; oz <= 1; oz += 2)
+              nodes.Add(new Vector3(x + ox * (ROAD / 2 + 1.6f), 0, z + oz * (ROAD / 2 + 1.6f)));
+    }
+
+    static bool NearAny(float v, float[] list) { foreach (float r in list) if (Mathf.Abs(v - r) < ROAD / 2 + 1) return true; return false; }
+
+    Building MakeBuilding(BuildingDef d)
+    {
+      // built facing +z, then turned to face its street (the middle row faces -z)
+      bool south = d.j != 1;
+      var b = BlockRect(d.i, d.j);
+      float inset = SIDE + 1.2f;
+      float x0 = b.xMin + inset, x1 = b.xMax - inset, z0 = b.yMin + inset + (south ? 0 : 3), z1 = b.yMax - inset - (south ? 3 : 0);
+      float w = x1 - x0, dep = z1 - z0, hz = dep / 2;
+      var g = new GameObject("Building " + d.id).transform;
+      g.SetParent(root, false);
+      g.localPosition = new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2);
+      g.localRotation = Quaternion.Euler(0, south ? 0 : 180, 0);
+      Shapes.RBox(g, w, d.h, dep, 0.6f, d.wall, Vector3.zero);
+      Shapes.RBox(g, w + 0.3f, 0.9f, dep + 0.3f, 0.3f, Shade(d.wall, -40), Vector3.zero);
+      Shapes.RBox(g, w + 0.6f, 0.6f, dep + 0.6f, 0.28f, d.trim, new Vector3(0, d.h - 0.15f, 0));
+      Shapes.RBox(g, w - 1, 0.3f, dep - 1, 0.15f, Shade(d.wall, -10), new Vector3(0, d.h + 0.25f, 0));
+      Shapes.RBox(g, 2.6f, 1.4f, 2, 0.35f, "#c9ccd6", new Vector3(-w / 4, d.h + 0.4f, 0));
+      Shapes.Cyl(g, 0.55f, 0.2f, "#9aa0ad", new Vector3(-w / 4, d.h + 1.9f, 0));
+      if (d.h >= 9)
+      {
+        var t = new GameObject("water tower").transform; t.SetParent(g, false); t.localPosition = new Vector3(w / 4, d.h + 0.4f, -hz / 3);
+        for (int a = -1; a <= 1; a += 2) for (int c = -1; c <= 1; c += 2) Shapes.Cyl(t, 0.08f, 2.2f, "#7b5a3c", new Vector3(a * 0.8f, 1.1f, c * 0.8f));
+        Shapes.Cyl(t, 1.3f, 2, "#c58b52", new Vector3(0, 3.2f, 0));
+        Shapes.Cone(t, 1.45f, 0.9f, d.trim, new Vector3(0, 4.2f, 0));
+      }
+      else Shapes.Sphere(g, 0.9f, "#e9eef5", new Vector3(w / 4, d.h + 0.6f, -hz / 3)).transform.localScale = new Vector3(1.8f, 1.1f, 1.8f);
+
+      int rows = Mathf.Max(1, Mathf.FloorToInt((d.h - 1.5f) / 3));
+      for (int r = 0; r < rows; r++)
+      {
+        float y = 2.4f + r * 3;
+        for (float x = -w / 2 + 2.2f; x < w / 2 - 2; x += 3.4f)
+        {
+          if (!(r == 0 && Mathf.Abs(x) < 2.6f)) Window(g, new Vector3(x, y, hz + 0.05f), 0, d.trim);
+          Window(g, new Vector3(x, y, -hz - 0.05f), 180, d.trim);
+        }
+        for (float z = -hz + 2.4f; z < hz - 2; z += 3.6f)
+        {
+          Window(g, new Vector3(w / 2 + 0.05f, y, z), 90, d.trim);
+          Window(g, new Vector3(-w / 2 - 0.05f, y, z), -90, d.trim);
+        }
+      }
+      // door, knob, step, striped awning, flower pots, sign
+      Shapes.RBox(g, 2.1f, 2.7f, 0.35f, 0.14f, "#6b4a33", new Vector3(0, 0, hz + 0.05f));
+      Shapes.Sphere(g, 0.09f, "#ffd34d", new Vector3(0.65f, 1.3f, hz + 0.25f));
+      Shapes.RBox(g, 3.2f, 0.25f, 1.2f, 0.08f, "#cfc8b8", new Vector3(0, 0, hz + 0.6f));
+      int stripes = 9; float aw = 6.5f;
+      for (int k = 0; k < stripes; k++)
+      {
+        var s = Shapes.RBox(g, aw / stripes + 0.01f, 0.2f, 2, 0.06f, k % 2 == 1 ? "#ffffff" : d.trim, new Vector3(-aw / 2 + (k + 0.5f) * aw / stripes, 3.15f, hz + 1));
+        s.transform.localRotation = Quaternion.Euler(-14, 0, 0);
+      }
+      foreach (float sx in new[] { -2.4f, 2.4f })
+      {
+        Shapes.Cyl(g, 0.35f, 0.6f, "#c8643c", new Vector3(sx, 0.3f, hz + 0.6f));
+        Shapes.Sphere(g, 0.42f, "#4fbf4f", new Vector3(sx, 0.85f, hz + 0.6f));
+        string[] fl = { "#ff6f9a", "#ffd34d", "#ffffff" };
+        for (int f = 0; f < 3; f++) Shapes.Sphere(g, 0.09f, fl[f], new Vector3(sx + Mathf.Cos(f * 2.1f) * 0.3f, 1.1f, hz + 0.6f + Mathf.Sin(f * 2.1f) * 0.3f));
+      }
+      Shapes.Sign(g, d.label, d.signBg, d.signFg, 9, 2.2f, new Vector3(0, d.h - 1.3f, hz + 0.25f));
+      Collider(g, new Vector3(0, d.h / 2, 0), new Vector3(w, d.h, dep));
+
+      float doorZ = south ? z1 + 2.6f : z0 - 2.6f;
+      return new Building { def = d, footprint = Rect.MinMaxRect(x0, z0, x1, z1), door = new Vector3((x0 + x1) / 2, 0, doorZ), outward = south ? 1 : -1, root = g };
+    }
+
+    static void Window(Transform g, Vector3 pos, float ry, string trim)
+    {
+      var wg = new GameObject("window").transform; wg.SetParent(g, false); wg.localPosition = pos; wg.localRotation = Quaternion.Euler(0, ry, 0);
+      Shapes.RBox(wg, 2, 1.6f, 0.3f, 0.14f, "#8fdcff", new Vector3(0, -0.8f, 0), 0.85f, 0.2f);
+      Shapes.RBox(wg, 2.4f, 0.24f, 0.5f, 0.1f, trim, new Vector3(0, -0.95f, 0.12f));
+      Shapes.RBox(wg, 0.12f, 1.5f, 0.12f, 0.05f, "#ffffff", new Vector3(0, -0.75f, 0.15f));
+    }
+
+    public static string Shade(string hex, int amt)
+    {
+      Color c = Shapes.Hex(hex);
+      float a = amt / 255f;
+      return "#" + ColorUtility.ToHtmlStringRGB(new Color(Mathf.Clamp01(c.r + a), Mathf.Clamp01(c.g + a), Mathf.Clamp01(c.b + a)));
+    }
+
+    void Palm(Vector3 pos, int v)
+    {
+      var g = new GameObject("palm").transform; g.SetParent(root, false); g.localPosition = pos;
+      float px = 0, py = 0, lean = 0.08f + v * 0.03f;
+      for (int k = 0; k < 8; k++)
+      {
+        var seg = Shapes.Cyl(g, 0.32f - k * 0.018f, 0.9f, k % 2 == 1 ? "#b8875a" : "#a3744b", new Vector3(px, py + 0.45f, 0));
+        seg.transform.localRotation = Quaternion.Euler(0, 0, -lean * k * 0.4f * Mathf.Rad2Deg);
+        px += Mathf.Sin(lean * k * 0.4f) * 0.9f; py += 0.86f;
+      }
+      var crown = new GameObject("crown").transform; crown.SetParent(g, false); crown.localPosition = new Vector3(px, py, 0);
+      for (int k = 0; k < 7; k++)
+      {
+        float a = k / 7f * Mathf.PI * 2;
+        var leaf = Shapes.Sphere(crown, 0.5f, k % 2 == 1 ? "#4fbf4f" : "#3aa547", new Vector3(Mathf.Cos(a) * 1.5f, -0.2f, Mathf.Sin(a) * 1.5f));
+        leaf.transform.localScale = new Vector3(3.4f, 0.25f, 0.9f);
+        leaf.transform.localRotation = Quaternion.Euler(0, -a * Mathf.Rad2Deg, -20);
+      }
+      for (int k = 0; k < 3; k++) Shapes.Sphere(crown, 0.22f, "#7a4f2a", new Vector3(Mathf.Cos(k * 2.1f) * 0.3f, -0.35f, Mathf.Sin(k * 2.1f) * 0.3f));
+      Collider(g, new Vector3(0, 3, 0), new Vector3(0.8f, 6, 0.8f));
+      palms.Add(crown);
+    }
+
+    void Fountain(Vector3 pos)
+    {
+      var g = new GameObject("fountain").transform; g.SetParent(root, false); g.localPosition = pos;
+      Shapes.Cyl(g, 2.3f, 0.8f, "#d8d2c4", new Vector3(0, 0.4f, 0));
+      Shapes.Cyl(g, 1.9f, 0.1f, "#5fd0e0", new Vector3(0, 0.82f, 0));
+      Shapes.Cyl(g, 0.35f, 1.6f, "#d8d2c4", new Vector3(0, 1.4f, 0));
+      Shapes.Cyl(g, 0.45f, 1.2f, "#2f7fe0", new Vector3(0, 2.8f, 0));
+      Shapes.Cyl(g, 0.43f, 0.12f, "#cfd8e0", new Vector3(0, 3.45f, 0));
+      Collider(g, new Vector3(0, 1, 0), new Vector3(4.4f, 2, 4.4f));
+    }
+
+    void BeachHut(Vector3 pos)
+    {
+      var g = new GameObject("hut").transform; g.SetParent(root, false); g.localPosition = pos;
+      Shapes.RBox(g, 3.2f, 2.6f, 2.6f, 0.25f, "#ffe2a8", Vector3.zero);
+      var roof = Shapes.Cone(g, 2.6f, 1.6f, "#ff8a5c", new Vector3(0, 2.5f, 0), 4);
+      roof.transform.localRotation = Quaternion.Euler(0, 45, 0);
+      Collider(g, new Vector3(0, 1.5f, 0), new Vector3(3.2f, 3, 2.6f));
+    }
+
+    void Billboard(Vector3 pos)
+    {
+      var g = new GameObject("billboard").transform; g.SetParent(root, false); g.localPosition = pos;
+      Shapes.Cyl(g, 0.18f, 4, "#777777", new Vector3(-3, 2, 0));
+      Shapes.Cyl(g, 0.18f, 4, "#777777", new Vector3(3, 2, 0));
+      Shapes.RBox(g, 9.4f, 3.4f, 0.2f, 0.08f, "#1d4f99", new Vector3(0, 3.3f, -0.05f));
+      Shapes.Sign(g, new[] { "SNOWCAP COLA", "it hits different" }, "#2f7fe0", "#eaf7ff", 9, 3, new Vector3(0, 5, 0.12f));
+      Collider(g, new Vector3(0, 3, 0), new Vector3(6.6f, 6, 0.6f));
+    }
+
+    void Car(Vector3 pos, float rot, string color)
+    {
+      var g = new GameObject("car").transform; g.SetParent(root, false); g.localPosition = pos; g.localRotation = Quaternion.Euler(0, rot, 0);
+      Shapes.RBox(g, 4.2f, 1, 2, 0.45f, color, new Vector3(0, 0.45f, 0), 0.6f, 0.2f);
+      Shapes.RBox(g, 2.4f, 0.9f, 1.8f, 0.4f, "#bfe7ff", new Vector3(-0.2f, 1.3f, 0), 0.9f);
+      foreach (var w in new[] { new Vector2(-1.3f, 1), new Vector2(1.3f, 1), new Vector2(-1.3f, -1), new Vector2(1.3f, -1) })
+        Shapes.Cyl(g, 0.42f, 0.35f, "#222222", new Vector3(w.x, 0.42f, w.y)).transform.localRotation = Quaternion.Euler(90, 0, 0);
+      Shapes.Sphere(g, 0.16f, "#fff7c2", new Vector3(2.1f, 0.75f, 0.6f));
+      Shapes.Sphere(g, 0.16f, "#fff7c2", new Vector3(2.1f, 0.75f, -0.6f));
+      Collider(g, new Vector3(0, 0.8f, 0), new Vector3(4.4f, 1.6f, 2.2f));
+    }
+
+    void Lamp(Vector3 pos)
+    {
+      var g = new GameObject("lamp").transform; g.SetParent(root, false); g.localPosition = pos;
+      Shapes.Cyl(g, 0.12f, 5, "#55606e", new Vector3(0, 2.5f, 0));
+      Shapes.Sphere(g, 0.35f, "#fff6d0", new Vector3(0, 5.1f, 0));
+      Collider(g, new Vector3(0, 2.5f, 0), new Vector3(0.4f, 5, 0.4f));
+    }
+
+    /// <summary>A Snowcap vending machine (the laundering front).</summary>
+    public static Transform VendingMachine(Transform parent)
+    {
+      var g = new GameObject("snowcap machine").transform; g.SetParent(parent, false);
+      Shapes.RBox(g, 1.3f, 2.2f, 0.9f, 0.18f, "#2f7fe0", Vector3.zero, 0.5f);
+      Shapes.RBoxMat(g, 1, 1.2f, 0.1f, 0.05f, Shapes.Mat("#dff4ff", 0.8f, 0, "#4aa8ff", 0.6f), new Vector3(0, 0.85f, 0.45f));
+      for (int k = 0; k < 3; k++) Shapes.Cyl(g, 0.12f, 0.3f, k == 1 ? "#ff6fa8" : "#cfe0ef", new Vector3(-0.3f + k * 0.3f, 1.55f, 0.52f));
+      Shapes.RBox(g, 0.3f, 0.2f, 0.1f, 0.04f, "#ffd34d", new Vector3(0.35f, 0.55f, 0.48f));
+      Collider(g, new Vector3(0, 1.1f, 0), new Vector3(1.3f, 2.2f, 0.9f));
+      return g;
+    }
+
+    /// <summary>A Snowcap six-pack: blue cans in a carrier, pink caps mark the special ones.</summary>
+    public static Transform SixPack(Transform parent, int specials)
+    {
+      var g = new GameObject("six-pack").transform; g.SetParent(parent, false);
+      Shapes.RBox(g, 0.36f, 0.06f, 0.24f, 0.02f, "#1d559c", Vector3.zero);
+      for (int i = 0; i < 6; i++)
+      {
+        var p = new Vector3(-0.11f + (i % 3) * 0.11f, 0.12f, -0.055f + (i / 3) * 0.11f);
+        Shapes.Cyl(g, 0.05f, 0.16f, "#2f7fe0", p);
+        Shapes.Cyl(g, 0.048f, 0.02f, i < specials ? "#ff6fa8" : "#d6dde6", p + new Vector3(0, 0.09f, 0));
+      }
+      Shapes.RBox(g, 0.36f, 0.05f, 0.03f, 0.01f, "#1d559c", new Vector3(0, 0.2f, 0));
+      return g;
+    }
+  }
+}
