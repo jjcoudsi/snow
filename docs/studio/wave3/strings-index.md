@@ -1,6 +1,6 @@
 # Strings index (M1-05, writer)
 
-File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 618 ids. Beat numbers are GAME_PLAN §4.3.
+File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 654 ids. Beat numbers are GAME_PLAN §4.3.
 
 ## Placeholders
 - `{name}`, `{name2}`, `{product}`, `{place}`, `{tier}`, `{action}`: plain text the caller passes in, usually from a `name.*`, `product.*.name`, `place.*`, `tier.*` or `action.*` id.
@@ -77,6 +77,7 @@ File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` ma
 | `action.*` | rebinding labels (Input System actions) | §11.2, D11 |
 | `event.hotTip.*`, `event.lunch.*` + `cop.lunch.*`, `event.jackpot.*`, `event.frisk.*` + `cop.frisk.*`, `event.gull.*` + `note.gull.*` | the 5 M1 street events (title, body, barks, end) | §11.1 |
 | `hint.*` | one-time hints | various |
+| `product.<snake_id>`, `customer.*`, `weapon.*`, `gear.*`, `event.<snake_id>` | `nameKey` fields in `products/customers/weapons/events.json` (systems-designer data); display names only. Includes M2+ items (Rock, Fishscale, Glacier, Blue Peak, the 5 M2 regulars, SMG/shotgun/rifle, armor, 9 later events) so every data ref resolves | data defs |
 | `marco.closed`, `scanner.raid.empty` | **reserved**, kept from old code; Marco is M2, raids are off in M1 | — |
 
 ## Kept lines from the old code (9)
