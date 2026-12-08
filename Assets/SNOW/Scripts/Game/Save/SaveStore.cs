@@ -3,6 +3,10 @@
 // Flush(true) to disk, then File.Replace(tmp, file, "<file>.bak") (or a move for the first save), so a
 // crash mid-save leaves either the old file or the new one, never half of each. Load falls back to .bak.
 // Never throws to the game.
+// M1-15 path rules: every file lives under one data root (the Runtime passes Application.persistentDataPath):
+// <root>/saves/<slot>.json for the whitelisted slot ids, <root>/settings.json beside the folder. Slot ids
+// never come from text, and the resolved full path must stay inside the root (no traversal, no other drive).
+// Writes are capped at the reader's limit, so the game can never write a file it would refuse to load.
 using System;
 using System.IO;
 using System.Text;
@@ -16,18 +20,82 @@ namespace Snow.Game.Save
 
     public static string TmpPath(string path) => path + ".tmp";
     public static string BakPath(string path) => path + ".bak";
+    /// <summary>Where a damaged main file is moved when its .bak is restored (kept for diagnosis, one per slot).</summary>
+    public static string CorruptPath(string path) => path + ".corrupt";
+
+    // ---- paths (M1-15) ------------------------------------------------------------------------------
+
+    /// <summary>Full path of a whitelisted slot under dataRoot/saves. False for an unknown slot or a bad root.</summary>
+    public static bool TrySlotPath(string dataRoot, string slotId, out string path, out string error)
+    {
+      path = null;
+      string name = SaveSlots.FileName(slotId);
+      if (name == null) { error = "unknown slot"; return false; }
+      return TryUnder(dataRoot, Path.Combine(SaveSlots.Folder, name), out path, out error);
+    }
+
+    /// <summary>dataRoot/settings.json.</summary>
+    public static bool TrySettingsPath(string dataRoot, out string path, out string error) =>
+      TryUnder(dataRoot, SaveSlots.SettingsFile, out path, out error);
+
+    /// <summary>Resolves relative under an absolute root and refuses anything that lands outside it.</summary>
+    public static bool TryUnder(string dataRoot, string relative, out string path, out string error)
+    {
+      path = null; error = null;
+      try
+      {
+        if (string.IsNullOrEmpty(dataRoot) || !Path.IsPathRooted(dataRoot)) { error = "data root must be absolute"; return false; }
+        if (string.IsNullOrEmpty(relative) || Path.IsPathRooted(relative)) { error = "relative path required"; return false; }
+        string root = Path.GetFullPath(dataRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        string full = Path.GetFullPath(Path.Combine(root, relative));
+        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) { error = "path escapes the data root"; return false; }
+        path = full;
+        return true;
+      }
+      catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException || e is System.Security.SecurityException)
+      {
+        error = "bad path: " + e.GetType().Name;
+        return false;
+      }
+    }
+
+    /// <summary>Last write time (UTC ticks) of a file, or null when missing; feeds SaveSlots.PickAutosave.</summary>
+    public static long? LastWriteTicks(string path)
+    {
+      try { return File.Exists(path) ? File.GetLastWriteTimeUtc(path).Ticks : (long?)null; }
+      catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException) { return null; }
+    }
+
+    // ---- settings (M1-15) ---------------------------------------------------------------------------
+
+    /// <summary>Reads dataRoot/settings.json; defaults on any problem (detail says why).</summary>
+    public static SettingsData LoadSettings(string dataRoot, out string detail)
+    {
+      if (!TrySettingsPath(dataRoot, out string path, out detail)) return new SettingsData();
+      if (!TryRead(path, out string text, out _, out detail, SettingsFile.MaxBytes)) return new SettingsData();
+      return SettingsFile.Read(text, out _, out detail);
+    }
+
+    public static bool SaveSettings(string dataRoot, SettingsData settings, out string error)
+    {
+      if (!TrySettingsPath(dataRoot, out string path, out error)) return false;
+      return TryWrite(path, SettingsFile.Write(settings), out error, SettingsFile.MaxBytes);
+    }
+
+    // ---- files --------------------------------------------------------------------------------------
 
     /// <summary>Writes atomically. False plus a developer detail on any IO problem.</summary>
-    public static bool TryWrite(string path, string text, out string error)
+    public static bool TryWrite(string path, string text, out string error, int maxBytes = SaveData.MaxBytes)
     {
       error = null;
       if (string.IsNullOrEmpty(path) || text == null) { error = "path or text missing"; return false; }
       string tmp = TmpPath(path);
       try
       {
+        byte[] bytes = Utf8NoBom.GetBytes(text);
+        if (bytes.Length > maxBytes) { error = "text is " + bytes.Length + " bytes (cap " + maxBytes + ")"; return false; }
         string dir = Path.GetDirectoryName(Path.GetFullPath(path));
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        byte[] bytes = Utf8NoBom.GetBytes(text);
         using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
         {
           fs.Write(bytes, 0, bytes.Length);
@@ -73,8 +141,28 @@ namespace Snow.Game.Save
       LoadResult main = LoadOne(path, decode);
       if (main.Ok) return main;
       LoadResult bak = LoadOne(BakPath(path), decode);
-      if (bak.Ok) { bak.FromBackup = true; return bak; }
+      if (bak.Ok) { bak.FromBackup = true; RestoreFromBak(path); return bak; }
       return main;
+    }
+
+    /// <summary>
+    /// The main file is damaged and its .bak is good: copy the .bak back over the main file (the damaged
+    /// one moves to .corrupt). Without this the next save would rotate the damaged file into .bak and
+    /// throw the good backup away. Best effort: a failure here leaves the files as they were.
+    /// </summary>
+    static void RestoreFromBak(string path)
+    {
+      string tmp = TmpPath(path);
+      try
+      {
+        File.Copy(BakPath(path), tmp, true);
+        if (File.Exists(path)) File.Replace(tmp, path, CorruptPath(path), true);
+        else File.Move(tmp, path);
+      }
+      catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
+      {
+        try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception) { /* best effort */ }
+      }
     }
 
     static LoadResult LoadOne(string path, Func<string, LoadResult> decode)

@@ -108,6 +108,7 @@ namespace Snow.Sim.Save
       s.Clock = clock;
       string verr = Validate(s);
       if (verr != null) return LoadResult.Fail(SaveReason.Invalid, verr);
+      int repaired = SaveValidator.Repair(s);
 
       var d = new SaveData
       {
@@ -118,10 +119,10 @@ namespace Snow.Sim.Save
         Label = body["label"].AsString(),
         State = s,
       };
-      return new LoadResult { Ok = true, Data = d, Migrated = migrated };
+      return new LoadResult { Ok = true, Data = d, Migrated = migrated, Repaired = repaired };
     }
 
-    /// <summary>Structural checks the game cannot run without. Value clamping/repair is SaveValidator (M1-15).</summary>
+    /// <summary>Structural checks the game cannot run without. Value clamping/repair is SaveValidator.Repair, run after.</summary>
     static string Validate(GameState s)
     {
       if (s.Seed != s.Rng.Seed) return Err("state.Seed does not match rng seed");

@@ -50,6 +50,8 @@ namespace Snow.Sim.Save
     public bool Migrated;
     /// <summary>The main file failed and this came from its .bak (SaveStore).</summary>
     public bool FromBackup;
+    /// <summary>Values SaveValidator pulled back into range (0 for a clean file).</summary>
+    public int Repaired;
 
     public static LoadResult Fail(string reason, string detail) => new LoadResult { ReasonKey = reason, Detail = detail };
   }
