@@ -150,5 +150,19 @@ namespace Snow.Sim.Tests.Story
       Assert.That(rec.Skips.Count, Is.EqualTo(1));
       Assert.That(rec.Skips[0].Cause, Is.EqualTo(SkipCause.Caught));
     }
+
+    [Test]
+    public void A2_BustedWithNothingFoundIsAWarningOnly()
+    {
+      var g = new Rig(500, 0);
+      g.Bag.State.LooseCans.Clear();
+      long t = g.Clock.TotalSeconds;
+      var res = g.Caught.Busted(g.Wallet, g.Bag, new PackItem[0], g.Clock, 0.1f, null, g.Events);
+      Assert.That(res.WarningOnly, Is.True);
+      Assert.That((res.DirtyLost, g.Wallet.Dirty, g.Clock.TotalSeconds, g.Bag.PackCount), Is.EqualTo((0L, 500L, t, 3)));
+      Assert.That(res.KnownAfter, Is.EqualTo(0.1f).Within(1e-6), "Known unchanged");
+      var ev = new List<SimEvent>(); g.Events.Drain(ev);
+      Assert.That(ev.Exists(e => e.Cue == Caught.CueWarning), Is.True);
+    }
   }
 }

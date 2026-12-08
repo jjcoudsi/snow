@@ -62,6 +62,8 @@ namespace Snow.Sim.Story
     public readonly long DirtyLost;
     public readonly string WakeAt;
     public PassOutResult(TimeSkip skip, long lost, string wakeAt) { Skip = skip; DirtyLost = lost; WakeAt = wakeAt; }
+    /// <summary>False when called outside the pass-out window (nothing happened).</summary>
+    public bool Ok => WakeAt != null;
   }
 
   /// <summary>M1 day numbers (tuning.json, police.json). Times are minutes after midnight.</summary>
@@ -256,13 +258,16 @@ namespace Snow.Sim.Story
     public PassOutResult PassOut(GameClock clock, Wallet wallet, IReadOnlyList<ITimeSkipListener> listeners = null, EventQueue events = null, int player = 0)
     {
       DayRules r = M1;
-      if (clock == null) return default;
+      if (!CanPassOut(clock)) return default; // A1: only in [04:00, 11:00), otherwise a no-op
       long lost = wallet != null ? wallet.LoseDirtyShare(r.PassOutDirtyLossBp, r.PassOutCashFloor) : 0;
       long target = clock.TotalSeconds + clock.SecondsUntil(r.PassOutWakeMinute);
       TimeSkip skip = SkipTo(clock, target, SkipCause.PassOut, listeners, events);
       events?.Push(new SimEvent(SimEventKind.Text, player, "tess", "tess.passout", value: lost > int.MaxValue ? int.MaxValue : (int)lost));
       return new PassOutResult(skip, lost, r.PassOutWakeAt);
     }
+
+    /// <summary>Pass out applies only between PassOutAt (04:00) and the wake time (11:00).</summary>
+    public bool CanPassOut(GameClock clock) => clock != null && clock.IsBetween(M1.PassOutAt, M1.PassOutWakeMinute);
 
     static long SatAdd(long a, long b) => b > long.MaxValue - a ? long.MaxValue : a + b;
   }

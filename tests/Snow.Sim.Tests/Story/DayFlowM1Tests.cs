@@ -185,5 +185,20 @@ namespace Snow.Sim.Tests.Story
       Assert.Throws<System.InvalidOperationException>(() => m1.IsDayOver(DayRig.At(1, 9)));
       Assert.Throws<System.InvalidOperationException>(() => legacy.TickM1(DayRig.At(1, 9)));
     }
+
+    [Test]
+    public void A1_PassOutOutsideTheFourToElevenWindowIsANoOp()
+    {
+      var f = DayRig.Flow();
+      foreach (var (h, m) in new[] { (12, 0), (3, 59), (11, 0), (22, 0) })
+      {
+        var c = DayRig.At(2, h, m);
+        long before = c.TotalSeconds;
+        var w = DayRig.Wallet(500);
+        var p = f.PassOut(c, w);
+        Assert.That((p.Ok, c.TotalSeconds, w.Dirty), Is.EqualTo((false, before, 500L)), h + ":" + m);
+      }
+      Assert.That(f.PassOut(DayRig.At(2, 10, 59), DayRig.Wallet(500)).Ok, Is.True);
+    }
   }
 }

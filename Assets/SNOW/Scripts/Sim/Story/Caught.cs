@@ -50,6 +50,8 @@ namespace Snow.Sim.Story
 
   public readonly struct CaughtResult
   {
+    /// <summary>Busted with nothing found: only a warning, nothing changed.</summary>
+    public bool WarningOnly => Kind == CaughtKind.Busted && PacksLost == 0 && CansLost == 0 && Skip.Seconds == 0;
     public readonly CaughtKind Kind;
     public readonly int PacksLost, CansLost;
     public readonly long DirtyLost;
@@ -69,7 +71,7 @@ namespace Snow.Sim.Story
   /// <summary>Applies caught / busted outcomes. Holds no state.</summary>
   public sealed class Caught
   {
-    public const string CueArrest = "caught.arrest", CueKo = "caught.ko", CueBusted = "caught.busted";
+    public const string CueArrest = "caught.arrest", CueKo = "caught.ko", CueBusted = "caught.busted", CueWarning = "caught.warning";
 
     public readonly CaughtRules Rules;
     readonly DayFlow _day;
@@ -120,6 +122,12 @@ namespace Snow.Sim.Story
             if (bag.TryTake(p => p.ProductId == want.ProductId && p.Mix == want.Mix, 1, null)) packs++;
           }
         }
+      }
+      if (packs == 0 && cans == 0)
+      {
+        // A2: busted means product was found (GAME_PLAN 7.5). Nothing taken: no fine, no skip, a warning only.
+        events?.Push(new SimEvent(SimEventKind.CaughtOutcome, player, cue: CueWarning));
+        return new CaughtResult(CaughtKind.Busted, 0, 0, 0, default, null, -1, known);
       }
       long lost = wallet != null ? wallet.LoseDirtyShare(Rules.BustedDirtyLossBp, Rules.BustedCashFloor) : 0;
       TimeSkip skip = _day.SkipFor(clock, (long)Rules.BustedHours * GameClock.SecondsPerHour, SkipCause.Busted, listeners, events);

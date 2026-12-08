@@ -105,6 +105,8 @@ namespace Snow.Sim
     /// <summary>Spot id the player spawns or wakes at.</summary>
     public string SpawnId;
     public int Health = 100;
+    /// <summary>Pistol magazine, reserve and reload (Sim/Combat owns the rules).</summary>
+    public Snow.Sim.Combat.PistolState Pistol = new Snow.Sim.Combat.PistolState();
     /// <summary>Wanted stars 0..cap (police module owns the rules).</summary>
     public int Stars;
     /// <summary>Known 0..1 (police module owns the rules).</summary>
