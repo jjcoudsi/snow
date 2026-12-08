@@ -113,14 +113,15 @@ namespace Snow.Sim
     }
 
     /// <summary>Today's delivery: <paramref name="count"/> packs with mix ≥ <paramref name="minMix"/>,
-    /// cheapest first. Returns the total pack value, or -1 (and takes nothing) when short.</summary>
+    /// cheapest first. Returns the total pack value (M1: each pack's product price at full saturation and
+    /// a 1.0 deal), or -1 (and takes nothing) when short.</summary>
     public long TryDeliver(EconomyRules rules, int count, int minMix, List<PackItem> taken = null)
     {
       int start = taken?.Count ?? 0;
       var into = taken ?? new List<PackItem>(count > 0 ? count : 0);
       if (!TryTake(p => p.Mix >= minMix, count, into)) return -1;
       long pay = 0;
-      for (int i = start; i < into.Count; i++) pay += Prices.PackValue(rules, into[i].Mix);
+      for (int i = start; i < into.Count; i++) pay += Prices.PackValue(rules, into[i]);
       return pay;
     }
 
@@ -136,6 +137,33 @@ namespace Snow.Sim
         packs += State.Packs[i].Count;
         State.Packs.RemoveAt(i);
       }
+    }
+
+    /// <summary>True when the bag could have come from these rules (save validator): limits respected,
+    /// lists sorted and compact, and (M1) every pack a known product with mix in range.</summary>
+    public static bool IsValid(InventoryState s, EconomyRules rules)
+    {
+      if (s == null || s.Packs == null || s.LooseCans == null) return false;
+      if (Stacks.Count(s.Packs) > s.PackCapacity || Stacks.Count(s.LooseCans) > s.LooseCanCapacity) return false;
+      for (int i = 0; i < s.Packs.Count; i++)
+      {
+        PackStack p = s.Packs[i];
+        if (p.Count <= 0 || p.ProductId == null) return false;
+        if (rules != null && !rules.IsValidPack(new PackItem(p.ProductId, p.Mix))) return false;
+        if (i > 0)
+        {
+          int c = string.CompareOrdinal(s.Packs[i - 1].ProductId, p.ProductId);
+          if (c > 0 || (c == 0 && s.Packs[i - 1].Mix >= p.Mix)) return false;
+        }
+      }
+      for (int i = 0; i < s.LooseCans.Count; i++)
+      {
+        CanStack c = s.LooseCans[i];
+        if (c.Count <= 0 || c.ProductId == null) return false;
+        if (rules != null && !rules.LegacyRules && rules.Product(c.ProductId) == null) return false;
+        if (i > 0 && string.CompareOrdinal(s.LooseCans[i - 1].ProductId, c.ProductId) >= 0) return false;
+      }
+      return true;
     }
 
     /// <summary>Today's blackout: the bag is emptied. Returns what was lost.</summary>

@@ -108,19 +108,44 @@ namespace Snow.Sim
 
   public enum SupplyResult { Bought, Closed, BagFull, Insufficient, Invalid }
 
-  /// <summary>Today's supplier (Marco): one bag of special cans per E.</summary>
+  /// <summary>Buying a bag of special cans. Legacy: Marco, one product, any cash (dirty first), closed from
+  /// 20:00. M1 (GAME_PLAN 7.2): any product with a bag cost, dirty cash only; who sells and when (Dex,
+  /// unlocks, the front) is Sim/Story's call, so M1 never reports Closed here.</summary>
   public static class Supply
   {
-    /// <summary>Closed from <see cref="EconomyRules.SupplierClosesMinute"/>; the cans must fit under the
-    /// can limit; the bag costs any cash (dirty first).</summary>
-    public static SupplyResult TryBuyBag(Wallet wallet, Inventory bag, EconomyRules rules, int minuteOfDay)
+    /// <summary>The cans must fit under the can limit. <paramref name="productId"/> null = default product.</summary>
+    public static SupplyResult TryBuyBag(Wallet wallet, Inventory bag, EconomyRules rules, int minuteOfDay, string productId = null)
     {
-      if (wallet == null || bag == null || rules == null || rules.CansPerBag <= 0) return SupplyResult.Invalid;
+      if (wallet == null || bag == null || rules == null) return SupplyResult.Invalid;
+      string id = productId ?? rules.ProductId;
+      long cost; int cans;
+      if (rules.LegacyRules)
+      {
+        if (!string.Equals(id, rules.ProductId, StringComparison.Ordinal)) return SupplyResult.Invalid;
+        cost = rules.BagCost; cans = rules.CansPerBag;
+      }
+      else
+      {
+        ProductEconomy p = rules.Product(id);
+        if (p == null || !p.CanBuyBag) return SupplyResult.Invalid;
+        cost = p.BagCost; cans = p.CansPerBag;
+      }
+      if (cans <= 0) return SupplyResult.Invalid;
       if (minuteOfDay >= rules.SupplierClosesMinute) return SupplyResult.Closed;
-      if (!bag.CanAddCans(rules.CansPerBag)) return SupplyResult.BagFull;
-      if (rules.BagCost > 0 && wallet.TrySpend(rules.BagCost) != MoneyResult.Ok) return SupplyResult.Insufficient;
-      bag.TryAddCans(rules.ProductId, rules.CansPerBag);
+      if (!bag.CanAddCans(cans)) return SupplyResult.BagFull;
+      if (cost > 0 && wallet.TrySpend(cost) != MoneyResult.Ok) return SupplyResult.Insufficient;
+      bag.TryAddCans(id, cans);
       return SupplyResult.Bought;
+    }
+
+    /// <summary>Bag price for a product (dirty dollars), or -1 when it is not sold as a bag.</summary>
+    public static long BagCost(EconomyRules rules, string productId = null)
+    {
+      if (rules == null) return -1;
+      string id = productId ?? rules.ProductId;
+      if (rules.LegacyRules) return string.Equals(id, rules.ProductId, StringComparison.Ordinal) ? rules.BagCost : -1;
+      ProductEconomy p = rules.Product(id);
+      return p != null && p.CanBuyBag ? p.BagCost : -1;
     }
   }
 }

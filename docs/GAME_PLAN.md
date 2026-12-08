@@ -205,6 +205,7 @@ Room 7 is the one modelled M1 interior: bed (sleep/save), packing bench + stash 
 - Street buys (bags, pistol, ammo) spend dirty only. Clean-only: Pike's bribe, later property. Clean never gets spent silently.
 - HUD shows one cash number (dirty). A small clean line appears only when clean > $0.
 - **Laundering** [M1, ported]: Snowcap machines v1-v3, **0.85** clean per $1 dirty, **$200 per machine per game day** ($600/day), refused below $2. Caps are day-stamped and saved.
+- The cap counts **dirty in** (W2-04 ruling): at most $170 clean per machine and $510 clean per day.
 
 ### 7.2 Prices and sinks [M1]
 

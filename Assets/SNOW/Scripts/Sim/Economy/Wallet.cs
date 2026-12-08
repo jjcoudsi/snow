@@ -1,5 +1,7 @@
-// Snow.Sim economy: dirty/clean wallet with guards and day-stamped laundering caps (W2-04).
+// Snow.Sim economy: dirty/clean wallet with guards and day-stamped laundering caps (W2-04, M1-02).
 // Ported from SnowGame.Spend/SpendClean, the vend-machine Interact case and StartNextDay's cap reset.
+// M1 (GAME_PLAN 7.1): street spending takes dirty only, clean is never spent silently; laundering is
+// 0.85 per dirty dollar, capped on DIRTY IN per machine per limits day (06:00 rollover), min $2.
 // Money is long whole dollars: no NaN, no fractions; every change is checked for <= 0 and overflow.
 using System;
 using System.Collections.Generic;
@@ -60,12 +62,14 @@ namespace Snow.Sim
     /// <summary>Dirty + clean, saturating at long.MaxValue.</summary>
     public long Total => State.Dirty > long.MaxValue - State.Clean ? long.MaxValue : State.Dirty + State.Clean;
 
+    /// <summary>cleanOnly: clean must cover it. Otherwise legacy: dirty + clean; M1: dirty only.</summary>
     public bool CanAfford(long amount, bool cleanOnly = false) =>
-      amount > 0 && (cleanOnly ? State.Clean >= amount : Total >= amount);
+      amount > 0 && (cleanOnly ? State.Clean >= amount : Rules.LegacyRules ? Total >= amount : State.Dirty >= amount);
 
     bool IWallet.TrySpend(long amount, bool cleanOnly) => TrySpend(amount, cleanOnly) == MoneyResult.Ok;
 
-    /// <summary>Today's Spend: dirty first, the rest from clean. cleanOnly = today's SpendClean.</summary>
+    /// <summary>Legacy: today's Spend, dirty first then the rest from clean. M1: street money, dirty only
+    /// (clean is never spent silently). cleanOnly = clean only (today's SpendClean, Pike's fee).</summary>
     public MoneyResult TrySpend(long amount, bool cleanOnly = false)
     {
       if (amount <= 0) return MoneyResult.InvalidAmount;
@@ -89,9 +93,16 @@ namespace Snow.Sim
     }
 
     /// <summary>Today's blackout: lose floor(dirty × share). Returns the dollars lost.</summary>
-    public long LoseDirtyShare(int basisPoints)
+    public long LoseDirtyShare(int basisPoints) => LoseDirtyShare(basisPoints, 0);
+
+    /// <summary>Lose floor(dirty × share), but never leave less than <paramref name="keepAtLeast"/> dirty
+    /// (GAME_PLAN 6.1 pass-out and 7.5 caught: "never below $50"). Returns the dollars lost.</summary>
+    public long LoseDirtyShare(int basisPoints, long keepAtLeast)
     {
+      if (State.Dirty <= 0) return 0;
       long lost = Prices.MulBpFloor(State.Dirty, basisPoints > EconomyRules.BasisPoints ? EconomyRules.BasisPoints : basisPoints);
+      long room = State.Dirty - Math.Max(0, keepAtLeast);
+      if (lost > room) lost = room > 0 ? room : 0;
       State.Dirty -= lost;
       return lost;
     }
@@ -119,6 +130,11 @@ namespace Snow.Sim
       Math.Max(0, Rules.LaunderCapPerMachinePerDay - LaunderedToday(machineId));
 
     long IWallet.Launder(string machineId, long maxAmount) => Launder(machineId, State.LimitsDay, maxAmount).CleanOut;
+
+    /// <summary>Launder at a clock time: the limits day comes from <see cref="EconomyRules.LimitsDayAt"/>
+    /// (M1 rolls over at 06:00).</summary>
+    public LaunderResult LaunderAt(string machineId, long totalGameSeconds, long maxAmount = long.MaxValue) =>
+      Launder(machineId, Rules.LimitsDayAt(totalGameSeconds), maxAmount);
 
     /// <summary>
     /// Today's vend machine: put min(room, dirty, max) dirty in, get floor(in × rate) clean out. The cap is
