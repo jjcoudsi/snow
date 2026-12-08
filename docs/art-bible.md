@@ -81,6 +81,7 @@ Bevel width = smallest dimension x ratio, clamped to [min, max]. `limit_method=A
 | Car paint | `#ff7b54` `#5ec2ff` `#ffd23f` `#9b7bff` `#5ee6a0` `#ff8fc7` |
 
 Rule: wall = trim hue, +35-50% value, -30-45% saturation. Base plinth = wall shaded -40/255.
+Exception (interiors only): a cream wall `#fff3d1` with coral trim `#e2574c` is allowed (motel rooms); exteriors keep the wall = trim hue rule.
 
 ### Characters (civilians)
 | Slot | Allowed set |
@@ -164,6 +165,7 @@ Measure with `snowkit.tris()` after modifiers; export fails review if over.
 | Car | 9,000 | 3,500 | 1,000 |
 | Building (shell + trims + windows + sign) | 20,000 | 6,000 | 1,500 |
 | Palm tree | 2,500 | 900 | 250 |
+| Landmark prop (fountain, beach hut; ~8 on screen max) | 6,000 | 2,000 | 600 |
 
 Frame target: <= 1.5 M tris visible. Metaball `blob()` output must be decimated (`keep` 0.15-0.25) to hit budget; spheres default `segs=24, rings=14` only for parts >= 0.05 m radius, `segs=12, rings=8` below that, `segs=8, rings=5` below 0.01 m.
 
@@ -211,4 +213,4 @@ Never: pure black-and-white, red full-screen tint, blood colour other than styli
 - Don't use realistic proportions for guns (no slide longer than 3.6x its width).
 - Don't add more than 5 repeats of a tiny detail.
 - Don't use navy/dark-blue clothing on civilians, or hot pink anywhere except the special Snowcap cap.
-- Don't build low poly: no visibly faceted curves (cylinders >= 24 verts above 0.05 m radius, 12 verts minimum).
+- Don't build low poly: no visibly faceted curves (cylinders >= 24 verts above 0.05 m radius, 12 verts minimum). Exception: the palm trunk may use 20 sides, because its stepped rings break the outline.
