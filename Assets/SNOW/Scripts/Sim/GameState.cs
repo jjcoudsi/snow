@@ -37,6 +37,7 @@ namespace Snow.Sim
     public Snow.Sim.Story.StoryState Story = new Snow.Sim.Story.StoryState();
     /// <summary>Dex's front, payback and Bond (M1-03, Sim/Story).</summary>
     public Snow.Sim.Story.DexState Dex = new Snow.Sim.Story.DexState();
+    public Snow.Sim.Story.OpeningState Opening = new Snow.Sim.Story.OpeningState();
 
     /// <summary>Player by index; null when out of range (commands carry the index, R2).</summary>
     public PlayerState Player(int index) =>

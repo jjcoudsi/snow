@@ -9,7 +9,8 @@ using Snow.Sim.Text;
 namespace Snow.Sim.Story
 {
   /// <summary>Kinds in today's list order. None = no job picked.</summary>
-  public enum JobKind { None, Raid, Order, Buy, Pack, VisitDex, HireDex, Launder, Debt }
+  public enum JobKind { None, Raid, Order, Buy, Pack, VisitDex, HireDex, Launder, Debt, MeetDex, SellPayDex }
+  // Append only: StoryState.ActiveJob saves the number. MeetDex / SellPayDex are the M1 opening jobs (M1-04).
 
   /// <summary>
   /// One row of the job list. Reused between builds: read it, don't keep it. TargetId is a spot, stash or
@@ -53,6 +54,7 @@ namespace Snow.Sim.Story
         case JobKind.VisitDex: into.Set("count", Count).Set("amount", Amount); break;
         case JobKind.HireDex: into.Set("amount", Amount); break;
         case JobKind.Debt: into.Set("amount", Amount).Set("day", Day).Set("time", TimeMinute).Set("cash", Cash); break;
+        case JobKind.SellPayDex: into.Set("amount", Amount).Set("day", Day).Set("time", TimeMinute); break;
       }
       return into;
     }
@@ -164,6 +166,44 @@ namespace Snow.Sim.Story
         j.Amount = amt; j.Day = nd; j.TimeMinute = rules.EndMinute;
         long dirty = p.Wallet.Dirty, clean = p.Wallet.Clean;
         j.Cash = dirty > long.MaxValue - clean ? long.MaxValue : dirty + clean;
+      }
+      return _jobs;
+    }
+
+    /// <summary>Dex's spot id in the motel lot (the Runtime turns it into a position).</summary>
+    public const string DexSpot = "dex";
+
+    /// <summary>
+    /// M1 job list (M1-04): the opening job first ("Meet Dex" after the opening texts, then "Sell the six-packs.
+    /// Pay Dex back." while the opening tab is owed), then open regular orders. Pooled like <see cref="Build"/>.
+    /// </summary>
+    public IReadOnlyList<Job> BuildM1(Opening opening, DexState dex, OrderBoard orders)
+    {
+      _jobs.Clear();
+      if (opening != null && opening.Fired(Beat.OpeningTexts) && !opening.Fired(Beat.DexFront))
+      {
+        var j = Next(JobKind.MeetDex, "job.meetDex.title", "job.meetDex.sub");
+        j.TargetId = DexSpot; j.HasTarget = true;
+      }
+      else if (dex != null && dex.FrontGiven && dex.Owed > 0)
+      {
+        var j = Next(JobKind.SellPayDex, "job.sellPayDex.title", "job.sellPayDex.sub");
+        j.Amount = dex.Owed;
+        j.Day = (int)(dex.DueAt / GameClock.SecondsPerDay) + 1;
+        j.TimeMinute = (int)(dex.DueAt % GameClock.SecondsPerDay / GameClock.SecondsPerMinute);
+        j.TargetId = DexSpot; j.HasTarget = true; j.Hot = dex.Late;
+      }
+      if (orders != null)
+      {
+        List<Order> open = orders.State.Orders;
+        for (int i = 0; i < open.Count; i++)
+        {
+          Order o = open[i];
+          var j = Next(JobKind.Order, "job.order.title", "job.order.sub");
+          j.OrderId = o.Id; j.Name = o.CustomerId; j.Product = o.ProductId; j.Count = o.Packs; j.Mix = o.MinMix;
+          j.Place = o.DropId; j.TimeMinute = (int)(o.DueAt % GameClock.SecondsPerDay / GameClock.SecondsPerMinute);
+          j.TargetId = o.DropId; j.HasTarget = true;
+        }
       }
       return _jobs;
     }
