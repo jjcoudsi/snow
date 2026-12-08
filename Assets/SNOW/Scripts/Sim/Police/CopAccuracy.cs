@@ -51,6 +51,8 @@ namespace Snow.Sim.Police
         t.AimTelegraphSec = d.Float("police.accuracy.aimTelegraphSec", t.AimTelegraphSec);
         t.MaxShooters = d.Int("police.accuracy.maxShooters", t.MaxShooters);
         t.FirstShotAfterReacquireMisses = d.Bool("police.accuracy.firstShotAfterReacquireMisses", t.FirstShotAfterReacquireMisses);
+        t.MissMinDeg = d.Float("police.accuracy.missMinDeg", t.MissMinDeg);
+        t.MissMaxDeg = d.Float("police.accuracy.missMaxDeg", t.MissMaxDeg);
       }
       JsonNode weapons = d.Get("weapons.weapons");
       for (int i = 0; i < weapons.Count; i++)

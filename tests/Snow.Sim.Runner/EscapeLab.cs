@@ -8,9 +8,10 @@
 //   (2.5 m gaps through a block) and 3 door-hide interiors. Everyone moves on a sidewalk graph (mid-block nodes every
 //   11.5 / 13.3 m). Line of sight = 2D segment vs building rectangles.
 // - Sight: the committed M1 test (Sim/Police Awareness.UpdateSight via PoliceRules.ForM1, police.json); stars drop
-//   through WantedSystem.DropStar. Read only: nothing in Sim/ is changed.
-// - Escape rules (LKP, ghost/search radius 15+10W, hide progress E, modifiers, re-sight halving) are copied from
-//   GAME_PLAN 9.3 and police.json "escape" here, because M1-09 Escape.cs does not exist yet.
+//   through Escape.Tick. Read only: nothing in Sim/ is changed.
+// - Escape rules (LKP, search radius 15+10W, hide progress E, modifiers, re-sight halving, star drops) run through
+//   the committed Sim/Police Escape.Tick. Cfg's escape values are read from PerceptionTuning (police.json) and only
+//   written back into a fresh PerceptionTuning for the what-if variants below.
 // - Bots know where every cop is (optimistic player). Cops never shoot (as the Wave 1 EscapeLab spec): capture = tackle.
 // Run: dotnet run -c Release --project tests/Snow.Sim.Runner -- escapelab [--runs N] [--seed S] [--t 10,18,28] [--quick]
 using System;
@@ -57,6 +58,20 @@ namespace Snow.Sim.Runner
       }
 
       public float Radius(int w) => RadiusBase + RadiusPerStar * w;
+
+      /// <summary>A fresh police.json PerceptionTuning with this variant's escape values written over it.</summary>
+      public PerceptionTuning ToTuning(GameDefs defs)
+      {
+        var t = PerceptionTuning.FromDefs(defs);
+        for (int w = 1; w <= 3; w++) t.HideSec[w] = T[w];
+        t.EscapeMulMin = MulMin; t.EscapeMulMax = MulMax;
+        t.LostSightSec = LostSightSec;
+        t.SearchRadiusBaseM = RadiusBase; t.SearchRadiusPerStarM = RadiusPerStar;
+        t.MulBeyondRadius = MBeyond; t.MulAlley = MAlley; t.MulDoorHide = MDoor; t.MulCrouchStill = MCrouchStill;
+        t.MulSprinting = MSprint; t.MulUnseeingCopNear = MCopNear; t.UnseeingCopNearM = CopNearM;
+        t.ResightSeenSec = ResightSec; t.ResightInstantWithinM = ResightInstantM; t.ResightProgressMul = ResightMul;
+        return t;
+      }
       public float TotalT(int w) { float s = 0; for (int i = 1; i <= w; i++) s += T[i]; return s; }
     }
 
@@ -64,30 +79,13 @@ namespace Snow.Sim.Runner
     {
       var c = new Cfg();
       Tuning d = defs.Data;
-      for (int w = 1; w <= 3; w++) c.T[w] = d.Float("police.escape.hideSec." + w, c.T[w]);
-      c.MulMin = d.Float("police.escape.mulMin", c.MulMin);
-      c.MulMax = d.Float("police.escape.mulMax", c.MulMax);
-      c.LostSightSec = d.Float("police.escape.lostSightSec", c.LostSightSec);
-      c.RadiusBase = d.Float("police.escape.searchRadiusBaseM", c.RadiusBase);
-      c.RadiusPerStar = d.Float("police.escape.searchRadiusPerStarM", c.RadiusPerStar);
-      JsonNode mods = d.Get("police.escape.modifiers");
-      for (int i = 0; i < mods.Count; i++)
-      {
-        JsonNode m = mods[i];
-        float mul = m["mul"].AsFloat(1f);
-        switch (m["id"].AsString())
-        {
-          case "beyond_search_radius": c.MBeyond = mul; break;
-          case "in_alley": c.MAlley = mul; break;
-          case "door_hide_unseen": c.MDoor = mul; break;
-          case "crouched_still": c.MCrouchStill = mul; break;
-          case "sprinting": c.MSprint = mul; break;
-          case "unseeing_cop_near": c.MCopNear = mul; c.CopNearM = m["withinM"].AsFloat(c.CopNearM); break;
-        }
-      }
-      c.ResightSec = d.Float("police.escape.resight.seenSec", c.ResightSec);
-      c.ResightInstantM = d.Float("police.escape.resight.instantWithinM", c.ResightInstantM);
-      c.ResightMul = d.Float("police.escape.resight.progressMul", c.ResightMul);
+      for (int w = 1; w <= 3; w++) c.T[w] = pt.HideSecFor(w);
+      c.MulMin = pt.EscapeMulMin; c.MulMax = pt.EscapeMulMax;
+      c.LostSightSec = pt.LostSightSec;
+      c.RadiusBase = pt.SearchRadiusBaseM; c.RadiusPerStar = pt.SearchRadiusPerStarM;
+      c.MBeyond = pt.MulBeyondRadius; c.MAlley = pt.MulAlley; c.MDoor = pt.MulDoorHide; c.MCrouchStill = pt.MulCrouchStill;
+      c.MSprint = pt.MulSprinting; c.MCopNear = pt.MulUnseeingCopNear; c.CopNearM = pt.UnseeingCopNearM;
+      c.ResightSec = pt.ResightSeenSec; c.ResightInstantM = pt.ResightInstantWithinM; c.ResightMul = pt.ResightProgressMul;
       c.CopRun = d.Float("police.force.runSpeedMps", c.CopRun);
       c.CopSweep = d.Float("police.force.searchSpeedMps", c.CopSweep);
       c.ArrestReach = d.Float("police.stars.arrest.rangeM", c.ArrestReach);
@@ -355,9 +353,9 @@ namespace Snow.Sim.Runner
       readonly Town _t;
       readonly Cfg _c;
       readonly Awareness _aw;
-      readonly WantedSystem _ws;
+      readonly Escape _esc;
 
-      public Lab(Town t, Cfg c, Awareness aw, WantedSystem ws) { _t = t; _c = c; _aw = aw; _ws = ws; }
+      public Lab(Town t, Cfg c, Awareness aw, Escape esc) { _t = t; _c = c; _aw = aw; _esc = esc; }
 
       public RunResult Run(Policy pol, int startW, IRandom rng)
       {
@@ -393,9 +391,8 @@ namespace Snow.Sim.Runner
         var far = street.Where(i => V2.Distance(t.P[i], player.Pos) >= 40f).ToList();
         for (int k = 0; k < c.Patrols; k++) AddCop(far[rng.Range(0, far.Count)], false);
 
-        bool searching = false;
-        float lostT = 0f, E = 0f, time = 0f, replanT = 0f;
-        V2 lkp = player.Pos;
+        float time = 0f, replanT = 0f;
+        s.Lkp = new V3(player.Pos.X, 0, player.Pos.Z);
         int holdTarget = -1;
         bool enteredUnseen = false, wasInterior = false;
         var input = new PolicePlayerInput();
@@ -406,6 +403,8 @@ namespace Snow.Sim.Runner
           float dt = c.Dt;
           int W = s.StarLevel;
           float radius = c.Radius(W);
+          bool searching = s.Searching;
+          V2 lkp = s.Lkp.XZ;
 
           // ---------------- player
           bool chased = !searching;
@@ -455,61 +454,31 @@ namespace Snow.Sim.Runner
           input.Pos = new V3(player.Pos.X, 0, player.Pos.Z);
           input.Crouched = crouched;
           input.Sprinting = sprinting;
-          bool anySee = _aw.UpdateSight(s, input);
+          _aw.UpdateSight(s, input);
           foreach (var cop in cops)
           {
             cop.SeenT = cop.R.Sees ? cop.SeenT + dt : 0f;
             if (cop.R.Sees && !cop.Hunter) { cop.Hunter = true; cop.R.Mode = CopMode.Hostile; cop.Ph = searching ? Phase.Look : Phase.Chase; cop.LookT = 0f; }
           }
 
-          // ---------------- escape rules (GAME_PLAN 9.3)
-          if (!searching)
+          // ---------------- escape rules (committed Sim/Police Escape.Tick, GAME_PLAN 9.3)
+          input.InAlley = t.InAlley(player.Pos);
+          input.DoorHideUnseen = inInterior && enteredUnseen;
+          input.Still = moved <= 0f;
+          _esc.Tick(s, dt, input, null);
+          if (s.StarLevel == 0) { res.AtLevel[W] += dt; res.Outcome = 0; res.Time = time + dt; return res; }
+          if (s.StarLevel < W) { holdTarget = -1; ReleaseExcess(cops, player.Pos, c.Responders[s.StarLevel]); }
+          if (!searching && s.Searching)
           {
-            if (anySee) { lostT = 0f; lkp = player.Pos; }
-            else
-            {
-              lostT += dt;
-              lkp = lostT <= c.LostSightSec ? player.Pos : lkp; // 0.5 s scent grace, then fixed
-              if (lostT >= c.LostSightSec)
-              {
-                searching = true; holdTarget = -1;
-                if (res.FirstSearch < 0f) res.FirstSearch = time;
-                foreach (var cop in cops) if (cop.Hunter) { cop.Ph = Phase.ToLkp; cop.NeedPath = true; }
-              }
-            }
+            holdTarget = -1;
+            if (res.FirstSearch < 0f) res.FirstSearch = time;
+            foreach (var cop in cops) if (cop.Hunter) { cop.Ph = Phase.ToLkp; cop.NeedPath = true; }
           }
-          else
+          else if (searching && !s.Searching)
           {
-            bool resight = false;
-            foreach (var cop in cops)
-              if (cop.R.Sees && (cop.SeenT >= c.ResightSec || V2.Distance(cop.M.Pos, player.Pos) <= c.ResightInstantM)) resight = true;
-            if (resight)
-            {
-              E *= c.ResightMul;
-              res.Resights++;
-              searching = false; lostT = 0f; lkp = player.Pos; holdTarget = -1;
-              foreach (var cop in cops) if (cop.Hunter) cop.Ph = Phase.Chase;
-            }
-            else
-            {
-              float m = 1f;
-              if (V2.Distance(player.Pos, lkp) > radius) m *= c.MBeyond;
-              if (t.InAlley(player.Pos)) m *= c.MAlley;
-              if (inInterior && enteredUnseen) m *= c.MDoor;
-              if (crouched && moved <= 0f) m *= c.MCrouchStill;
-              if (sprinting) m *= c.MSprint;
-              foreach (var cop in cops)
-                if (!cop.R.Sees && V2.Distance(cop.M.Pos, player.Pos) <= c.CopNearM) { m *= c.MCopNear; break; }
-              m = Math.Max(c.MulMin, Math.Min(c.MulMax, m));
-              E += dt * m;
-              if (E >= c.T[W])
-              {
-                E = 0f;
-                _ws.DropStar(s, null);
-                if (s.StarLevel == 0) { res.AtLevel[W] += dt; res.Outcome = 0; res.Time = time + dt; return res; }
-                ReleaseExcess(cops, player.Pos, c.Responders[s.StarLevel]);
-              }
-            }
+            res.Resights++;
+            holdTarget = -1;
+            foreach (var cop in cops) if (cop.Hunter) cop.Ph = Phase.Chase;
           }
 
           // ---------------- arrest (tackle)
@@ -704,13 +673,16 @@ namespace Snow.Sim.Runner
       return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
     }
 
-    static Stats Batch(Town town, Cfg cfg, Awareness aw, WantedSystem ws, Policy pol, int w, int runs, ulong seed)
+    static Stats Batch(Town town, Cfg cfg, GameDefs defs, Policy pol, int w, int runs, ulong seed)
     {
+      PerceptionTuning pt = cfg.ToTuning(defs);
+      var aw = new Awareness(pt);
+      var esc = new Escape(pt, new WantedSystem(pt), new Known(pt));
       var results = new RunResult[runs];
       Parallel.For(0, runs, i =>
       {
         var rng = new SimRandom(seed + (ulong)(i * 7919) + (ulong)pol * 1000003UL + (ulong)w * 7777777UL).Police;
-        results[i] = new Lab(town, cfg, aw, ws).Run(pol, w, rng);
+        results[i] = new Lab(town, cfg, aw, esc).Run(pol, w, rng);
       });
       var st = new Stats { Runs = runs };
       var times = new List<float>();
@@ -795,7 +767,7 @@ namespace Snow.Sim.Runner
       foreach (var pol in pols)
         for (int w = 1; w <= 3; w++)
         {
-          var st = Batch(town, baseCfg, rules.Awareness, rules.Wanted, pol, w, runs, seed);
+          var st = Batch(town, baseCfg, defs, pol, w, runs, seed);
           baseline[(pol, w)] = st;
           L($"| {PolicyNames[(int)pol]} | {w} | {Pc(st.Esc, runs)} | {Pc(st.Arr, runs)} | {Pc(st.Tmo, runs)} | {F(st.P10)} | {F(st.P25)} | {F(st.P50)} | {F(st.P75)} | {F(st.P90)} | {F(Arithmetic(baseCfg, pol, w))} | {st.MeanResights.ToString("0.00", CultureInfo.InvariantCulture)} | {F(st.FirstSearchP50)} | {F(st.HideP50)} |");
         }
@@ -815,7 +787,7 @@ namespace Snow.Sim.Runner
         L("|---|" + string.Concat(pols.Select(_ => "---|")));
         foreach (var (name, cfg) in variants)
         {
-          var cells = pols.Select(p => { var st = Batch(town, cfg, rules.Awareness, rules.Wanted, p, 3, runs, seed); return $"{F(st.P50)} / {F(st.P90)} / {Pc(st.Esc, runs)}"; });
+          var cells = pols.Select(p => { var st = Batch(town, cfg, defs, p, 3, runs, seed); return $"{F(st.P50)} / {F(st.P90)} / {Pc(st.Esc, runs)}"; });
           L($"| {name} | " + string.Join(" | ", cells) + " |");
         }
         L();
