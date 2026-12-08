@@ -24,6 +24,9 @@ namespace Snow.EditorTools
 
     static SnowSetup()
     {
+      // SNOW builds its world at runtime, so a script reload mid-Play leaves it half-empty and spams errors.
+      // Switch Unity's default "Recompile And Continue Playing" (0) to "Stop Playing And Recompile" (2).
+      if (EditorPrefs.GetInt("ScriptCompilationDuringPlay", 0) == 0) EditorPrefs.SetInt("ScriptCompilationDuringPlay", 2);
       EditorApplication.delayCall += () => { if (!SessionState.GetBool("snow.setup", false)) { SessionState.SetBool("snow.setup", true); Run(false); } };
     }
 
