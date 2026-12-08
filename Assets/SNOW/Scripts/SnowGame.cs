@@ -20,6 +20,9 @@ namespace Snow
     [Tooltip("Tuning values. Leave empty to use the defaults in SnowConfig.cs.")]
     public SnowConfig config;
 
+    [Tooltip("Key and mouse bindings (Assets/SNOW/Input/Snow.inputactions). Empty = load that path in the editor.")]
+    public UnityEngine.InputSystem.InputActionAsset input;
+
     public enum Scene { Title, Play, Pause, Summary, Over, Results }
     public Scene scene = Scene.Title;
 
@@ -41,6 +44,7 @@ namespace Snow
       foreach (var c in Object.FindObjectsByType<Camera>()) c.gameObject.SetActive(false);
       foreach (var l in Object.FindObjectsByType<Light>()) l.gameObject.SetActive(false);
       LoadStrings();
+      SnowInput.Init(input);
 
       _x = new GameContext
       {
@@ -74,6 +78,7 @@ namespace Snow
     }
 
     void OnDisable() { Time.timeScale = 1f; }
+    void OnDestroy() { SnowInput.Shutdown(); }
 
     // clicking back into the window (or the editor's Game view) must not also fire
     void OnApplicationFocus(bool focused) { if (focused && _x != null) _x.LockClick = true; }
