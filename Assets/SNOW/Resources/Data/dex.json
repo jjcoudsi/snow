@@ -9,7 +9,10 @@
   },
   "shop": {
     "_src": "GAME_PLAN 7.2, D25",
-    "sells": ["street_cut", "beach_powder"],
+    "sells": [
+      "street_cut",
+      "beach_powder"
+    ],
     "opensOn": "dex_repaid",
     "wallet": "dirty"
   },
@@ -22,7 +25,10 @@
     "owed": 150,
     "dueDay": 2,
     "dueTime": "22:00",
-    "reminderAtFrac": [0.5, 0.9],
+    "reminderAtFrac": [
+      0.5,
+      0.9
+    ],
     "partialPayments": true,
     "autosaveOnReceive": true
   },
@@ -33,18 +39,25 @@
     "vigPerReset": 25,
     "vigOwedCap": 225,
     "takeCutFromReset": 2,
-    "takeCutFrac": 0.50
+    "takeCutFrac": 0.5
   },
   "repaid": {
     "_src": "GAME_PLAN 7.4, 4.3 beat 12, D4",
     "onTimeBond": 10,
-    "unlocks": ["beach_powder", "brenda", "old_walt", "lefty"],
+    "unlocks": [
+      "beach_powder",
+      "brenda",
+      "old_walt",
+      "lefty"
+    ],
     "autosave": true
   },
   "mercyFront": {
-    "_src": "GAME_PLAN 7.4, D3",
-    "_doc": "offered when netWorth < netWorthBelow and no product held; netWorth = dirty + clean + carried/stashed product at wholesale (bagCost / cansPerBag per special can)",
+    "_src": "GAME_PLAN 7.4, D3; net worth rule per QA R1 (orchestrator approved)",
+    "_doc": "offered when dirty + floor(wholesale value of carried and stashed product) < netWorthBelow and no product held; clean cash is excluded because bags can only be bought with dirty; wholesale per special can = bagCost / cansPerBag, summed, then floored to whole dollars",
     "netWorthBelow": 130,
+    "netWorthCountsClean": false,
+    "wholesaleRounding": "floor",
     "requiresNoProduct": true,
     "product": "street_cut",
     "prePackedPacks": 4,

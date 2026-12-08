@@ -8,7 +8,7 @@ Files: `Assets/SNOW/Resources/Data/{products,customers,police,weapons,tuning,dex
 - **Money:** whole dollars, JSON integers (→ `long`). `wallet` is `"dirty"` or `"clean"`.
 - **Units by suffix:** `Sec` real seconds · `GameHours`/`GameDays` game time · `M` metres · `Mps` metres per second · `Deg` degrees · `PerSec` per real second · `Frac`/`Mul`/`share`/`chance` are 0-1 fractions or multipliers.
 - **Clock times** are `"HH:MM"` strings (24 h). The loader parses them to minutes after midnight; validation rejects anything else.
-- **Milestone gating:** every def has `milestone` (int) and `enabled` (bool). M1 loads only `enabled: true`. Later content is listed with its known numbers and `enabled: false`.
+- **Milestone gating:** every entry that carries `milestone` ≥ 2 also carries `"enabled": false` (checked by script: no exceptions in any file). An entry is live only if `enabled` is not false. M1 loads only live entries. Later content is listed with its known numbers.
 - `null` means "not decided / not applicable in M1". Validation must allow `null` only on disabled defs (except the documented nullable keys below).
 - **Single source:** a number lives in exactly one key. Where a rule needs another file's number, it reads it there (for example the pack price uses `products.pricing`, search find chance uses `police.stop`).
 - **Tier/level lists inherit upward:** in `customers.tiers` and `police.stars.levels`, a key not repeated on a higher entry keeps the lower entry's value.
@@ -69,7 +69,6 @@ Pack price check (Sat 1, Deal 1): Street Cut 29/47/66/85/122, Beach Powder 48/86
 | robber `.hp`, `.runSpeedMps`, `.packsGrabbed` | int/float/int | hp, m/s, packs | robber body | 8.1 |
 | caller `.knownMul` | float | × | share × while Known | 8.1 |
 | caller `.dialSec`, `.talkDownCost` | float / int | s / $ dirty | dial tell; E talk-down price | 8.1 |
-| caller `.callAwarenessGain` | int | meter pts | investigating cop's meter gain (never a star) | 8.1 |
 | `orders.maxOpenTotal` / `maxOpenPerCustomer` | int | — | 3 / 1 | 8.2 |
 | `orders.dueGameHours` | float | game h | due time when no window applies | 8.2 |
 | `orders.needsSupply` | bool | — | no orders when no product and Dex not selling | 8.2 |
@@ -82,19 +81,19 @@ Pack price check (Sat 1, Deal 1): Street Cut 29/47/66/85/122, Beach Powder 48/86
 | `trust.leaveAt` | int | trust | at this trust the regular leaves | 8.2 |
 | `tiers[].id`, `.minTrust` | id / int | trust | cold 0, customer 20, regular 40, trusted 60, loyal 80 | 8.2 |
 | `.maxPacks` | int | packs | order size cap | 8.2 |
-| `.packsBase`, `.packsPerTrust` | int | — | packs = base + floor(Tr/perTrust), ≤ maxPacks and ≤ budget | 8.2 |
+| `.packsBase`, `.packsPerTrust` | int | — | packs = clamp(base + floor(Tr/perTrust), regular.packsMin, min(maxPacks, regular.packsMax)) | 8.2 |
+| `.enabled` | bool | — | loyal is `false` (M2) | 8.2 |
 | `.priceMul` | float | × | the regular's Deal rate | 8.2 |
 | `.maySnitch` | bool | — | cold tier may snitch | 8.2 |
-| `.referrals`, `.referralsMilestone` | int | — | trusted gives 1 referral (names M2) | 8.2 |
+| trusted `.referral.count/milestone/enabled` | int / int / bool | — | 1 referral, M2, off | 8.2 |
 | `.tipMul`, `.forgivesLate` | float / int | — | loyal [M2] | 8.2 |
 | `snitch.*` | float | — | p formula and K floor 0.6 | 8.2 |
-| `winBack.afterGameDays`, `returnTrust`, `oncePerRegular` | int / int / bool | — | Dex smooths it over | 8.2 |
+| `winBack.afterGameDays`, `returnTrust`, `oncePerRegular` | int / int / bool | — | Dex smooths it over after 2 days, back at Tr 20; `oncePerRegular: false` = every time, so the stage gate is always reachable | 8.2, QA R2 |
 | `regulars[].id` | id | — | `skater_jo`, `brenda`, `old_walt` (M1); `lil_tony`, `gus`, `dr_feld`, `mrs_pham`, `chad` (M2 stubs) | 4.1, D1 |
 | `.favoriteProduct` | product id or null | — | what they order | 8.2 |
 | `.minQuality` | int | — | quality standard (= product base in M1) | 8.2 |
 | `.minMix` | int | cans | special cans per pack they accept | 8.2 |
-| `.packsMin/Max` | int | packs | order size before the Regular tier formula | 8.2 |
-| `.budget` | int | $ | most they pay per order; caps tier pack growth | **gap** |
+| `.packsMin/Max` | int | packs | hard order-size bounds for this regular in M1 (the tier formula can't exceed `packsMax`) | 8.2 |
 | `.windows[]` | {from,to} "HH:MM" | clock | delivery window; due = window end | 8.2 |
 | `.orderTextAt`, `.orderTextTime` | enum / "HH:MM" | — | `window_start` or `evening_before` | 8.2, **gap** for times |
 | `.places` | id[] | — | drop spot ids (level-designer places them) | 8.2 |
@@ -117,11 +116,12 @@ Pack price check (Sat 1, Deal 1): Street Cut 29/47/66/85/122, Beach Powder 48/86
 | `awareness.lightsOutMul` | float | × | fill during Lights Out (window in tuning.clock) | 6.1, 9.1 |
 | `awareness.decayDelaySec`, `decayPerSec` | float | s, pts/s | unseen 2 s → −16/s | 9.1 |
 | `awareness.acts[].id`, `.ratePerSec` | id / float | pts/s | per-act fill | 9.1 |
+| `acts[].chipKey`, `awareness.lightsOutChipKey`, `recognition.chipKey` | string key | — | HUD reason chip in `en.json` | 9.2, 11.2 |
 | `acts[].withinM` | float | m | act only counts within this range | 9.1 |
 | `acts[product_concealed].knownRangeMul` | float | — | its 11 m × (1 + 0.6K) | 9.1 |
 | `awareness.dealSeen.instant`, `minDistFMul`, `starAtDistF` | float | — | +70·max(0.4, distF); ★1 if distF ≥ 0.6 | 9.1 |
 | `awareness.recognition.*` | float | — | +30K/s up to 100K, within 6 + 14K m | 9.1 |
-| `awareness.callerInvestigateGain` | int | pts | (mirror of caller gain; see gaps: one must go) | 8.1 |
+| `awareness.callerInvestigateGain` | int | pts | investigating cop's meter gain when a caller's call completes (never a star); the only copy | 8.1 |
 | `stop.searchSec`, `fleeDistanceM` | float | s, m | 1.6 s search; > 4 m = fleeing | 9.1 |
 | `stop.findBase`, `findPerSpecial`, `findMax` | float | chance | min(0.95, 0.35 + 0.10·s) per pack | 5.2 |
 | `stop.looseAlwaysFound` | bool | — | loose cans always found | 5.2 |
@@ -131,6 +131,7 @@ Pack price check (Sat 1, Deal 1): Street Cut 29/47/66/85/122, Beach Powder 48/86
 | `hearing.addsStars` | bool | — | always false (fairness rule 7) | 9.1, 9.5 |
 | `stars.capM1`, `max` | int | ★ | 3 in M1, 5 later | 9.2 |
 | `stars.floors[].id`, `.floor` | id / int | ★ | crime → W = max(W, floor) | 9.2, 10.2 |
+| `stars.floors[].chipKey` | string key | — | reason chip ("Seen dealing ★"); M2 floors have none | 9.2 |
 | `floors[].aimConeDeg`, `withinM`, `afterSec`, `officersDown`, `contactSec` | float/int | °, m, s | per-crime condition | 9.2 |
 | `stars.levels[].responders` | int or null | cops | 2/4/6 in M1 (★4-5 not in GAME_PLAN: null) | 9.2 |
 | `levels[].weapon` | weapon id or `none` | — | cop weapon at that level | 9.2 |
@@ -208,7 +209,7 @@ Feel values that stay in `SnowConfig` (not rules): `fireBuffer`, `pistolSpread`,
 | `caught.missedOrderPenaltyPerSkip` | int | — | each order missed in a skip takes one "missed" penalty | 7.5 |
 | `stageGate.*` | — | — | front repaid + one regular ≥ 40 + Day ≥ 2; autosave | 2 |
 | `story.minSecBetweenStoryTexts` | float | s | max 1 story text per 2 min | 4 |
-| `outfits.ids`, `price`, `at` | id[] / int / id | $ | 3 free outfits at the wardrobe | 10.3 |
+| `outfits.outfits[].id`, `.nameKey`, `price`, `at` | id / key / int / id | $ | 3 free outfits (`outfit.starter/beach/night`) at the wardrobe | 10.3 |
 | `motelRent.*` | — | $ | $25/day from Day 4, never evicts [M2, off] | 6.3 |
 
 ## dex.json
@@ -227,6 +228,7 @@ Feel values that stay in `SnowConfig` (not rules): `fireBuffer`, `pistolSpread`,
 | `late.takeCutFromReset`, `takeCutFrac` | int / float | resets / fraction | from the 2nd 06:00 Dex takes 50% of each street sale | 7.4 |
 | `repaid.onTimeBond`, `unlocks`, `autosave` | int / id[] / bool | Bond | +10; Beach Powder, Brenda, Walt, Lefty | 7.4, D4 |
 | `mercyFront.netWorthBelow`, `requiresNoProduct` | int / bool | $ | net worth < $130 and no product | 7.4, D3 |
+| `mercyFront.netWorthCountsClean`, `wholesaleRounding` | bool / enum | — | `false` / `floor`: net worth = dirty + floor(Σ special cans × bagCost/cansPerBag); clean excluded (bags are dirty-only) | 7.1, QA R1 |
 | `mercyFront.product`, `prePackedPacks`, `prePackedMix`, `owedAdd`, `owedCap` | — | $ | 4 Street Cut packs, +$150, total owed ≤ $450 | 7.4 |
 | `mercyFront.bondLossFromNth`, `bondLoss` | int | Bond | −5 from the 2nd mercy front | 7.4, 4.2 |
 | `bond.start`, `min`, `max`, `readFromMilestone` | int | Bond | 50, 0-100, tracked M1, read M2 | 4.2 |
@@ -243,13 +245,13 @@ Feel values that stay in `SnowConfig` (not rules): `fireBuffer`, `pistolSpread`,
 | `.categories` | id[] | — | `funny`, `tense`, `opportunity`, `cover` | live-ops |
 | `.cooldownSec` | float | s | per-event cooldown | **gap** (live-ops) |
 | `.needs` | object | — | eligibility (`maxStars`, `minDay`, `freeCops`, `noEventForSec`, `nearMachineM`, `nearBeachM`, `holdingPack`, `patrolNear`) | live-ops |
-| per-event effect keys | — | — | see file; all from live-ops-designer's table | **gap** (live-ops) |
+| per-event effect keys | — | — | see file; all from live-ops-designer's table (`snowcap_jackpot.propCansDropped` is visual only, `grantsItems: false`; `cop_lunch_break.coffeeWallet` dirty) | **gap** (live-ops) |
 
 ## GAME_PLAN gaps filled (producer to confirm)
 
 | # | File.key | Chosen value | Why / where it came from |
 |---|---|---|---|
-| G1 | `customers.regulars[].budget` | Jo $150, Brenda $270, Walt $140 | GAME_PLAN gives no budgets (game-designer's $40/$100/$50 predate the new prices). Set so the GAME_PLAN pack counts hold: at the Regular ×1.05 rate and mix 3, Jo fits 2 packs, Brenda 2, Walt 1, so the tier formula `1 + floor(Tr/30)` can't push them past their table sizes. Proposed rule: budget caps pack count; pay = price (never above budget). |
+| G1 | regular budgets | **removed** (QA R3) | GAME_PLAN gives no budgets, and a dollar budget only held pack sizes at one mix. `packsMin/packsMax` are now the hard M1 caps (Jo 1-2, Brenda 2, Walt 1); pay = pack price × tier rate. A dollar budget can return in M2 if needed. |
 | G2 | `regulars[].orderTextAt` | Jo, Brenda `window_start`; Walt `evening_before` at 20:00 | GAME_PLAN says Walt texts "the evening before", no time; others unstated. |
 | G3 | order due time for regulars | due = window end; `orders.dueGameHours` 3 used when no window | GAME_PLAN says "due = 3 game hours, or the window end"; I read it as window end for regulars. |
 | G4 | `skater_jo.unlock.chancePerSale` | 0.34 | GAME_PLAN only says "guaranteed by the 3rd boardwalk sale after minute 6". |
@@ -267,8 +269,11 @@ Feel values that stay in `SnowConfig` (not rules): `fireBuffer`, `pistolSpread`,
 | G16 | GAME_PLAN 7.4 "vig cap $225" vs "total owed cap $450" | both kept: vig can raise owed only up to $225; mercy fronts can raise it up to $450 | The two caps read as different rules. |
 
 ## Conflicts / notes for the producer
+- **Mercy front wording (QA R1, orchestrator approved):** GAME_PLAN 7.4 says net worth is "dirty + clean + carried/stashed product at wholesale". The data leaves **clean out** (clean can't buy bags, so counting it softlocks a player with laundered cash) and floors the wholesale value to whole dollars. GAME_PLAN 7.4's text should be updated by the producer to match.
+- **Win-back (QA R2):** unlimited, so losing all three regulars can never block the stage gate.
 - **dex.json vs tuning.json:** the task put Dex front/vig/mercy in tuning.json; ARCHITECTURE §5 lists a separate `dex.json`. I followed ARCHITECTURE (Dex rules only in dex.json, nothing duplicated in tuning).
-- **Caller investigate gain** sits in `customers.buyerTypes[caller].callAwarenessGain` and `police.awareness.callerInvestigateGain` (both 40). That breaks the single-source rule; lead-programmer should pick one when writing `PoliceDef` (I recommend police.json) and I'll delete the other.
+- **Caller investigate gain:** only `police.awareness.callerInvestigateGain` (40) now; the customers copy is deleted (QA R5).
+- **Writer:** please add `chip.hitCivilian` (hitting a non-cop in a cop's view, ★2; used by `police.stars.floors[hit_noncop_seen].chipKey`). All other chip/outfit keys referenced already exist in `en.json`.
 - **Pike bribe**: GAME_PLAN 7.2 flat $150 wins over systems wave 1 (`150 + 350K`).
 - **Mercy front**: GAME_PLAN has no "once per day" limit (economy wave 1 did); followed GAME_PLAN.
 - `SnowConfig` duplicates (start cash 400, carry, pack secs, launder 0.8/450, bribe 400, damage/rates, speeds) must be removed or ignored by lead-programmer as systems move to JSON (ARCH §5).

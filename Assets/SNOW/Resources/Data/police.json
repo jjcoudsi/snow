@@ -18,11 +18,34 @@
     "decayDelaySec": 2,
     "decayPerSec": 16,
     "acts": [
-      { "id": "product_in_hand", "ratePerSec": 80 },
-      { "id": "product_concealed", "ratePerSec": 35, "withinM": 11, "knownRangeMul": 0.6 },
-      { "id": "pistol_in_hand", "ratePerSec": 40 },
-      { "id": "sprinting", "ratePerSec": 15, "withinM": 8 },
-      { "id": "trespassing", "ratePerSec": 25 }
+      {
+        "id": "product_in_hand",
+        "ratePerSec": 80,
+        "chipKey": "chip.productInHand"
+      },
+      {
+        "id": "product_concealed",
+        "ratePerSec": 35,
+        "withinM": 11,
+        "knownRangeMul": 0.6,
+        "chipKey": "chip.carrying"
+      },
+      {
+        "id": "pistol_in_hand",
+        "ratePerSec": 40,
+        "chipKey": "chip.pistol"
+      },
+      {
+        "id": "sprinting",
+        "ratePerSec": 15,
+        "withinM": 8,
+        "chipKey": "chip.sprinting"
+      },
+      {
+        "id": "trespassing",
+        "ratePerSec": 25,
+        "chipKey": "chip.trespass"
+      }
     ],
     "dealSeen": {
       "instant": 70,
@@ -33,9 +56,11 @@
       "ratePerSecPerK": 30,
       "capPerK": 100,
       "rangeBaseM": 6,
-      "rangePerKM": 14
+      "rangePerKM": 14,
+      "chipKey": "chip.known"
     },
-    "callerInvestigateGain": 40
+    "callerInvestigateGain": 40,
+    "lightsOutChipKey": "chip.lightsOut"
   },
   "stop": {
     "_src": "GAME_PLAN 9.1, 5.2",
@@ -43,7 +68,7 @@
     "searchSec": 1.6,
     "fleeDistanceM": 4,
     "findBase": 0.35,
-    "findPerSpecial": 0.10,
+    "findPerSpecial": 0.1,
     "findMax": 0.95,
     "looseAlwaysFound": true
   },
@@ -62,28 +87,126 @@
     "capM1": 3,
     "max": 5,
     "floors": [
-      { "id": "deal_seen_close", "floor": 1 },
-      { "id": "flee_search", "floor": 1 },
-      { "id": "resist_search", "floor": 1 },
-      { "id": "punch_anyone", "floor": 2 },
-      { "id": "hit_noncop_seen", "floor": 2 },
-      { "id": "resist_arrest", "floor": 2 },
-      { "id": "pistol_aimed_at_cop", "floor": 3, "aimConeDeg": 30 },
-      { "id": "shot_cop_in_sight", "floor": 3 },
-      { "id": "bullet_near_cop", "floor": 3, "withinM": 5 },
-      { "id": "cop_hit", "floor": 3 },
-      { "id": "officer_down", "floor": 4, "milestone": 2 },
-      { "id": "shootout_long", "floor": 4, "afterSec": 30, "milestone": 2 },
-      { "id": "star4_escalation", "floor": 5, "officersDown": 2, "contactSec": 120, "milestone": 2 }
+      {
+        "id": "deal_seen_close",
+        "floor": 1,
+        "chipKey": "chip.dealSeen"
+      },
+      {
+        "id": "flee_search",
+        "floor": 1,
+        "chipKey": "chip.fled"
+      },
+      {
+        "id": "resist_search",
+        "floor": 1,
+        "chipKey": "chip.resisted"
+      },
+      {
+        "id": "punch_anyone",
+        "floor": 2,
+        "chipKey": "chip.punch"
+      },
+      {
+        "id": "hit_noncop_seen",
+        "floor": 2,
+        "chipKey": "chip.hitCivilian"
+      },
+      {
+        "id": "resist_arrest",
+        "floor": 2,
+        "chipKey": "chip.resistArrest"
+      },
+      {
+        "id": "pistol_aimed_at_cop",
+        "floor": 3,
+        "aimConeDeg": 30,
+        "chipKey": "chip.aimCop"
+      },
+      {
+        "id": "shot_cop_in_sight",
+        "floor": 3,
+        "chipKey": "chip.shotsFired"
+      },
+      {
+        "id": "bullet_near_cop",
+        "floor": 3,
+        "withinM": 5,
+        "chipKey": "chip.shotsFired"
+      },
+      {
+        "id": "cop_hit",
+        "floor": 3,
+        "chipKey": "chip.copHit"
+      },
+      {
+        "id": "officer_down",
+        "floor": 4,
+        "milestone": 2,
+        "enabled": false
+      },
+      {
+        "id": "shootout_long",
+        "floor": 4,
+        "afterSec": 30,
+        "milestone": 2,
+        "enabled": false
+      },
+      {
+        "id": "star4_escalation",
+        "floor": 5,
+        "officersDown": 2,
+        "contactSec": 120,
+        "milestone": 2,
+        "enabled": false
+      }
     ],
     "levels": [
-      { "stars": 1, "responders": 2, "weapon": "none", "backupEverySec": null, "milestone": 1 },
-      { "stars": 2, "responders": 4, "weapon": "cop_baton", "backupEverySec": 12, "milestone": 1 },
-      { "stars": 3, "responders": 6, "weapon": "cop_pistol", "backupEverySec": 8, "intersectionsHeld": 2, "milestone": 1 },
-      { "stars": 4, "responders": null, "weapon": "cop_pistol", "backupEverySec": 5, "flankers": true, "milestone": 2 },
-      { "stars": 5, "responders": null, "weapon": "cop_pistol", "backupEverySec": 4, "helicopter": true, "milestone": 2 }
+      {
+        "stars": 1,
+        "responders": 2,
+        "weapon": "none",
+        "backupEverySec": null,
+        "milestone": 1
+      },
+      {
+        "stars": 2,
+        "responders": 4,
+        "weapon": "cop_baton",
+        "backupEverySec": 12,
+        "milestone": 1
+      },
+      {
+        "stars": 3,
+        "responders": 6,
+        "weapon": "cop_pistol",
+        "backupEverySec": 8,
+        "intersectionsHeld": 2,
+        "milestone": 1
+      },
+      {
+        "stars": 4,
+        "responders": null,
+        "weapon": "cop_pistol",
+        "backupEverySec": 5,
+        "flankers": true,
+        "milestone": 2,
+        "enabled": false
+      },
+      {
+        "stars": 5,
+        "responders": null,
+        "weapon": "cop_pistol",
+        "backupEverySec": 4,
+        "helicopter": true,
+        "milestone": 2,
+        "enabled": false
+      }
     ],
-    "arrest": { "tackleSec": 1.6, "rangeM": 1.9 }
+    "arrest": {
+      "tackleSec": 1.6,
+      "rangeM": 1.9
+    }
   },
   "force": {
     "_src": "GAME_PLAN 9.2, 10.1",
@@ -100,13 +223,17 @@
   "accuracy": {
     "_src": "GAME_PLAN 9.2",
     "_doc": "acc = clamp(base[stars] - perMeter*d - move - crouch - cover, min, max)",
-    "baseByStars": { "3": 0.40, "4": 0.55, "5": 0.65 },
+    "baseByStars": {
+      "3": 0.4,
+      "4": 0.55,
+      "5": 0.65
+    },
     "perMeter": 0.012,
     "moveFastAboveMps": 5,
     "moveFast": 0.22,
     "moveSlowAboveMps": 2,
-    "moveSlow": 0.10,
-    "crouch": 0.10,
+    "moveSlow": 0.1,
+    "crouch": 0.1,
     "cover": 0.15,
     "min": 0.05,
     "max": 0.85,
@@ -120,23 +247,74 @@
     "lostSightSec": 0.5,
     "searchRadiusBaseM": 15,
     "searchRadiusPerStarM": 10,
-    "hideSec": { "1": 10, "2": 18, "3": 28, "4": 40, "5": 60 },
+    "hideSec": {
+      "1": 10,
+      "2": 18,
+      "3": 28,
+      "4": 40,
+      "5": 60
+    },
     "mulMin": 0.25,
     "mulMax": 3.0,
     "modifiers": [
-      { "id": "beyond_search_radius", "mul": 1.5, "milestone": 1 },
-      { "id": "in_alley", "mul": 1.3, "milestone": 1 },
-      { "id": "door_hide_unseen", "mul": 1.6, "milestone": 1 },
-      { "id": "crouched_still", "mul": 1.2, "milestone": 1 },
-      { "id": "sprinting", "mul": 0.7, "milestone": 1 },
-      { "id": "unseeing_cop_near", "mul": 0.5, "withinM": 10, "milestone": 1 },
-      { "id": "crowd", "mul": 1.25, "civilians": 3, "withinM": 4, "milestone": 2 }
+      {
+        "id": "beyond_search_radius",
+        "mul": 1.5,
+        "milestone": 1
+      },
+      {
+        "id": "in_alley",
+        "mul": 1.3,
+        "milestone": 1
+      },
+      {
+        "id": "door_hide_unseen",
+        "mul": 1.6,
+        "milestone": 1
+      },
+      {
+        "id": "crouched_still",
+        "mul": 1.2,
+        "milestone": 1
+      },
+      {
+        "id": "sprinting",
+        "mul": 0.7,
+        "milestone": 1
+      },
+      {
+        "id": "unseeing_cop_near",
+        "mul": 0.5,
+        "withinM": 10,
+        "milestone": 1
+      },
+      {
+        "id": "crowd",
+        "mul": 1.25,
+        "civilians": 3,
+        "withinM": 4,
+        "milestone": 2,
+        "enabled": false
+      }
     ],
     "oneOffs": [
-      { "id": "outfit_change_unseen", "addFracOfT": 0.4, "milestone": 1 },
-      { "id": "car_swap_unseen", "addFracOfT": 0.3, "milestone": 3 }
+      {
+        "id": "outfit_change_unseen",
+        "addFracOfT": 0.4,
+        "milestone": 1
+      },
+      {
+        "id": "car_swap_unseen",
+        "addFracOfT": 0.3,
+        "milestone": 3,
+        "enabled": false
+      }
     ],
-    "resight": { "seenSec": 0.5, "instantWithinM": 8, "progressMul": 0.5 }
+    "resight": {
+      "seenSec": 0.5,
+      "instantWithinM": 8,
+      "progressMul": 0.5
+    }
   },
   "known": {
     "_src": "GAME_PLAN 9.4, D21",

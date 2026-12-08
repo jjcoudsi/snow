@@ -30,7 +30,7 @@
     "at": "04:00",
     "wakeTime": "11:00",
     "wakeAt": "motel_room_7",
-    "dirtyLossFrac": 0.10,
+    "dirtyLossFrac": 0.1,
     "cashFloor": 50
   },
   "player": {
@@ -62,14 +62,23 @@
   },
   "saturation": {
     "_src": "GAME_PLAN 5.3",
-    "zones": ["sunrise_row", "fountain_square", "boardwalk", "depot_flats"],
+    "zones": [
+      "sunrise_row",
+      "fountain_square",
+      "boardwalk",
+      "depot_flats"
+    ],
     "perSaleMul": 0.96,
     "recoverPerRealMin": 0.02,
-    "floor": 0.60
+    "floor": 0.6
   },
   "laundering": {
     "_src": "GAME_PLAN 7.1",
-    "machines": ["snowcap_v1", "snowcap_v2", "snowcap_v3"],
+    "machines": [
+      "snowcap_v1",
+      "snowcap_v2",
+      "snowcap_v3"
+    ],
     "cleanPerDirty": 0.85,
     "capPerMachinePerDay": 200,
     "minDirty": 2
@@ -79,7 +88,7 @@
     "_doc": "never touched: clean cash, stash, pistol and ammo, save",
     "caught": {
       "productLoss": "all_carried",
-      "dirtyLossFrac": 0.30,
+      "dirtyLossFrac": 0.3,
       "cashFloor": 50,
       "gameHours": 6,
       "knownFloor": 0.7,
@@ -89,7 +98,7 @@
     },
     "busted": {
       "productLoss": "found_packs_and_loose",
-      "dirtyLossFrac": 0.30,
+      "dirtyLossFrac": 0.3,
       "cashFloor": 50,
       "gameHours": 2,
       "knownFloor": 0.5
@@ -110,9 +119,22 @@
   },
   "outfits": {
     "_src": "GAME_PLAN 10.3, 7.2",
-    "ids": ["starter_jacket", "beach_tee", "night_hoodie"],
     "price": 0,
-    "at": "motel_wardrobe"
+    "at": "motel_wardrobe",
+    "outfits": [
+      {
+        "id": "starter_jacket",
+        "nameKey": "outfit.starter"
+      },
+      {
+        "id": "beach_tee",
+        "nameKey": "outfit.beach"
+      },
+      {
+        "id": "night_hoodie",
+        "nameKey": "outfit.night"
+      }
+    ]
   },
   "motelRent": {
     "_src": "GAME_PLAN 6.3",
