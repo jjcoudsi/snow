@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "start": {
+    "_src": "GAME_PLAN 7.1, 4.3 beat 0",
+    "dirty": 200,
+    "clean": 0,
+    "day": 1,
+    "time": "08:00",
+    "spawn": "motel_room_7"
+  },
+  "clock": {
+    "_src": "GAME_PLAN 6.1, D9, D30",
+    "daySec": 900,
+    "resetTime": "06:00",
+    "lightsOutFrom": "00:00",
+    "lightsOutTo": "06:00",
+    "nightFrom": "20:00",
+    "nightTo": "06:00"
+  },
+  "sleep": {
+    "_src": "GAME_PLAN 6.1",
+    "from": "20:00",
+    "to": "04:00",
+    "wakeTime": "08:00",
+    "healFull": true,
+    "autosave": true
+  },
+  "passOut": {
+    "_src": "GAME_PLAN 6.1, 7.5",
+    "at": "04:00",
+    "wakeTime": "11:00",
+    "wakeAt": "motel_room_7",
+    "dirtyLossFrac": 0.10,
+    "cashFloor": 50
+  },
+  "player": {
+    "_src": "GAME_PLAN 10.1",
+    "hp": 100,
+    "regenPerSec": 12,
+    "regenDelaySec": 5,
+    "walkMps": 4.6,
+    "sprintMps": 7.8,
+    "crouchMps": 2.4
+  },
+  "npcHealth": {
+    "_src": "GAME_PLAN 10.2",
+    "civilianHp": 60
+  },
+  "carry": {
+    "_src": "GAME_PLAN 5.2",
+    "packs": 6,
+    "looseCans": 24
+  },
+  "packing": {
+    "_src": "GAME_PLAN 5.2, D24",
+    "cost": 0,
+    "secPerPack": 1.3,
+    "mixMin": 1,
+    "mixMax": 6,
+    "mixDefault": 3,
+    "benchOnly": true
+  },
+  "saturation": {
+    "_src": "GAME_PLAN 5.3",
+    "zones": ["sunrise_row", "fountain_square", "boardwalk", "depot_flats"],
+    "perSaleMul": 0.96,
+    "recoverPerRealMin": 0.02,
+    "floor": 0.60
+  },
+  "laundering": {
+    "_src": "GAME_PLAN 7.1",
+    "machines": ["snowcap_v1", "snowcap_v2", "snowcap_v3"],
+    "cleanPerDirty": 0.85,
+    "capPerMachinePerDay": 200,
+    "minDirty": 2
+  },
+  "caught": {
+    "_src": "GAME_PLAN 7.5, D5, D6",
+    "_doc": "never touched: clean cash, stash, pistol and ammo, save",
+    "caught": {
+      "productLoss": "all_carried",
+      "dirtyLossFrac": 0.30,
+      "cashFloor": 50,
+      "gameHours": 6,
+      "knownFloor": 0.7,
+      "wakeAtArrest": "police_station",
+      "wakeAtKo": "motel_room_7",
+      "starsAfter": 0
+    },
+    "busted": {
+      "productLoss": "found_packs_and_loose",
+      "dirtyLossFrac": 0.30,
+      "cashFloor": 50,
+      "gameHours": 2,
+      "knownFloor": 0.5
+    },
+    "missedOrderPenaltyPerSkip": 1
+  },
+  "stageGate": {
+    "_src": "GAME_PLAN 2",
+    "stage": 2,
+    "needsDexFirstFrontRepaid": true,
+    "needsRegularTrust": 40,
+    "minDay": 2,
+    "autosave": true
+  },
+  "story": {
+    "_src": "GAME_PLAN 4",
+    "minSecBetweenStoryTexts": 120
+  },
+  "outfits": {
+    "_src": "GAME_PLAN 10.3, 7.2",
+    "ids": ["starter_jacket", "beach_tee", "night_hoodie"],
+    "price": 0,
+    "at": "motel_wardrobe"
+  },
+  "motelRent": {
+    "_src": "GAME_PLAN 6.3",
+    "milestone": 2,
+    "enabled": false,
+    "prepaidDays": 3,
+    "perDay": 25,
+    "evicts": false
+  }
+}

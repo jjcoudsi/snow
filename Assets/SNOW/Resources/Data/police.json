@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "sight": {
+    "_src": "GAME_PLAN 9.1, 9.4",
+    "rangeM": 20,
+    "halfAngleDeg": 55,
+    "nearRadiusM": 3,
+    "eyeHeightM": 1.6,
+    "crouchRangeMul": 0.7,
+    "knownRangeMul": 0.6
+  },
+  "awareness": {
+    "_src": "GAME_PLAN 9.1",
+    "_doc": "fill/s = rate * distF * (1 + knownFillMul*K) * (lightsOutMul in Lights Out); distF = d <= nearRadiusM ? 1 : clamp01(1 - (d - nearRadiusM)/(R - nearRadiusM))",
+    "meterMax": 100,
+    "knownFillMul": 1.0,
+    "lightsOutMul": 1.5,
+    "decayDelaySec": 2,
+    "decayPerSec": 16,
+    "acts": [
+      { "id": "product_in_hand", "ratePerSec": 80 },
+      { "id": "product_concealed", "ratePerSec": 35, "withinM": 11, "knownRangeMul": 0.6 },
+      { "id": "pistol_in_hand", "ratePerSec": 40 },
+      { "id": "sprinting", "ratePerSec": 15, "withinM": 8 },
+      { "id": "trespassing", "ratePerSec": 25 }
+    ],
+    "dealSeen": {
+      "instant": 70,
+      "minDistFMul": 0.4,
+      "starAtDistF": 0.6
+    },
+    "recognition": {
+      "ratePerSecPerK": 30,
+      "capPerK": 100,
+      "rangeBaseM": 6,
+      "rangePerKM": 14
+    },
+    "callerInvestigateGain": 40
+  },
+  "stop": {
+    "_src": "GAME_PLAN 9.1, 5.2",
+    "_doc": "meter at meterMax -> stop; find chance per pack = min(findMax, findBase + findPerSpecial * s)",
+    "searchSec": 1.6,
+    "fleeDistanceM": 4,
+    "findBase": 0.35,
+    "findPerSpecial": 0.10,
+    "findMax": 0.95,
+    "looseAlwaysFound": true
+  },
+  "hearing": {
+    "_src": "GAME_PLAN 9.1",
+    "gunshotM": 40,
+    "fightM": 12,
+    "sprintM": 5,
+    "perWallMul": 0.5,
+    "reactionMinSec": 0.3,
+    "reactionMaxSec": 0.6,
+    "addsStars": false
+  },
+  "stars": {
+    "_src": "GAME_PLAN 9.2",
+    "capM1": 3,
+    "max": 5,
+    "floors": [
+      { "id": "deal_seen_close", "floor": 1 },
+      { "id": "flee_search", "floor": 1 },
+      { "id": "resist_search", "floor": 1 },
+      { "id": "punch_anyone", "floor": 2 },
+      { "id": "hit_noncop_seen", "floor": 2 },
+      { "id": "resist_arrest", "floor": 2 },
+      { "id": "pistol_aimed_at_cop", "floor": 3, "aimConeDeg": 30 },
+      { "id": "shot_cop_in_sight", "floor": 3 },
+      { "id": "bullet_near_cop", "floor": 3, "withinM": 5 },
+      { "id": "cop_hit", "floor": 3 },
+      { "id": "officer_down", "floor": 4, "milestone": 2 },
+      { "id": "shootout_long", "floor": 4, "afterSec": 30, "milestone": 2 },
+      { "id": "star4_escalation", "floor": 5, "officersDown": 2, "contactSec": 120, "milestone": 2 }
+    ],
+    "levels": [
+      { "stars": 1, "responders": 2, "weapon": "none", "backupEverySec": null, "milestone": 1 },
+      { "stars": 2, "responders": 4, "weapon": "cop_baton", "backupEverySec": 12, "milestone": 1 },
+      { "stars": 3, "responders": 6, "weapon": "cop_pistol", "backupEverySec": 8, "intersectionsHeld": 2, "milestone": 1 },
+      { "stars": 4, "responders": null, "weapon": "cop_pistol", "backupEverySec": 5, "flankers": true, "milestone": 2 },
+      { "stars": 5, "responders": null, "weapon": "cop_pistol", "backupEverySec": 4, "helicopter": true, "milestone": 2 }
+    ],
+    "arrest": { "tackleSec": 1.6, "rangeM": 1.9 }
+  },
+  "force": {
+    "_src": "GAME_PLAN 9.2, 10.1",
+    "copCap": 9,
+    "baselineCopsDay1to2": 3,
+    "baselineCopsFromDay": 3,
+    "baselineCopsLater": 4,
+    "backupMinSpawnM": 30,
+    "runSpeedMps": 5.6,
+    "searchSpeedMps": 4.5,
+    "fountainSquareCopsWithinM": 40,
+    "fountainSquareCops": 2
+  },
+  "accuracy": {
+    "_src": "GAME_PLAN 9.2",
+    "_doc": "acc = clamp(base[stars] - perMeter*d - move - crouch - cover, min, max)",
+    "baseByStars": { "3": 0.40, "4": 0.55, "5": 0.65 },
+    "perMeter": 0.012,
+    "moveFastAboveMps": 5,
+    "moveFast": 0.22,
+    "moveSlowAboveMps": 2,
+    "moveSlow": 0.10,
+    "crouch": 0.10,
+    "cover": 0.15,
+    "min": 0.05,
+    "max": 0.85,
+    "aimTelegraphSec": 0.7,
+    "maxShooters": 2,
+    "firstShotAfterReacquireMisses": true
+  },
+  "escape": {
+    "_src": "GAME_PLAN 9.3, D20 (provisional until EscapeLab M1-14)",
+    "_doc": "E += dt * clamp(product of modifiers, mulMin, mulMax); E >= hideSec[W] -> W -= 1, E = 0",
+    "lostSightSec": 0.5,
+    "searchRadiusBaseM": 15,
+    "searchRadiusPerStarM": 10,
+    "hideSec": { "1": 10, "2": 18, "3": 28, "4": 40, "5": 60 },
+    "mulMin": 0.25,
+    "mulMax": 3.0,
+    "modifiers": [
+      { "id": "beyond_search_radius", "mul": 1.5, "milestone": 1 },
+      { "id": "in_alley", "mul": 1.3, "milestone": 1 },
+      { "id": "door_hide_unseen", "mul": 1.6, "milestone": 1 },
+      { "id": "crouched_still", "mul": 1.2, "milestone": 1 },
+      { "id": "sprinting", "mul": 0.7, "milestone": 1 },
+      { "id": "unseeing_cop_near", "mul": 0.5, "withinM": 10, "milestone": 1 },
+      { "id": "crowd", "mul": 1.25, "civilians": 3, "withinM": 4, "milestone": 2 }
+    ],
+    "oneOffs": [
+      { "id": "outfit_change_unseen", "addFracOfT": 0.4, "milestone": 1 },
+      { "id": "car_swap_unseen", "addFracOfT": 0.3, "milestone": 3 }
+    ],
+    "resight": { "seenSec": 0.5, "instantWithinM": 8, "progressMul": 0.5 }
+  },
+  "known": {
+    "_src": "GAME_PLAN 9.4, D21",
+    "_doc": "on stars reaching 0: K = max(K, onClearBase + onClearPerPeakStar * W_peak)",
+    "onClearBase": 0.3,
+    "onClearPerPeakStar": 0.2,
+    "fadePerSec": 0.0025,
+    "outfitMul": 0.3,
+    "outfitOncePerEpisode": true,
+    "sleepMul": 0.5
+  },
+  "pikeBribe": {
+    "_src": "GAME_PLAN 7.2, 9.4",
+    "cost": 150,
+    "wallet": "clean",
+    "setsKnown": 0.0,
+    "requiresStars": 0,
+    "oncePerGameDay": true
+  },
+  "agents": {
+    "_src": "GAME_PLAN 9.6, 10.2",
+    "stuckMoveM": 0.2,
+    "stuckSec": 1.5,
+    "playerSeparationM": 1.2,
+    "hp": 100,
+    "koCartOffSec": 10
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "availability": {
+    "_src": "GAME_PLAN 7.4, D26",
+    "place": "motel_lot",
+    "from": "07:00",
+    "to": "23:00",
+    "phone": true
+  },
+  "shop": {
+    "_src": "GAME_PLAN 7.2, D25",
+    "sells": ["street_cut", "beach_powder"],
+    "opensOn": "dex_repaid",
+    "wallet": "dirty"
+  },
+  "front": {
+    "_src": "GAME_PLAN 7.4, 4.3 beat 3, D2",
+    "product": "street_cut",
+    "bags": 1,
+    "prePackedPacks": 4,
+    "prePackedMix": 3,
+    "owed": 150,
+    "dueDay": 2,
+    "dueTime": "22:00",
+    "reminderAtFrac": [0.5, 0.9],
+    "partialPayments": true,
+    "autosaveOnReceive": true
+  },
+  "late": {
+    "_src": "GAME_PLAN 7.4",
+    "atDeadlineStopsBagSales": true,
+    "atDeadlineBond": -10,
+    "vigPerReset": 25,
+    "vigOwedCap": 225,
+    "takeCutFromReset": 2,
+    "takeCutFrac": 0.50
+  },
+  "repaid": {
+    "_src": "GAME_PLAN 7.4, 4.3 beat 12, D4",
+    "onTimeBond": 10,
+    "unlocks": ["beach_powder", "brenda", "old_walt", "lefty"],
+    "autosave": true
+  },
+  "mercyFront": {
+    "_src": "GAME_PLAN 7.4, D3",
+    "_doc": "offered when netWorth < netWorthBelow and no product held; netWorth = dirty + clean + carried/stashed product at wholesale (bagCost / cansPerBag per special can)",
+    "netWorthBelow": 130,
+    "requiresNoProduct": true,
+    "product": "street_cut",
+    "prePackedPacks": 4,
+    "prePackedMix": 3,
+    "owedAdd": 150,
+    "owedCap": 450,
+    "bondLossFromNth": 2,
+    "bondLoss": -5
+  },
+  "bond": {
+    "_src": "GAME_PLAN 4.2",
+    "start": 50,
+    "min": 0,
+    "max": 100,
+    "readFromMilestone": 2
+  }
+}

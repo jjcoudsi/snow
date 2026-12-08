@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "_doc": "Rules values only. Feel values (spread, bloom, recoil, ADS, fire buffer, tracers) stay in SnowConfig (ARCHITECTURE 5).",
+  "weapons": [
+    {
+      "_src": "GAME_PLAN 10.1, 10.2",
+      "id": "fists",
+      "nameKey": "weapon.fists",
+      "milestone": 1,
+      "enabled": true,
+      "user": "player",
+      "slot": 1,
+      "price": 0,
+      "unlock": "start",
+      "damage": 18,
+      "intervalSec": 0.45,
+      "reachM": 2.0,
+      "coneDeg": 53,
+      "needsLineOfSight": true,
+      "combo": { "hit": 3, "damageMul": 1.6, "staggerSec": 0.4, "windowSec": 1.0 }
+    },
+    {
+      "_src": "GAME_PLAN 7.2, 10.1, 10.2, D4, D5; feel values = SnowConfig.cs:37-41,53 today",
+      "id": "pistol",
+      "nameKey": "weapon.pistol",
+      "milestone": 1,
+      "enabled": true,
+      "user": "player",
+      "slot": 2,
+      "price": 400,
+      "wallet": "dirty",
+      "seller": "lefty",
+      "unlock": "dex_repaid",
+      "keptWhenCaught": true,
+      "damage": 34,
+      "headMul": 2.0,
+      "intervalSec": 0.15,
+      "semiAuto": true,
+      "magSize": 12,
+      "startLoaded": 12,
+      "reloadSec": 1.4,
+      "reloadGrantAt": 0.7,
+      "falloff": { "startM": 20, "spanM": 40, "minMul": 0.6 },
+      "ammo": { "price": 15, "rounds": 12, "reserveMax": 48, "startReserve": 0 }
+    },
+    {
+      "_src": "GAME_PLAN 9.2, 10.2",
+      "id": "cop_baton",
+      "nameKey": "weapon.cop_baton",
+      "milestone": 1,
+      "enabled": true,
+      "user": "cop",
+      "minStars": 2,
+      "damage": 8,
+      "intervalSec": 1.2
+    },
+    {
+      "_src": "GAME_PLAN 9.2, 10.2",
+      "id": "cop_pistol",
+      "nameKey": "weapon.cop_pistol",
+      "milestone": 1,
+      "enabled": true,
+      "user": "cop",
+      "minStars": 3,
+      "damage": 11,
+      "intervalSec": 1.32,
+      "intervalJitterMin": 0.7,
+      "intervalJitterSpan": 0.6
+    },
+    { "_src": "GAME_PLAN 7.6", "id": "smg", "nameKey": "weapon.smg", "milestone": 2, "enabled": false, "user": "player", "price": 1800, "wallet": "dirty", "seller": "lefty" },
+    { "_src": "GAME_PLAN 7.6", "id": "shotgun", "nameKey": "weapon.shotgun", "milestone": 2, "enabled": false, "user": "player", "price": 1400, "wallet": "dirty", "seller": "lefty" },
+    { "_src": "GAME_PLAN 7.6", "id": "rifle", "nameKey": "weapon.rifle", "milestone": 2, "enabled": false, "user": "player", "price": 4500, "wallet": "dirty", "seller": "lefty" }
+  ],
+  "gear": [
+    { "_src": "GAME_PLAN 7.6", "id": "armor", "nameKey": "gear.armor", "milestone": 2, "enabled": false, "price": 350, "wallet": "dirty" },
+    { "_src": "GAME_PLAN 7.6", "id": "armor_plate", "nameKey": "gear.armor_plate", "milestone": 2, "enabled": false, "price": 60, "wallet": "dirty" }
+  ]
+}
