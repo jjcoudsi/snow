@@ -208,6 +208,20 @@ namespace Snow.Sim.Tests.Raids
     }
 
     [Test]
+    public void F3_UnsentSquadStillTimesOut()
+    {
+      var rig = new Rig();
+      Assert.That(rig.Tick(At(1, 10)).Scheduled, Is.True);
+      RaidTickResult r = default;
+      int ticks = 0;
+      while (r.Outcome == RaidOutcome.None && ticks < 5000) { r = rig.Tick(At(1, 12), 0.05); ticks++; }
+      Assert.That(r.Outcome, Is.EqualTo(RaidOutcome.Abandoned));
+      Assert.That(ticks * 0.05, Is.EqualTo(90).Within(0.06));
+      Assert.That(rig.Motel.Heat, Is.EqualTo(rig.Rules.HeatAfterRepelled));
+      Assert.That(rig.Motel.LooseCans.Single().Count, Is.EqualTo(5));
+    }
+
+    [Test]
     public void G05_SquadDespawnsAfterTheRaid()
     {
       var rig = new Rig();

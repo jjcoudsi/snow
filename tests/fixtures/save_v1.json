@@ -1,0 +1,377 @@
+{
+  "schemaVersion": 1,
+  "gameVersion": "0.1.0-dev",
+  "playSeconds": 1834,
+  "label": "Day 2 · 14:25 · $1,234",
+  "rng": {
+    "seed": "000000005a0e2026",
+    "streams": {
+      "combat": "ef9fe640df72eccc:9417f2f99ce2f643",
+      "events": "23cc3d8981880f2a:bac7a19d8d76fa09",
+      "police": "b8af522b7cdfb74c:7fd3f141a754d277",
+      "story": "4a9f9d4ba61c8af9:89dc815aed613725",
+      "street": "e579912b370d4c7e:9eb89bb1d108c67d",
+      "world": "a73a858bd675710d:9eb3febce61915e7"
+    }
+  },
+  "clock": {
+    "totalSeconds": 138317,
+    "subTick": 3,
+    "ticksPerDay": 18000
+  },
+  "state": {
+    "Seed": "1510875174",
+    "PlaySeconds": 1834.25,
+    "Players": [
+      {
+        "Index": 0,
+        "SpawnId": null,
+        "Health": 73,
+        "Stars": 0,
+        "Known": 0,
+        "Wallet": {
+          "Dirty": 1334,
+          "Clean": 240,
+          "LimitsDay": 2,
+          "LaunderedToday": [
+            {
+              "MachineId": "v2",
+              "Amount": 300
+            }
+          ]
+        },
+        "Inventory": {
+          "PackCapacity": 6,
+          "LooseCanCapacity": 24,
+          "Packs": [
+            {
+              "ProductId": "street_cut",
+              "Mix": 0,
+              "Count": 1
+            },
+            {
+              "ProductId": "street_cut",
+              "Mix": 3,
+              "Count": 2
+            }
+          ],
+          "LooseCans": [
+            {
+              "ProductId": "street_cut",
+              "Count": 7
+            }
+          ]
+        },
+        "PackMix": 4,
+        "PackProduct": "street_cut"
+      }
+    ],
+    "World": {
+      "NextId": 7,
+      "Flags": [
+        "a_first",
+        "dex_repaid"
+      ],
+      "Stashes": [
+        {
+          "Id": "motel",
+          "Owned": true,
+          "Packs": [],
+          "LooseCans": [
+            {
+              "ProductId": "street_cut",
+              "Count": 5
+            }
+          ],
+          "Heat": 120
+        },
+        {
+          "Id": "garage",
+          "Owned": false,
+          "Packs": [],
+          "LooseCans": [],
+          "Heat": 0
+        }
+      ]
+    },
+    "Police": {
+      "Suspicion": 12.5,
+      "Wanted": false,
+      "LostT": 0,
+      "BackupT": 0,
+      "StopT": 0,
+      "StopCopId": -1,
+      "Cops": [
+        {
+          "Id": 3,
+          "Mode": "Patrol",
+          "Pos": [
+            10,
+            0,
+            20.5
+          ],
+          "Sees": false,
+          "ClearLine": false,
+          "Lost": 0,
+          "Facing": [
+            0,
+            0
+          ],
+          "WallsToPlayer": -1,
+          "Awareness": 0,
+          "UnseenT": 0,
+          "HeardT": -1,
+          "HeardPos": [
+            0,
+            0,
+            0
+          ],
+          "InvestigatePos": [
+            0,
+            0,
+            0
+          ],
+          "InvestigateT": 0,
+          "InvestigateAge": 0
+        },
+        {
+          "Id": 4,
+          "Mode": "Raid",
+          "Pos": [
+            -1.5,
+            0,
+            0
+          ],
+          "Sees": false,
+          "ClearLine": false,
+          "Lost": 0,
+          "Facing": [
+            0,
+            0
+          ],
+          "WallsToPlayer": -1,
+          "Awareness": 0,
+          "UnseenT": 0,
+          "HeardT": -1,
+          "HeardPos": [
+            0,
+            0,
+            0
+          ],
+          "InvestigatePos": [
+            0,
+            0,
+            0
+          ],
+          "InvestigateT": 0,
+          "InvestigateAge": 0
+        },
+        {
+          "Id": 5,
+          "Mode": "Raid",
+          "Pos": [
+            0,
+            0,
+            0
+          ],
+          "Sees": false,
+          "ClearLine": false,
+          "Lost": 0,
+          "Facing": [
+            0,
+            0
+          ],
+          "WallsToPlayer": -1,
+          "Awareness": 0,
+          "UnseenT": 0,
+          "HeardT": -1,
+          "HeardPos": [
+            0,
+            0,
+            0
+          ],
+          "InvestigatePos": [
+            0,
+            0,
+            0
+          ],
+          "InvestigateT": 0,
+          "InvestigateAge": 0
+        },
+        {
+          "Id": 6,
+          "Mode": "Raid",
+          "Pos": [
+            1.5,
+            0,
+            0
+          ],
+          "Sees": false,
+          "ClearLine": false,
+          "Lost": 0,
+          "Facing": [
+            0,
+            0
+          ],
+          "WallsToPlayer": -1,
+          "Awareness": 0,
+          "UnseenT": 0,
+          "HeardT": -1,
+          "HeardPos": [
+            0,
+            0,
+            0
+          ],
+          "InvestigatePos": [
+            0,
+            0,
+            0
+          ],
+          "InvestigateT": 0,
+          "InvestigateAge": 0
+        }
+      ],
+      "StarLevel": 2,
+      "Known": 0.375,
+      "StopAnchor": [
+        1.5,
+        0,
+        -2.25
+      ],
+      "StopCallT": 0
+    },
+    "Customers": {
+      "Orders": [
+        {
+          "Id": 1,
+          "CustomerId": "mrs_pham",
+          "DropId": "beach",
+          "Packs": 1,
+          "MinMix": 2,
+          "PlacedAt": 138317,
+          "DueAt": 150917,
+          "ExpiresAt": 158117,
+          "ProductId": null,
+          "OpenAt": 0,
+          "Refused": false
+        },
+        {
+          "Id": 2,
+          "CustomerId": "skater_jo",
+          "DropId": "diner",
+          "Packs": 1,
+          "MinMix": 2,
+          "PlacedAt": 138317,
+          "DueAt": 150917,
+          "ExpiresAt": 158117,
+          "ProductId": null,
+          "OpenAt": 0,
+          "Refused": false
+        }
+      ],
+      "NextOrderSec": 1,
+      "Started": true,
+      "Rep": 4,
+      "NextLocalId": 1
+    },
+    "Street": {
+      "Approaches": 0,
+      "SoldProductIds": [],
+      "SoldCounts": []
+    },
+    "Raids": {
+      "Active": {
+        "StashId": "motel",
+        "At": 145517,
+        "SquadSent": true,
+        "Squad": [
+          4,
+          5,
+          6
+        ],
+        "Targets": [
+          [
+            28.5,
+            0,
+            6
+          ],
+          [
+            30,
+            0,
+            6
+          ],
+          [
+            31.5,
+            0,
+            6
+          ]
+        ],
+        "OverdueSec": 3.5
+      },
+      "Leftover": []
+    },
+    "Dealer": {
+      "Hired": true,
+      "Jailed": false,
+      "Stock": [
+        {
+          "ProductId": "street_cut",
+          "Mix": 2,
+          "Count": 1
+        }
+      ],
+      "Box": 77,
+      "Timer": 4.25
+    },
+    "Saturation": {
+      "Entries": [
+        {
+          "ZoneId": "boardwalk",
+          "ProductId": "street_cut",
+          "Ppm": 960000,
+          "AtSec": 138317
+        }
+      ]
+    },
+    "Story": {
+      "Phase": "Playing",
+      "End": "None",
+      "EndAmount": 0,
+      "Strikes": 1,
+      "DebtPaid": 500,
+      "Stats": {
+        "Sold": 3,
+        "Seized": 0,
+        "Dealer": 0,
+        "Earned": 0,
+        "Laundered": 0,
+        "Spent": 0
+      },
+      "SummaryStats": {
+        "Sold": 0,
+        "Seized": 0,
+        "Dealer": 0,
+        "Earned": 0,
+        "Laundered": 0,
+        "Spent": 0
+      },
+      "SummaryDay": 0,
+      "SummaryDue": 0,
+      "Inbox": [
+        {
+          "Id": 1,
+          "From": "vince",
+          "TextId": "vince.open.02",
+          "Day": 1,
+          "Minute": 480,
+          "Args": []
+        }
+      ],
+      "Unread": 0,
+      "NextMessageId": 1,
+      "ActiveJob": "None",
+      "ActiveOrderId": 0
+    }
+  },
+  "crc32": "ab97dbdf"
+}

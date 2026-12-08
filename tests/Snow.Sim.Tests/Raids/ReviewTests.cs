@@ -204,7 +204,6 @@ namespace Snow.Sim.Tests.Raids
     /// <summary>Finding F1: day end before the squad leaves (e.g. sleep at 20:00 with a 21:30 raid) returns
     /// Abandoned but leaves stash heat over the line and sends no text, unlike every other Abandoned.</summary>
     [Test]
-    [Ignore("W2-06 finding F1: ResolveNow before SquadSent skips heat reset and scanner text (fix before raids on)")]
     public void F1_DayEndBeforeSquadLeavesAlsoResetsHeat()
     {
       var rig = new Rig(heat: 400);
@@ -215,14 +214,6 @@ namespace Snow.Sim.Tests.Raids
       Assert.That(Drain(rig.Events).Select(e => e.Text), Has.Some.EqualTo(RaidText.Abandoned));
     }
 
-    [Test]
-    public void F1_Evidence_DayEndBeforeSquadLeavesKeepsHeatToday()
-    {
-      var rig = new Rig(heat: 400);
-      rig.Tick(At(1, 19, 30));
-      rig.Raids.ResolveNow(rig.World, rig.Police, rig.Events);
-      Assert.That(rig.Motel.Heat, Is.EqualTo(400)); // current behaviour; F1 wants 30
-    }
 
     // ---- G-05 / H4 --------------------------------------------------------------------------------
 

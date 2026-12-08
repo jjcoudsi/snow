@@ -16,6 +16,10 @@
     <ProjectReference Include="../Snow.Sim/Snow.Sim.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Plain System.IO file from the Runtime side (no UnityEngine), compiled in so it can be unit tested. -->
+    <Compile Include="../../Assets/SNOW/Scripts/Game/Save/SaveStore.cs" Link="Game/SaveStore.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>SimSourceDir</_Parameter1>
       <_Parameter2>$(SimSourceDir)</_Parameter2>

@@ -105,6 +105,12 @@ namespace Snow.Sim
       if (!raid.SquadSent)
       {
         if (now >= raid.At - Rules.SquadLeadMinutes * GameClock.SecondsPerMinute) res.SpawnSquad = true;
+        // F3: if the squad is never sent, the same timeout still ends the raid (nobody arrived).
+        if (now >= raid.At)
+        {
+          if (dt > 0) raid.OverdueSec += dt;
+          if (raid.OverdueSec >= Rules.TimeoutSec) Resolve(RaidOutcome.Abandoned, world, police, events, ref res);
+        }
         return res;
       }
 
@@ -208,7 +214,8 @@ namespace Snow.Sim
       var res = new RaidTickResult();
       RaidState raid = State.Active;
       if (raid == null || world == null || police == null) return RaidOutcome.None;
-      if (!raid.SquadSent) { State.Active = null; return RaidOutcome.Abandoned; }
+      // F1: not sent yet (e.g. sleep before the squad leaves) is Abandoned like any other: heat reset and text.
+      if (!raid.SquadSent) { Resolve(RaidOutcome.Abandoned, world, police, events, ref res); return res.Outcome; }
       int live = 0, arrived = 0;
       for (int k = 0; k < raid.Squad.Count; k++)
       {

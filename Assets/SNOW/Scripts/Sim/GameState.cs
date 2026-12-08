@@ -15,6 +15,8 @@ namespace Snow.Sim
 
     /// <summary>Master seed the RNG streams were derived from.</summary>
     public ulong Seed;
+    /// <summary>Real seconds of play (added by the sim tick; shown in the save slot list).</summary>
+    public double PlaySeconds;
     public GameClock Clock;
     public SimRandom Rng;
     public PlayerState[] Players;
@@ -23,6 +25,8 @@ namespace Snow.Sim
     public Snow.Sim.Police.PoliceState Police = new Snow.Sim.Police.PoliceState();
     /// <summary>Phone orders and reputation (W2-05, Sim/Customers).</summary>
     public CustomersState Customers = new CustomersState();
+    /// <summary>Street selling progress (M1-06, Sim/Customers/Pedestrians.cs).</summary>
+    public Snow.Sim.Customers.StreetState Street = new Snow.Sim.Customers.StreetState();
     /// <summary>Stash raids (W2-06, Sim/Raids; off unless RaidRules.RaidsEnabled).</summary>
     public RaidsState Raids = new RaidsState();
     /// <summary>The hired dealer (W2-06, Sim/Raids/Dealer.cs).</summary>
@@ -186,6 +190,8 @@ namespace Snow.Sim
     public int Rep;
     /// <summary>Order id counter used only when no WorldState is given to the board.</summary>
     public int NextLocalId = 1;
+    /// <summary>Trusted regulars: trust, tiers, windows (M1-07, Sim/Customers/Regulars.cs).</summary>
+    public RegularsState Regulars = new RegularsState();
   }
 
   /// <summary>Raid state (rules in Sim/Raids/RaidSystem.cs). At most one raid at a time.</summary>
