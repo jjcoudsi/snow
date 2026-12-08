@@ -7,7 +7,8 @@
 // Every weight moves at a capped rate (no snaps, even across sleep or a new run). Zero allocation per
 // frame: struct maths, compare-before-set on volume weights. Runs in LateUpdate so it lands after
 // WorldView.Tick, whose sun/ambient/sky writes it supersedes. Hook (SnowGame.Awake, after the camera):
-//   gameObject.AddComponent<MoodDirector>().Init(_x);
+//   (_x.Mood = gameObject.AddComponent<MoodDirector>()).Init(_x);
+// Cop shots: CopDirector.CopFire calls _x.Mood.NotifyShot().
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -30,7 +31,7 @@ namespace Snow.Game
     static readonly Color SunDay = new Color(1f, 0.949f, 0.839f);     // #fff2d6
     static readonly Color SunGolden = new Color(1f, 0.82f, 0.62f);
     static readonly Color SunWarm = new Color(1f, 0.725f, 0.541f);    // #ffb98a
-    static readonly Color SkyAmbDay = new Color(0.812f, 0.914f, 1f);  // #cfe9ff
+    static readonly Color SkyAmbDay = new Color(0.624f, 0.769f, 0.91f); // #9fc4e8 (art bible §8 roam)
     static readonly Color SkyAmbDim = new Color(0.478f, 0.561f, 0.69f); // #7a8fb0
     static readonly Color EqDay = new Color(0.91f, 0.863f, 0.769f);   // #e8dcc4
     static readonly Color EqNight = new Color(0.66f, 0.56f, 0.5f);    // warm floor: night shadows stay readable
@@ -45,11 +46,15 @@ namespace Snow.Game
     Volume _calm, _night, _threat, _hiding;
     VolumeProfile _pCalm, _pNight, _pThreat, _pHiding;
     readonly SirenRig _siren = new SirenRig();
-    float _wThreat, _wNight, _wHide, _t;
+    float _wThreat, _wNight, _wHide, _wGolden, _t;
+    float _copSinceShot = 99f;
     bool _ready;
 
     /// <summary>Settings "reduce flashing": sirens hold steady (set by the settings owner).</summary>
     public bool ReduceFlashing;
+
+    /// <summary>A cop fired (CopDirector.CopFire): counts toward the 8 s shot hold like the player's shots.</summary>
+    public void NotifyShot() { _copSinceShot = 0f; }
 
     /// <summary>Shared siren materials for light bars (red, blue).</summary>
     public Material SirenRed => _siren.RedMat;
@@ -84,7 +89,7 @@ namespace Snow.Game
       _hiding = AddVolume("Mood Hiding", _pHiding, 3, 0f);
       _siren.Init(transform);
       // start at the current hour so the first frame of a session is not a fade from noon
-      if (_x.Sim != null && _x.Sim.State != null) _wNight = NightTarget(_x.Sim.HourOfDay);
+      if (_x.Sim != null && _x.Sim.State != null) { _wNight = NightTarget(_x.Sim.HourOfDay); _wGolden = GoldenTarget(_x.Sim.HourOfDay); }
       _ready = true;
     }
 
@@ -108,6 +113,10 @@ namespace Snow.Game
       float down = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(4.5f, 6.5f, hour));
       return hour >= 12f ? up : down;
     }
+
+    /// <summary>Golden-hour warmth: up 16:00-19:00, 0 before noon.</summary>
+    public static float GoldenTarget(float hour) =>
+      hour >= 12f ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(16f, 19f, hour)) : 0f;
 
     /// <summary>Threat weight from stars, suspicion and the last shot (GAME_PLAN 11.4).</summary>
     public static float ThreatTarget(int stars, float suspicion01, float sinceShot)
@@ -135,26 +144,27 @@ namespace Snow.Game
 
       PoliceState police = sim.Police;
       int stars = sim.Law != null ? police.Stars(sim.Law.Tuning) : (police.Wanted ? 1 : 0);
-      float sinceShot = _x.Feel != null ? _x.Feel.SinceShot : 99f;
+      _copSinceShot = Mathf.Min(_copSinceShot + dt, 99f);
+      float sinceShot = Mathf.Min(_x.Feel != null ? _x.Feel.SinceShot : 99f, _copSinceShot);
       bool hiding = police.Searching || (police.Wanted && police.StarLevel == 0 && police.LostT > 0.5f);
       float hour = sim.HourOfDay;
 
       _wThreat = Approach(_wThreat, ThreatTarget(stars, sim.Suspicion01, sinceShot), InPerSec, OutPerSec, dt);
       _wHide = Approach(_wHide, hiding ? 1f : 0f, HideInPerSec, HideOutPerSec, dt);
       _wNight = Approach(_wNight, NightTarget(hour), NightPerSec, NightPerSec, dt);
+      _wGolden = Approach(_wGolden, GoldenTarget(hour), NightPerSec, NightPerSec, dt);
 
       float threat = Ease(_wThreat), hide = Ease(_wHide), night = _wNight;
       SetWeight(_threat, threat);
       SetWeight(_hiding, hide);
       SetWeight(_night, night);
 
-      ApplyLighting(hour, threat, night, hide);
+      ApplyLighting(_wGolden, threat, night, hide);
       TickSiren(stars, police, dt);
     }
 
-    void ApplyLighting(float hour, float threat, float night, float hide)
+    void ApplyLighting(float golden, float threat, float night, float hide)
     {
-      float golden = hour >= 12f ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(16f, 19f, hour)) : 0f;
       float dim = Mathf.Max(threat, hide * 0.6f);
 
       var sun = RenderSettings.sun;
@@ -202,10 +212,18 @@ namespace Snow.Game
     void OnDestroy()
     {
       _siren.Dispose();
-      if (_pCalm != null) Destroy(_pCalm);
-      if (_pNight != null) Destroy(_pNight);
-      if (_pThreat != null) Destroy(_pThreat);
-      if (_pHiding != null) Destroy(_pHiding);
+      DestroyProfile(_pCalm); DestroyProfile(_pNight); DestroyProfile(_pThreat); DestroyProfile(_pHiding);
+      _pCalm = _pNight = _pThreat = _pHiding = null;
+    }
+
+    /// <summary>Profiles made in code own their VolumeComponents as loose ScriptableObjects: destroy both.</summary>
+    static void DestroyProfile(VolumeProfile p)
+    {
+      if (p == null) return;
+      var list = p.components;
+      for (int i = 0; i < list.Count; i++) if (list[i] != null) Destroy(list[i]);
+      list.Clear();
+      Destroy(p);
     }
   }
 }
