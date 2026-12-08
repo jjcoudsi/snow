@@ -18,6 +18,9 @@ namespace Snow.Sim.Story
     public bool FrontGiven;
     /// <summary>Dollars owed to Dex now (0 = square). Never above the mercy cap.</summary>
     public long Owed;
+    /// <summary>The part of Owed that is the opening tab ($150 plus vig). Payments go here first; the deadline
+    /// and vig look only at this part (systems-designer rulings, D1).</summary>
+    public long OpeningOwed;
     /// <summary>Dollars paid to Dex over the run (payments and take-cut shares).</summary>
     public long PaidTotal;
     /// <summary>Hidden Bond 0-100 (GAME_PLAN 4.2), start 50. Tracked in M1, read from M2.</summary>
@@ -33,8 +36,9 @@ namespace Snow.Sim.Story
     /// <summary>06:00 resets seen since the deadline (vig count; take cut from the 2nd).</summary>
     public int ResetsSinceDue;
 
-    /// <summary>The tab first reached 0 after the opening front (stage gate, unlocks). Any repayment, late too.</summary>
+    /// <summary>The whole tab first reached 0 after the opening front (stage gate, unlocks). Late counts too.</summary>
     public bool FirstFrontRepaid;
+    /// <summary>The opening tab was paid off before the deadline (Bond +10), even with mercy debt left (D1).</summary>
     public bool RepaidOnTime;
 
     /// <summary>Mercy fronts taken (the opening front is not one).</summary>
@@ -293,7 +297,7 @@ namespace Snow.Sim.Story
       for (int i = 0; i < Rules.FrontPacks; i++) bag.TryAdd(new PackItem(Rules.FrontProduct, Rules.FrontMix));
       long now = clock.TotalSeconds;
       State.FrontGiven = true;
-      State.Owed = Math.Min(Rules.FrontOwed, Rules.MercyOwedCap);
+      State.Owed = State.OpeningOwed = Math.Min(Rules.FrontOwed, Rules.MercyOwedCap);
       State.FrontAt = now;
       State.DueAt = GameClock.AbsoluteSeconds(Math.Max(Rules.DueDay, clock.Day + 1), Rules.DueMinute);
       State.Remind50Sent = State.Remind90Sent = false;
@@ -309,27 +313,43 @@ namespace Snow.Sim.Story
       if (wallet == null || clock == null || amount <= 0) return new DexPayResult(DexResult.InvalidAmount, 0, State.Owed, false);
       if (!IsAvailable(clock)) return new DexPayResult(DexResult.Away, 0, State.Owed, false);
       if (State.Owed <= 0) return new DexPayResult(DexResult.NothingOwed, 0, 0, false);
+      long now = clock.TotalSeconds;
+      Advance(now, events); // F2: a payment after the deadline with no Tick between still applies it first
       long pay = Math.Min(Math.Min(amount, State.Owed), wallet.Dirty);
       if (pay <= 0) return new DexPayResult(DexResult.NoCash, 0, State.Owed, false);
       if (!Rules.PartialPayments && pay < State.Owed) return new DexPayResult(DexResult.NoCash, 0, State.Owed, false);
       if (wallet.TrySpend(pay) != MoneyResult.Ok) return new DexPayResult(DexResult.NoCash, 0, State.Owed, false);
-      State.Owed -= pay;
-      State.PaidTotal += pay;
-      bool first = false;
-      if (State.Owed == 0) first = OnSquare(clock.TotalSeconds, world, events);
+      bool first = ApplyPayment(pay, now, world, events);
       return new DexPayResult(DexResult.Ok, pay, State.Owed, first);
+    }
+
+    /// <summary>Takes <paramref name="amount"/> (≤ Owed) off the tab, opening part first. Paying the opening tab
+    /// off before the deadline is "on time" (Bond +10) even with mercy debt left (D1). Returns true when this
+    /// squared the whole tab for the first time.</summary>
+    bool ApplyPayment(long amount, long now, WorldState world, EventQueue events)
+    {
+      long toOpening = Math.Min(amount, State.OpeningOwed);
+      State.OpeningOwed -= toOpening;
+      State.Owed -= amount;
+      State.PaidTotal += amount;
+      if (toOpening > 0 && State.OpeningOwed == 0 && !State.WasLate && !State.RepaidOnTime && now < State.DueAt)
+      {
+        State.RepaidOnTime = true;
+        AddBond(Rules.OnTimeBond);
+      }
+      return State.Owed == 0 && OnSquare(world, events);
     }
 
     /// <summary>A street sale while the take cut is on: Dex's share = floor(price × 50%), at most what is
     /// owed. Returns Dex's share (0 when no cut); the caller banks price − share. May square the tab.</summary>
     public long TakeStreetCut(long salePrice, long now, WorldState world = null, EventQueue events = null)
     {
-      if (salePrice <= 0 || !TakeCutActive) return 0;
+      if (salePrice <= 0) return 0;
+      Advance(now, events);
+      if (!TakeCutActive) return 0;
       long share = Math.Min(Prices.MulBpFloor(salePrice, Rules.TakeCutBp), State.Owed);
       if (share <= 0) return 0;
-      State.Owed -= share;
-      State.PaidTotal += share;
-      if (State.Owed == 0) OnSquare(now, world, events);
+      ApplyPayment(share, now, world, events);
       return share;
     }
 
@@ -340,6 +360,7 @@ namespace Snow.Sim.Story
       if (wallet == null || bag == null || clock == null) return DexResult.InvalidAmount;
       if (!IsAvailable(clock)) return DexResult.Away;
       long now = clock.TotalSeconds;
+      Advance(now, events);
       DexResult ok = MercyEligibility(wallet.State, bag.State, stashes, now);
       if (ok != DexResult.Ok) return ok;
       if (bag.PackRoom < Rules.MercyPacks) return DexResult.BagFull;
@@ -361,11 +382,13 @@ namespace Snow.Sim.Story
     {
       if (wallet == null || bag == null || clock == null) return DexResult.InvalidAmount;
       if (!IsAvailable(clock)) return DexResult.Away;
+      Advance(clock.TotalSeconds, events);
       if (!ShopOpen) return DexResult.ShopLocked;
       ProductEconomy p = Econ.Product(productId);
       if (p == null || !p.CanBuyBag) return DexResult.UnknownProduct;
       if (!bag.CanAddCans(p.CansPerBag)) return DexResult.BagFull;
-      if (wallet.TrySpend(p.BagCost) != MoneyResult.Ok) return DexResult.NoCash;
+      // F1: dirty only, whatever the wallet's mode (a legacy wallet would take the shortfall from clean).
+      if (wallet.Dirty < p.BagCost || wallet.TrySpend(p.BagCost) != MoneyResult.Ok) return DexResult.NoCash;
       bag.TryAddCans(productId, p.CansPerBag);
       events?.Push(new SimEvent(SimEventKind.ItemBought, _player, "dex", cue: productId, value: ToInt(p.BagCost)));
       return DexResult.Ok;
@@ -373,39 +396,51 @@ namespace Snow.Sim.Story
 
     /// <summary>Clock-driven rules; safe after any time skip (counts are from absolute seconds): reminders at
     /// 50% / 90% of the time left, the deadline (bags locked, Bond −10), vig +$25 per 06:00 after it (owed
-    /// capped $225 for vig), take cut from the 2nd 06:00 after.</summary>
+    /// capped $225 for vig), take cut from the 2nd 06:00 after. Pay, the cut, mercy and the shop run the same
+    /// catch-up first, so the outcome never depends on whether Tick ran in between (F2).</summary>
     public void Tick(GameClock clock, EventQueue events = null)
     {
-      if (clock == null || !State.FrontGiven) return;
-      long now = clock.TotalSeconds;
-      if (State.FirstFrontRepaid || State.Owed <= 0) return; // deadline rules cover the opening tab only
+      if (clock != null) Advance(clock.TotalSeconds, events);
+    }
+
+    /// <summary>The one deadline boundary: at or after DueAt is past due (22:00:00 counts as late).</summary>
+    public bool IsPastDue(long now) => State.FrontGiven && now >= State.DueAt;
+
+    void Advance(long now, EventQueue events)
+    {
+      if (!State.FrontGiven || State.FirstFrontRepaid) return;
       long span = Math.Max(0, State.DueAt - State.FrontAt);
-      if (!State.Remind50Sent && now >= State.FrontAt + span * Rules.Remind1Bp / 10000 && now < State.DueAt)
+      bool openingDue = State.OpeningOwed > 0;
+      if (openingDue && !State.Remind50Sent && now >= State.FrontAt + span * Rules.Remind1Bp / 10000 && !IsPastDue(now))
       {
         State.Remind50Sent = true;
-        events?.Push(new SimEvent(SimEventKind.Text, _player, "dex", "dex.debt.remind50", value: ToInt(State.Owed)));
+        events?.Push(new SimEvent(SimEventKind.Text, _player, "dex", "dex.debt.remind50", value: ToInt(State.OpeningOwed)));
       }
-      if (!State.Remind90Sent && now >= State.FrontAt + span * Rules.Remind2Bp / 10000 && now < State.DueAt)
+      if (openingDue && !State.Remind90Sent && now >= State.FrontAt + span * Rules.Remind2Bp / 10000 && !IsPastDue(now))
       {
         State.Remind50Sent = State.Remind90Sent = true;
         events?.Push(new SimEvent(SimEventKind.Text, _player, "dex", "dex.debt.remind90", value: Rules.DueMinute));
       }
-      if (now < State.DueAt) return;
-      if (!State.Late)
+      if (!IsPastDue(now)) return;
+      if (!State.WasLate)
       {
+        if (!openingDue) return; // opening tab paid by the deadline: on time, no deadline rules (D1)
         State.Late = State.WasLate = true;
         State.Remind50Sent = State.Remind90Sent = true;
         AddBond(Rules.LateBond);
         events?.Push(new SimEvent(SimEventKind.Text, _player, "dex", "dex.debt.late", value: ToInt(State.Owed)));
       }
+      if (!State.Late) return;
       long resets = Rules.ResetsBetween(State.DueAt, now);
       while (State.ResetsSinceDue < resets && State.Owed > 0)
       {
         State.ResetsSinceDue++;
-        if (State.Owed < Rules.VigOwedCap)
+        // Vig only on the opening tab (mercy debt carries none), capped against the whole tab at $225.
+        if (State.OpeningOwed > 0 && State.Owed < Rules.VigOwedCap)
         {
           long vig = Math.Min(Rules.VigPerReset, Rules.VigOwedCap - State.Owed);
           State.Owed += vig;
+          State.OpeningOwed += vig;
           events?.Push(new SimEvent(SimEventKind.Text, _player, "dex", "dex.debt.vig", value: ToInt(vig)));
         }
         if (State.ResetsSinceDue == Rules.TakeCutFromReset)
@@ -422,23 +457,14 @@ namespace Snow.Sim.Story
       State.Bond = (int)Math.Max(Rules.BondMin, Math.Min(Rules.BondMax, b));
     }
 
-    bool OnSquare(long now, WorldState world, EventQueue events)
+    bool OnSquare(WorldState world, EventQueue events)
     {
       bool wasLate = State.Late;
       State.Late = false;
-      if (State.FirstFrontRepaid)
-      {
-        if (wasLate) events?.Push(SimEvent.TextMsg(_player, "dex", "dex.debt.square"));
-        return false;
-      }
-      State.FirstFrontRepaid = true;
-      if (!State.WasLate && now <= State.DueAt)
-      {
-        State.RepaidOnTime = true;
-        AddBond(Rules.OnTimeBond);
-      }
-      world?.SetFlag(Rules.RepaidFlag);
       if (wasLate) events?.Push(SimEvent.TextMsg(_player, "dex", "dex.debt.square"));
+      if (State.FirstFrontRepaid) return false;
+      State.FirstFrontRepaid = true;
+      world?.SetFlag(Rules.RepaidFlag);
       events?.Push(SimEvent.Note(_player, "note.dex.paid"));
       return true;
     }
@@ -453,7 +479,8 @@ namespace Snow.Sim.Story
       if (s.Bond < r.BondMin || s.Bond > r.BondMax) return false;
       if (!s.FrontGiven && (s.Owed != 0 || s.FirstFrontRepaid || s.Late)) return false;
       if (s.FrontGiven && s.DueAt < s.FrontAt) return false;
-      if (s.RepaidOnTime && !s.FirstFrontRepaid) return false;
+      if (s.OpeningOwed < 0 || s.OpeningOwed > s.Owed) return false;
+      if (s.RepaidOnTime && (s.WasLate || s.OpeningOwed != 0)) return false;
       return true;
     }
   }

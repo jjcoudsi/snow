@@ -266,6 +266,25 @@ namespace Snow.Sim.Tests.Story
     }
 
     [Test]
+    public void D1_PayingTheOpening150ByTheDeadlineIsOnTimeEvenWithMercyDebt()
+    {
+      var g = DexRig.Make(dirty: 0);
+      g.EmptyBag();
+      Assert.That(g.Mercy(DexRig.At(1, 12)), Is.EqualTo(DexResult.Ok));
+      Assert.That((g.S.Owed, g.S.OpeningOwed), Is.EqualTo((300L, 150L)));
+      g.Wallet.State.Dirty = 150;
+      var p = g.Dex.Pay(g.Wallet, 150, DexRig.At(2, 21), g.World, g.Events);
+      Assert.That(p.FirstRepaid, Is.False, "the whole tab must reach $0 for the unlocks");
+      Assert.That((g.S.RepaidOnTime, g.S.Bond, g.S.OpeningOwed), Is.EqualTo((true, 60, 0L)));
+      g.Dex.Tick(DexRig.At(6, 12), g.Events);
+      Assert.That((g.S.Late, g.S.Owed, g.Dex.TakeCutActive, g.S.Bond), Is.EqualTo((false, 150L, false, 60)), "mercy debt has no deadline, vig or cut");
+      Assert.That(g.Dex.ShopOpen, Is.False);
+      g.Wallet.State.Dirty = 150;
+      Assert.That(g.Dex.Pay(g.Wallet, 150, DexRig.At(6, 12), g.World).FirstRepaid, Is.True);
+      Assert.That(g.S.Bond, Is.EqualTo(60), "on-time bonus once");
+    }
+
+    [Test]
     public void RepaidOnTimeStopsTheDeadline()
     {
       var g = DexRig.Make();

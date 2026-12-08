@@ -150,7 +150,7 @@ namespace Snow.Sim.Tests.Story
 
     /// <summary>F1: BuyBag spends through Wallet.TrySpend, which on a legacy-rules wallet takes the rest from
     /// clean. GAME_PLAN 7.1/7.2: Dex's bags are dirty only. Pay already caps at Dirty; BuyBag should too.</summary>
-    [Test, Ignore("F1: BuyBag must check wallet.Dirty >= bagCost itself (dirty only, whatever the wallet mode)")]
+    [Test]
     public void BuyBag_LegacyEconomyWallet_NeverSpendsClean()
     {
       var g = DexRig.Make(dirty: 500);
@@ -255,7 +255,7 @@ namespace Snow.Sim.Tests.Story
 
     /// <summary>F2a: at exactly DueAt, Tick treats the tab as late (now &gt;= DueAt) while OnSquare treats it as
     /// on time (now &lt;= DueAt). The outcome depends on whether the Runtime ticks before the payment.</summary>
-    [Test, Ignore("F2: one deadline comparison for Tick and OnSquare")]
+    [Test]
     public void PayAtTheDeadlineInstant_SameOutcomeWhetherTickRunsFirst()
     {
       var c = DexRig.At(2, 22);
@@ -269,7 +269,7 @@ namespace Snow.Sim.Tests.Story
 
     /// <summary>F2b: a payment after the deadline with no Tick in between (same frame as a time skip, or a
     /// caller that forgets to tick) is "not on time" but never takes the −10, and Tick then returns early.</summary>
-    [Test, Ignore("F2: OnSquare after DueAt should apply the late rule (Late/WasLate, Bond −10) if Tick has not")]
+    [Test]
     public void PayAfterDeadlineWithoutATick_StillCostsTheLateBond()
     {
       var g = DexRig.Make(dirty: 150);
