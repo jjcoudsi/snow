@@ -428,11 +428,15 @@ namespace Snow
 
     // ---- frame ----------------------------------------------------------------------------
 
+    // clicking back into the window (or the editor's Game view) must not also fire
+    void OnApplicationFocus(bool focused) { if (focused) lockClick = true; }
+
     void Update()
     {
       // unscaled so the title and summary cameras keep moving while timeScale is 0; clamped against hitches
       float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-      lockClick = false;
+      // the click that captured the cursor (or focused the window) stays swallowed until it is released
+      if (lockClick && !SnowInput.FireHeld()) lockClick = false;
       if (SnowInput.Pressed(K.M)) sfx.muted = !sfx.muted;
       switch (scene)
       {

@@ -189,13 +189,27 @@ namespace Snow
         tm.fontSize = 64;
         tm.characterSize = (i == 0 ? lh * 0.75f : lh * 0.5f) / 6.4f;
         tm.color = Hex(fg);
-        if (font != null) { tm.font = font; tgo.GetComponent<MeshRenderer>().sharedMaterial = font.material; }
+        if (font != null) { tm.font = font; tgo.GetComponent<MeshRenderer>().sharedMaterial = SignTextMaterial(font); }
         // keep long titles inside the board
         var mr = tgo.GetComponent<MeshRenderer>();
         float width = mr.bounds.size.x;
         if (width > w * 0.9f && width > 0.001f) tm.characterSize *= w * 0.9f / width;
       }
       return root;
+    }
+
+    // Sign text that depth-tests and hides its back (see Resources/Shaders/SnowSignText.shader);
+    // falls back to the font's own material if the shader is missing.
+    static Material signText;
+    static Material SignTextMaterial(Font font)
+    {
+      if (signText != null) return signText;
+      var sh = Resources.Load<Shader>("Shaders/SnowSignText");
+      if (sh == null || !sh.isSupported) return font.material;
+      signText = new Material(sh) { name = "SNOW sign text", mainTexture = font.material.mainTexture };
+      // a dynamic font can swap its atlas when it grows: follow it
+      Font.textureRebuilt += f => { if (signText != null && f == font) signText.mainTexture = f.material.mainTexture; };
+      return signText;
     }
 
     static Font builtin;

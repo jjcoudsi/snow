@@ -52,6 +52,22 @@ namespace Snow
       return Rect.MinMaxRect(x0, z0, x1, z1);
     }
 
+    /// <summary>An axis-aligned box collider around a spawned model's renderers (null-safe).</summary>
+    static void Solid(Transform art)
+    {
+      if (art == null) return;
+      var rs = art.GetComponentsInChildren<Renderer>();
+      if (rs.Length == 0) return;
+      Bounds b = rs[0].bounds;
+      for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+      var go = new GameObject("collider");
+      go.transform.SetParent(art, true);
+      go.transform.position = b.center; go.transform.rotation = Quaternion.identity;
+      var bc = go.AddComponent<BoxCollider>();
+      Vector3 s = go.transform.lossyScale;
+      bc.size = new Vector3(b.size.x / s.x, b.size.y / s.y, b.size.z / s.z);
+    }
+
     static void Collider(Transform parent, Vector3 center, Vector3 size)
     {
       var go = new GameObject("collider");
@@ -386,30 +402,30 @@ namespace Snow
 
     static bool Near(Color a, Color b) { return Mathf.Abs(a.r - b.r) < 0.02f && Mathf.Abs(a.g - b.g) < 0.02f && Mathf.Abs(a.b - b.b) < 0.02f; }
 
-    /// <summary>Benches and bins in the park, hydrants at a few street corners: art only, no colliders.</summary>
+    /// <summary>Benches and bins in the park, hydrants at a few street corners, each with a box collider so the player can't walk (and the camera clip) into them.</summary>
     void StreetFurniture()
     {
       if (SnowArt.Has("Prop_Bench"))
       {
         float cx = park.center.x, cz = park.center.y, y = 0.35f;
-        SnowArt.Spawn("Prop_Bench", root, new Vector3(cx + 8, y, cz + 2.4f), 180);
-        SnowArt.Spawn("Prop_Bench", root, new Vector3(cx - 8, y, cz - 2.4f), 0);
-        SnowArt.Spawn("Prop_Bench", root, new Vector3(cx + 2.4f, y, cz - 8), -90);
-        SnowArt.Spawn("Prop_Bench", root, new Vector3(cx - 2.4f, y, cz + 8), 90);
+        Solid(SnowArt.Spawn("Prop_Bench", root, new Vector3(cx + 8, y, cz + 2.4f), 180));
+        Solid(SnowArt.Spawn("Prop_Bench", root, new Vector3(cx - 8, y, cz - 2.4f), 0));
+        Solid(SnowArt.Spawn("Prop_Bench", root, new Vector3(cx + 2.4f, y, cz - 8), -90));
+        Solid(SnowArt.Spawn("Prop_Bench", root, new Vector3(cx - 2.4f, y, cz + 8), 90));
         if (SnowArt.Has("Prop_Trash"))
         {
-          SnowArt.Spawn("Prop_Trash", root, new Vector3(cx + 10.5f, y, cz + 2.4f), 180, 1, false);
-          SnowArt.Spawn("Prop_Trash", root, new Vector3(cx - 10.5f, y, cz - 2.4f), 0, 1, false);
+          Solid(SnowArt.Spawn("Prop_Trash", root, new Vector3(cx + 10.5f, y, cz + 2.4f), 180, 1, false));
+          Solid(SnowArt.Spawn("Prop_Trash", root, new Vector3(cx - 10.5f, y, cz - 2.4f), 0, 1, false));
         }
       }
       if (SnowArt.Has("Prop_Hydrant"))
       {
         // (+x, -z) of a crossing: clear of the lamps (+,+), vending spots and the dealer
         float c = ROAD / 2 + 0.8f;
-        SnowArt.Spawn("Prop_Hydrant", root, new Vector3(RX[1] + c, 0.25f, RZ[1] - c), 45, 1, false);
-        SnowArt.Spawn("Prop_Hydrant", root, new Vector3(RX[2] + c, 0.25f, RZ[3] - c), 45, 1, false);
-        SnowArt.Spawn("Prop_Hydrant", root, new Vector3(RX[3] + c, 0.25f, RZ[2] - c), 45, 1, false);
-        SnowArt.Spawn("Prop_Hydrant", root, new Vector3(RX[0] + c, 0.25f, RZ[2] - c), 45, 1, false);
+        Solid(SnowArt.Spawn("Prop_Hydrant", root, new Vector3(RX[1] + c, 0.25f, RZ[1] - c), 45, 1, false));
+        Solid(SnowArt.Spawn("Prop_Hydrant", root, new Vector3(RX[2] + c, 0.25f, RZ[3] - c), 45, 1, false));
+        Solid(SnowArt.Spawn("Prop_Hydrant", root, new Vector3(RX[3] + c, 0.25f, RZ[2] - c), 45, 1, false));
+        Solid(SnowArt.Spawn("Prop_Hydrant", root, new Vector3(RX[0] + c, 0.25f, RZ[2] - c), 45, 1, false));
       }
     }
   }
