@@ -27,6 +27,11 @@
         "Index": 0,
         "SpawnId": null,
         "Health": 73,
+        "Pistol": {
+          "Owned": false,
+          "Mag": 0,
+          "Reserve": 0
+        },
         "Stars": 0,
         "Known": 0,
         "Wallet": {
@@ -406,5 +411,5 @@
       "LastMercyLimitsDay": 0
     }
   },
-  "crc32": "954119bb"
+  "crc32": "b7a07655"
 }
