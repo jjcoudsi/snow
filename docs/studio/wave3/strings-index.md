@@ -7,7 +7,7 @@ File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` ma
 - `{amount:money}`, `{owed:money}`, `{cut:money}`, `{clean:money}`, `{low:money}`, `{high:money}`: whole dollars, formatted by `Loc` (`fmt.money` = `${n}`).
 - `{time:clock}`, `{from:clock}`, `{to:clock}`: in-game clock, 24h (`22:00`).
 - `{count:int}`, `{day:int}`, `{mix:int}`, `{min:int}`, `{hours:int}`, `{max:int}`, `{loose:int}`, `{maxLoose:int}`, `{reserve:int}`: whole numbers.
-- `{interact:key}`, `{back:key}`, `{phone:key}`, `{pack:key}`, `{mixUp:key}`, `{mixDown:key}`, `{cycle:key}`, `{holster:key}`: the key glyph from the live binding (fixes L6). Prompts carry no hardcoded `[E]`.
+- `{interact:key}`, `{back:key}`, `{phone:key}`, `{pack:key}`, `{mixUp:key}`, `{mixDown:key}`, `{cycleProduct:key}`, `{slot1:key}`: the key glyph from the live binding (fixes L6). Rule: the placeholder name is the `action.*` id. Prompts carry no hardcoded `[E]`.
 - `{count, plural, one {# pack} other {# packs}}`: ICU-subset plural (fixes L4). Same pattern for bags, cans, orders.
 - `{left}`: the Known countdown, already formatted as `m:ss` by the caller (the clock type is for game time, not real seconds).
 
