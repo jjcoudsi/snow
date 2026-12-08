@@ -31,6 +31,27 @@ namespace Snow.Sim.Police
     /// <summary>Seconds since the current "Hold it" (sprint-flee grace).</summary>
     public float StopCallT;
 
+    // ---- M1-09 escape and Known ----
+    /// <summary>Stars are grey: no cop has seen the player for lostSightSec; cops work the LKP.</summary>
+    public bool Searching;
+    /// <summary>Last known position (the ghost marker). Follows the player while seen and during the grace.</summary>
+    public V3 Lkp;
+    /// <summary>Seconds no cop has seen the player while wanted.</summary>
+    public float EscapeUnseenT;
+    /// <summary>Seconds a cop has seen the player continuously while Searching (re-sight after seenSec).</summary>
+    public float ResightT;
+    /// <summary>Hide progress E toward T(W).</summary>
+    public float HideE;
+    /// <summary>Highest stars this wanted episode (sets K on clear).</summary>
+    public int PeakStars;
+    /// <summary>The outfit change already cut K this Known episode.</summary>
+    public bool OutfitUsedThisEpisode;
+    /// <summary>Game day of the last Pike filing fee (-1 = never).</summary>
+    public int LastBribeDay = -1;
+
+    /// <summary>Search radius for the HUD and the brains (15 + 10W m), 0 when not wanted.</summary>
+    public float SearchRadius(PerceptionTuning t) => StarLevel > 0 && t != null ? t.SearchRadius(StarLevel) : 0f;
+
     /// <summary>Stars shown to the player: M1 stars, else today's single WANTED level.</summary>
     public int Stars(PoliceTuning t) => StarLevel > 0 ? StarLevel : Wanted ? t.WantedStars : 0;
 

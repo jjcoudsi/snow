@@ -69,6 +69,14 @@ namespace Snow.Sim.Police
     public bool Aiming;
     /// <summary>Ground-plane aim direction while <see cref="Aiming"/>.</summary>
     public V2 AimDir;
+
+    // ---- M1-09 escape inputs ----
+    /// <summary>Inside an alley volume.</summary>
+    public bool InAlley;
+    /// <summary>Inside an interior via door-hide that no cop saw the player enter (the Runtime tracks the "unseen").</summary>
+    public bool DoorHideUnseen;
+    /// <summary>Not moving (for crouched-and-still).</summary>
+    public bool Still;
   }
 
   /// <summary>Kinds of crime that can make the player wanted on the spot.
@@ -109,6 +117,9 @@ namespace Snow.Sim.Police
     public const string HeardShot = "cop.heard.shot";
     public const string Fled = "cop.flee.a";
     public const string Called = "note.called";
+    // M1-09
+    public const string LostSight = "cop.lkp.a";
+    public const string Resighted = "cop.resight.a";
 
     public const string CueBad = "bad";
     public const string CueWin = "win";

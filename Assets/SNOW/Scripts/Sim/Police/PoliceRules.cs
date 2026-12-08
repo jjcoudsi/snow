@@ -40,6 +40,8 @@ namespace Snow.Sim.Police
       Awareness = new Awareness(M1Tuning, playerIndex);
       Wanted = new WantedSystem(M1Tuning, playerIndex);
       Search = new Search(M1Tuning, Wanted, playerIndex);
+      Known = new Known(M1Tuning, playerIndex);
+      Escape = new Escape(M1Tuning, Wanted, Known, playerIndex);
     }
 
     /// <summary>M1 rules from police.json (via Sim/Defs) on the given police RNG stream.</summary>
@@ -51,6 +53,8 @@ namespace Snow.Sim.Police
     public Awareness Awareness { get; }
     public WantedSystem Wanted { get; }
     public Search Search { get; }
+    public Known Known { get; }
+    public Escape Escape { get; }
 
     PoliceTickResult TickM1(PoliceState s, float dt, in PolicePlayerInput p, EventQueue events)
     {
@@ -61,6 +65,8 @@ namespace Snow.Sim.Police
       Awareness.Tick(s, dt, p, Rng, events);
       Wanted.CheckAim(s, p, events);
       r.StopDue = Search.Tick(s, dt, p, events);
+      Escape.Tick(s, dt, p, events);
+      Known.Tick(s, dt);
       return r;
     }
 
@@ -269,6 +275,7 @@ namespace Snow.Sim.Police
       s.Wanted = false; s.StarLevel = 0; s.Suspicion = 0f; s.StopCopId = -1; s.StopT = 0f; s.LostT = 0f;
       StandDown(s);
       foreach (var c in s.Cops) { c.Awareness = 0f; c.HeardT = -1f; }
+      s.Searching = false; s.HideE = 0f; s.EscapeUnseenT = 0f; s.ResightT = 0f; s.PeakStars = 0;
       if (was) Push(events, SimEvent.StarsChanged(_player, 0));
     }
 
@@ -276,6 +283,7 @@ namespace Snow.Sim.Police
     public void NewDay(PoliceState s)
     {
       s.Wanted = false; s.StarLevel = 0; s.Suspicion = 0f; s.StopCopId = -1; s.StopT = 0f; s.LostT = 0f; s.BackupT = 0f;
+      s.Searching = false; s.HideE = 0f; s.EscapeUnseenT = 0f; s.ResightT = 0f; s.PeakStars = 0;
       s.Cops.Clear();
     }
 

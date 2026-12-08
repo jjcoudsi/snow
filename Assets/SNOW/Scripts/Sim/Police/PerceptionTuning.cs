@@ -98,6 +98,36 @@ namespace Snow.Sim.Police
     /// <summary>Responders by stars (index 0 unused).</summary>
     public int[] Responders = { 0, 2, 4, 6, 0, 0 };
 
+    // escape (GAME_PLAN 9.3, tuned by EscapeLab M1-14)
+    public float LostSightSec = 0.5f;
+    public float SearchRadiusBaseM = 15f, SearchRadiusPerStarM = 10f;
+    /// <summary>Hide time T by stars (index 0 unused).</summary>
+    public float[] HideSec = { 0f, 10f, 18f, 28f, 40f, 60f };
+    public float EscapeMulMin = 0.25f, EscapeMulMax = 3f;
+    public float MulBeyondRadius = 1.5f, MulAlley = 1.5f, MulDoorHide = 1.6f, MulCrouchStill = 1.3f;
+    public float MulSprinting = 0.7f, MulUnseeingCopNear = 0.5f, UnseeingCopNearM = 10f;
+    public float OutfitAddFracOfT = 0.4f;
+    public float ResightSeenSec = 0.5f, ResightInstantWithinM = 8f, ResightProgressMul = 0.5f;
+
+    // known (GAME_PLAN 9.4)
+    public float KnownOnClearBase = 0.3f, KnownOnClearPerPeakStar = 0.2f;
+    public float KnownFadePerSec = 0.0025f;
+    public float KnownOutfitMul = 0.3f;
+    public bool KnownOutfitOncePerEpisode = true;
+    public float KnownSleepMul = 0.5f;
+    /// <summary>Snitch floor (customers.json trust snitch; Regulars sends it as Value in bp on note.snitch).</summary>
+    public float KnownSnitchFloor = 0.6f;
+
+    // Pike's filing fee (GAME_PLAN 7.2, 9.4)
+    public long PikeBribeCost = 150;
+    public bool PikeBribeCleanOnly = true;
+    public float PikeSetsKnown = 0f;
+    public int PikeRequiresStars = 0;
+    public bool PikeOncePerGameDay = true;
+
+    public float HideSecFor(int stars) => HideSec != null && stars > 0 && stars < HideSec.Length ? HideSec[stars] : 0f;
+    public float SearchRadius(int stars) => SearchRadiusBaseM + SearchRadiusPerStarM * stars;
+
     public StarFloor FloorOf(StarTrigger t)
     {
       int i = (int)t;
@@ -215,7 +245,57 @@ namespace Snow.Sim.Police
         int stars = levels[i]["stars"].AsInt(0);
         if (stars > 0 && stars < t.Responders.Length) t.Responders[stars] = levels[i]["responders"].AsInt(0);
       }
+      ReadEscape(d, t);
       return t;
+    }
+
+    static void ReadEscape(Tuning d, PerceptionTuning t)
+    {
+      t.LostSightSec = d.Float("police.escape.lostSightSec", t.LostSightSec);
+      t.SearchRadiusBaseM = d.Float("police.escape.searchRadiusBaseM", t.SearchRadiusBaseM);
+      t.SearchRadiusPerStarM = d.Float("police.escape.searchRadiusPerStarM", t.SearchRadiusPerStarM);
+      for (int s = 1; s < t.HideSec.Length; s++)
+        t.HideSec[s] = d.Float("police.escape.hideSec." + s.ToString(System.Globalization.CultureInfo.InvariantCulture), t.HideSec[s]);
+      t.EscapeMulMin = d.Float("police.escape.mulMin", t.EscapeMulMin);
+      t.EscapeMulMax = d.Float("police.escape.mulMax", t.EscapeMulMax);
+      JsonNode mods = d.Get("police.escape.modifiers");
+      for (int i = 0; i < mods.Count; i++)
+      {
+        JsonNode m = mods[i];
+        if (!m["enabled"].AsBool(true)) continue;
+        float mul = m["mul"].AsFloat(-1f);
+        if (mul < 0f) continue;
+        switch (m["id"].AsString())
+        {
+          case "beyond_search_radius": t.MulBeyondRadius = mul; break;
+          case "in_alley": t.MulAlley = mul; break;
+          case "door_hide_unseen": t.MulDoorHide = mul; break;
+          case "crouched_still": t.MulCrouchStill = mul; break;
+          case "sprinting": t.MulSprinting = mul; break;
+          case "unseeing_cop_near": t.MulUnseeingCopNear = mul; t.UnseeingCopNearM = m["withinM"].AsFloat(t.UnseeingCopNearM); break;
+        }
+      }
+      JsonNode ones = d.Get("police.escape.oneOffs");
+      for (int i = 0; i < ones.Count; i++)
+        if (ones[i]["id"].AsString() == "outfit_change_unseen")
+          t.OutfitAddFracOfT = ones[i]["addFracOfT"].AsFloat(t.OutfitAddFracOfT);
+      t.ResightSeenSec = d.Float("police.escape.resight.seenSec", t.ResightSeenSec);
+      t.ResightInstantWithinM = d.Float("police.escape.resight.instantWithinM", t.ResightInstantWithinM);
+      t.ResightProgressMul = d.Float("police.escape.resight.progressMul", t.ResightProgressMul);
+
+      t.KnownOnClearBase = d.Float("police.known.onClearBase", t.KnownOnClearBase);
+      t.KnownOnClearPerPeakStar = d.Float("police.known.onClearPerPeakStar", t.KnownOnClearPerPeakStar);
+      t.KnownFadePerSec = d.Float("police.known.fadePerSec", t.KnownFadePerSec);
+      t.KnownOutfitMul = d.Float("police.known.outfitMul", t.KnownOutfitMul);
+      t.KnownOutfitOncePerEpisode = d.Bool("police.known.outfitOncePerEpisode", t.KnownOutfitOncePerEpisode);
+      t.KnownSleepMul = d.Float("police.known.sleepMul", t.KnownSleepMul);
+      t.KnownSnitchFloor = d.Float("customers.snitch.knownFloor", t.KnownSnitchFloor);
+
+      t.PikeBribeCost = d.Long("police.pikeBribe.cost", t.PikeBribeCost);
+      t.PikeBribeCleanOnly = d.String("police.pikeBribe.wallet", "clean") == "clean";
+      t.PikeSetsKnown = d.Float("police.pikeBribe.setsKnown", t.PikeSetsKnown);
+      t.PikeRequiresStars = d.Int("police.pikeBribe.requiresStars", t.PikeRequiresStars);
+      t.PikeOncePerGameDay = d.Bool("police.pikeBribe.oncePerGameDay", t.PikeOncePerGameDay);
     }
   }
 }

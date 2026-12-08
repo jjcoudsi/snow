@@ -100,9 +100,11 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
     {
       S.Known = 0.9f;
       Cop(1, 10f); // in cone, within 6 + 14 x 0.9 = 18.6 m
-      Run(2f, P());
+      // Awareness only (PoliceRules.Tick would also fade K at 0 stars, M1-09).
+      void RunAwareness(float sec) { for (int i = 0; i < (int)System.Math.Round(sec / Dt); i++) { R.Awareness.UpdateSight(S, P()); R.Awareness.Tick(S, Dt, P(), R.Rng, Q); } }
+      RunAwareness(2f);
       Assert.That(S.Cop(1).Awareness, Is.EqualTo(54f).Within(0.05f)); // 27/s
-      Run(5f, P());
+      RunAwareness(5f);
       Assert.That(S.Cop(1).Awareness, Is.EqualTo(90f).Within(0.01f));
     }
 
