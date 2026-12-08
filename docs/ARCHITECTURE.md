@@ -25,7 +25,7 @@ tests/        dotnet solution outside Assets (NUnit): Snow.Sim (links Sim/**/*.c
 4. **Sim → Runtime:** read-only `GameState` plus a `SimEvent` queue drained once per frame (texts, notes, cues, stars changed, orders, dispatch, search area, item bought, saved).
 5. **Fixed 20 Hz Sim tick** with an accumulator; rendering interpolates. Frame `dt` is clamped to 0.25 s; pause and focus loss stop the accumulator.
 6. **Ids, never object references** in state (`orderId`, `customerId`, `copId`, `spotId`); **enums, never mode strings**.
-7. All randomness through named `SimRandom` streams (`world`, `street`, `events`, `combat`), saved with the game. Cosmetic randomness (`fxRng`) is separate and never saved.
+7. All randomness through named `SimRandom` streams (`world`, `street`, `events`, `combat`, `police`, `story`; more can be added by name), saved with the game. Cosmetic randomness (`fxRng`) is separate and never saved.
 8. Money is `long` whole dollars. Spending rejects zero and negative amounts (no NaN is possible with integers); every wallet call returns a result.
 9. Co-op readiness (network-programmer's six rules): `PlayerState[]` (length 1), commands carry a player index, no statics in Sim, deterministic tick, events not callbacks, state serialisable. No networking code.
 10. No per-frame allocations in Tick/HUD paths (jobs, look target, bench key, OnGUI strings): pooled lists, compare-before-set.
@@ -79,7 +79,8 @@ namespace Snow.Sim {
 
   public enum SimEventKind { Note, Text, Sound, StarsChanged, OrderAdded, OrderClosed, ItemBought,
                              Dispatch, SearchArea, CaughtOutcome, Saved, BeatFired }
-  public readonly struct SimEvent { public readonly SimEventKind Kind; public readonly string From, Text, Cue; public readonly int Value; }
+  public readonly struct SimEvent { public readonly SimEventKind Kind; public readonly int Player; /* -1 = all */
+                                    public readonly string From, Text, Cue; public readonly int Value; public readonly V2 Pos; }
   public sealed class EventQueue { public void Push(SimEvent e); public int Drain(List<SimEvent> into); }
 
   public interface IWallet {
@@ -124,7 +125,7 @@ namespace Snow.Sim {
   "bandColor": "#c9b38a", "stage": 1 }
 ```
 - **Single source:** rules numbers live in JSON; `SnowConfig` keeps only feel/visual values (FOV, bob, recoil, colours). Duplicate fields in `SnowConfig` are removed in Wave 3 as each system moves.
-- Strings: `en.json` flat map `"dex.open.01": "SUNNY. come outside."`; `Loc.T(key, args)`; pseudo-locale `xx` doubles vowels and brackets text for layout tests.
+- Strings: `en.json` flat map `"dex.open.01": "SUNNY. come outside."`; `Loc.T(key, args)`; pseudo-locale `xx` swaps letters for accented ones, pads text by about 35% and brackets it, for layout tests.
 
 ## 6. Save format
 - Folder `Application.persistentDataPath/saves/`: `slot1.json`..`slot3.json`, `auto_a.json`, `auto_b.json`, each with `.bak`; `settings.json` beside the folder.
@@ -132,13 +133,12 @@ namespace Snow.Sim {
 ```json
 { "schemaVersion": 1, "gameVersion": "0.1.0", "savedUtc": "2026-12-08T20:14:03Z",
   "playSeconds": 1834, "label": "Day 2 · 21:40 · $612",
-  "rng": { "world": "…", "street": "…", "events": "…", "combat": "…" },
-  "state": { … GameState … }, "crc32": "9a1c33f0" }
+  "rng": { "seed": "hex16", "streams": { "<name>": "state16:inc16", … } },  "state": { … GameState … }, "crc32": "9a1c33f0" }
 ```
 - Writer: hand-written JSON (`Sim/Core/Json`), invariant culture, stable key order. **No BinaryFormatter, no type-name handling, no reflection-based polymorphism.**
 - Atomic write: write `slotN.json.tmp` → `Flush(true)` → `File.Replace(tmp, slotN.json, slotN.json.bak)`.
 - Load: size cap 2 MB; parse; CRC check; `SaveMigrator` chains v1→vN; `SaveValidator` clamps/repairs (money ≥ 0, stars 0-3, ids exist, clock monotonic); on failure try `.bak`; never throws to the game — returns `LoadResult { ok, reasonKey }`.
-- Saved: wallet, inventory, stashes, orders, trust, Dex state/Bond/owed, story flags, clock (absolute sim minutes), Known, RNG states, outfit, settings-free. **Not** saved: cop/pedestrian positions (respawned at 0 stars; save only allowed when calm).
+- Saved: wallet, inventory, stashes, orders, trust, Dex state/Bond/owed, story flags, clock (absolute sim seconds + sub-tick remainder, with ticksPerDay; the remainder is rescaled if `clock.daySec` changes; `GameClock.ToJson` → `{"totalSeconds","subTick","ticksPerDay"}`), Known, RNG states, outfit, settings-free. **Not** saved: cop/pedestrian positions (respawned at 0 stars; save only allowed when calm).
 - Fixtures: `tests/fixtures/save_v1.json`; each schema bump adds a fixture and a migration test.
 
 ## 7. UI

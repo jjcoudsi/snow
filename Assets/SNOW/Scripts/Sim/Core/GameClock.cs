@@ -52,6 +52,45 @@ namespace Snow.Sim
       return c;
     }
 
+    /// <summary>Rebuilds a clock whose remainder was saved in units of <paramref name="savedTicksPerDay"/>.
+    /// If clock.daySec (or the tick rate) changed since the save, the remainder is rescaled to the new
+    /// units (rounded down), so it always stays below the current TicksPerDay. Never throws.</summary>
+    public static GameClock FromSave(long totalSeconds, long subTickRemainder, long savedTicksPerDay,
+                                     double realSecondsPerDay, int tickHz = FixedTicker.DefaultHz)
+    {
+      var c = new GameClock(realSecondsPerDay, tickHz, totalSeconds);
+      if (savedTicksPerDay <= 0 || savedTicksPerDay > int.MaxValue || subTickRemainder < 0 || subTickRemainder >= savedTicksPerDay)
+        return c; // unknown or corrupt units: drop the (sub-second) remainder
+      // remainder < saved <= int.MaxValue and TicksPerDay <= int.MaxValue: product < 2^62, no overflow.
+      long r = savedTicksPerDay == c.TicksPerDay ? subTickRemainder : subTickRemainder * c.TicksPerDay / savedTicksPerDay;
+      c._remainder = r < c.TicksPerDay ? r : 0;
+      return c;
+    }
+
+    /// <summary>Save form: {"totalSeconds":long,"subTick":long,"ticksPerDay":int}.</summary>
+    public JsonNode ToJson() =>
+      JsonNode.NewObject()
+        .Set("totalSeconds", _seconds)
+        .Set("subTick", _remainder)
+        .Set("ticksPerDay", TicksPerDay);
+
+    /// <summary>Reads <see cref="ToJson"/> output with the current day length and tick rate
+    /// (rescaling the remainder if they changed). Never throws; false plus a reason on bad data.</summary>
+    public static bool TryFromJson(JsonNode node, double realSecondsPerDay, int tickHz, out GameClock clock, out string error)
+    {
+      clock = null;
+      error = null;
+      if (node == null || !node.IsObject) { error = "clock: not an object"; return false; }
+      if (!node["totalSeconds"].TryGetLong(out long total) || total < 0 || total > MaxSeconds)
+      { error = "clock: bad totalSeconds"; return false; }
+      if (!node["subTick"].TryGetLong(out long sub) || sub < 0)
+      { error = "clock: bad subTick"; return false; }
+      if (!node["ticksPerDay"].TryGetLong(out long tpd) || tpd <= 0 || tpd > int.MaxValue || sub >= tpd)
+      { error = "clock: bad ticksPerDay"; return false; }
+      clock = FromSave(total, sub, tpd, realSecondsPerDay, tickHz);
+      return true;
+    }
+
     // ---- configuration ---------------------------------------------------------------
 
     public double RealSecondsPerDay { get; }

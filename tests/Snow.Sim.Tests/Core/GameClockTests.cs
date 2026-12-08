@@ -138,6 +138,62 @@ namespace Snow.Sim.Tests.Core
     }
 
     [Test]
+    public void JsonTextRoundTripContinuesExactly()
+    {
+      var a = GameClock.StartAt(2, 21 * 60 + 13);
+      a.Advance(7); // leaves a non-zero sub-tick remainder
+      Assert.That(a.SubTickRemainder, Is.Not.EqualTo(0));
+      string text = a.ToJson().ToJson();
+      Assert.That(text, Is.EqualTo("{\"totalSeconds\":" + a.TotalSeconds + ",\"subTick\":" + a.SubTickRemainder + ",\"ticksPerDay\":18000}"));
+
+      Assert.That(JsonReader.TryParse(text, out JsonNode node, out string err), Is.True, err);
+      Assert.That(GameClock.TryFromJson(node, 900, 20, out GameClock b, out err), Is.True, err);
+      Assert.That(b.ToJson().ToJson(), Is.EqualTo(text), "save -> load -> save is byte-identical");
+
+      a.Advance(1003);
+      b.Advance(1003);
+      Assert.That(b.TotalSeconds, Is.EqualTo(a.TotalSeconds));
+      Assert.That(b.SubTickRemainder, Is.EqualTo(a.SubTickRemainder));
+    }
+
+    [Test]
+    public void RetunedDayLengthRescalesTheRemainder()
+    {
+      var a = new GameClock(900);
+      a.Advance(1); // 4.8 s: remainder 14400 of 18000 (= 0.8 s)
+      Assert.That(a.SubTickRemainder, Is.EqualTo(14400));
+      JsonNode saved = JsonReader.ParseOrNull(a.ToJson().ToJson());
+
+      Assert.That(GameClock.TryFromJson(saved, 1800, 20, out GameClock b, out string err), Is.True, err);
+      Assert.That(b.TicksPerDay, Is.EqualTo(36000));
+      Assert.That(b.TotalSeconds, Is.EqualTo(a.TotalSeconds));
+      Assert.That(b.SubTickRemainder, Is.EqualTo(28800), "still 0.8 s, now in 1/36000 units");
+
+      Assert.That(GameClock.TryFromJson(saved, 60, 20, out GameClock c, out err), Is.True, err);
+      Assert.That(c.SubTickRemainder, Is.LessThan(c.TicksPerDay));
+      Assert.That(c.SubTickRemainder, Is.EqualTo(960), "14400 * 1200 / 18000");
+    }
+
+    [TestCase("[]")]
+    [TestCase("{}")]
+    [TestCase("{\"totalSeconds\":-1,\"subTick\":0,\"ticksPerDay\":18000}")]
+    [TestCase("{\"totalSeconds\":1.5,\"subTick\":0,\"ticksPerDay\":18000}")]
+    [TestCase("{\"totalSeconds\":10,\"subTick\":-2,\"ticksPerDay\":18000}")]
+    [TestCase("{\"totalSeconds\":10,\"subTick\":18000,\"ticksPerDay\":18000}")]
+    [TestCase("{\"totalSeconds\":10,\"subTick\":0,\"ticksPerDay\":0}")]
+    [TestCase("{\"totalSeconds\":10,\"subTick\":0,\"ticksPerDay\":\"x\"}")]
+    public void TryFromJsonRejectsBadData(string text)
+    {
+      JsonNode n = JsonReader.ParseOrNull(text);
+      bool ok = true;
+      string err = null;
+      Assert.DoesNotThrow(() => ok = GameClock.TryFromJson(n, 900, 20, out _, out err));
+      Assert.That(ok, Is.False);
+      Assert.That(err, Does.StartWith("clock:"));
+      Assert.That(GameClock.TryFromJson(null, 900, 20, out _, out _), Is.False);
+    }
+
+    [Test]
     public void FromSaveClampsBadValues()
     {
       var c = GameClock.FromSave(-500, -3);
