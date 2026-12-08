@@ -1,4 +1,4 @@
-﻿# Milestone 1 build status
+# Milestone 1 build status
 
 Phase: **Wave 2 (foundation) + parallel art/audio/text/data**. James said "go" 2026-12-08 21:50 UTC.
 Brief: `docs/studio/BUILD_BRIEF.md`. Tasks: `docs/ROADMAP.md`. States: waiting / working / review / done / blocked. Token counts as reported by the tool.
@@ -22,10 +22,10 @@ Checks available without opening Unity: `tests/run.cmd` (Sim unit tests) and `te
 | M1-06 street deals | ai-programmer | systems-designer | done (systems-designer PASS after fixes) | b9429b8 |
 | M1-07 regulars | gameplay-programmer | qa-tester | done (qa-tester PASS) | 6384d06 |
 | M1-14 EscapeLab (headless) | prototyper | systems-designer | done (systems-designer PASS; Unity scene deferred) | a2ca68d |
-| M1-03 Dex | gameplay-programmer (2nd) | qa-tester | fixes F1, F2, D1 working; F3 at M1 wiring | f3759c9 |
-| M1-13 day flow + caught | gameplay-programmer (2nd) | economy-designer | review | ca3e341 |
-| M1-09 escape + Known | ai-programmer | qa-lead | working | |
-| W2-09 split SnowGame into controllers | unity-specialist | lead-programmer | working | |
+| M1-03 Dex | gameplay-programmer (2nd) | qa-tester | done (qa-tester fixes in; legacy delete at M1 wiring) | f3759c9 |
+| M1-13 day flow + caught | gameplay-programmer (2nd) | economy-designer | done (economy-designer PASS; A1/A2 working) | ca3e341 |
+| M1-09 escape + Known | ai-programmer | qa-lead | review (qa-lead) | fe7afa5 |
+| W2-09 split SnowGame into controllers | unity-specialist | lead-programmer | done (lead-programmer conditional PASS; F1/F2/F4 working) | 556dcf1 |
 | W2-10 Input System only | unity-specialist | lead-programmer | waiting | |
 | W2-11 save skeleton | lead-programmer + engine-programmer | security-engineer | review (security-engineer + engine-programmer) | 16c1bf6 |
 | Wave 3 M1-02..M1-27 | per ROADMAP | per ROADMAP | waiting (Wave 2) | |

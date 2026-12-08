@@ -115,7 +115,9 @@
   },
   "story": {
     "_src": "GAME_PLAN 4",
-    "minSecBetweenStoryTexts": 120
+    "minSecBetweenStoryTexts": 120,
+    "_uncleRayDebt": "GAME_PLAN 4.1/4.3: Vince's text amount; story only, never a timer (M1-04 Opening)",
+    "uncleRayDebt": 8000
   },
   "outfits": {
     "_src": "GAME_PLAN 10.3, 7.2",

@@ -60,6 +60,8 @@
       "chipKey": "chip.known"
     },
     "callerInvestigateGain": 40,
+    "_noticeMeter": "at 0 stars a seeing cop with meter >= this turns to look / walks over (M1-10 CopBrain)",
+    "noticeMeter": 30,
     "lightsOutChipKey": "chip.lightsOut"
   },
   "stop": {
@@ -227,6 +229,8 @@
     "backupMinSpawnM": 30,
     "runSpeedMps": 5.6,
     "searchSpeedMps": 4.5,
+    "_walkSpeedMps": "patrol / notice / investigate walking pace (M1-10 CopBrain)",
+    "walkSpeedMps": 1.8,
     "fountainSquareCopsWithinM": 40,
     "fountainSquareCops": 2
   },
@@ -249,7 +253,10 @@
     "max": 0.85,
     "aimTelegraphSec": 0.7,
     "maxShooters": 2,
-    "firstShotAfterReacquireMisses": true
+    "firstShotAfterReacquireMisses": true,
+    "_missDeg": "a missed shot's tracer is aimed this many degrees off the player, uniform min..max (M1-10 CopAccuracy)",
+    "missMinDeg": 4,
+    "missMaxDeg": 12
   },
   "escape": {
     "_src": "GAME_PLAN 9.3, D20; tuned from EscapeLab M1-14 (docs/studio/wave3/M1-14.md). Fallback if playtests call 3 stars slow: hideSec 8/14/22",
