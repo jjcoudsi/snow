@@ -40,6 +40,7 @@ namespace Snow
       viewRoot = new GameObject("View Model").transform;
       viewRoot.SetParent(cam.transform, false);
       pistol = Group("pistol");
+      if (BuildArtPistol()) { } else {
       Shapes.RBox(pistol, 0.07f, 0.07f, 0.3f, 0.02f, "#2f3440", new Vector3(0, 0.0f, 0.1f), 0.6f, 0.4f);
       Shapes.RBox(pistol, 0.06f, 0.16f, 0.08f, 0.02f, "#ff8a3d", new Vector3(0, -0.15f, 0.01f)).transform.localRotation = Quaternion.Euler(-14, 0, 0);
       Shapes.Cyl(pistol, 0.018f, 0.06f, "#111111", new Vector3(0, 0.035f, 0.27f)).transform.localRotation = Quaternion.Euler(90, 0, 0);
@@ -49,6 +50,7 @@ namespace Snow
       var sleeve = Shapes.Capsule(pistol, 0.06f, 0.25f, "#3d6fd6", new Vector3(0, -0.25f, -0.2f)); sleeve.transform.localRotation = Quaternion.Euler(-70, 0, 0);
       muzzle = Shapes.Sphere(pistol, 0.06f, "#ffe08a", new Vector3(0, 0.035f, 0.33f)).transform;
       muzzle.GetComponent<MeshRenderer>().sharedMaterial = Shapes.Unlit("#ffe08a");
+      }
       var ml = new GameObject("muzzle light"); ml.transform.SetParent(pistol, false); ml.transform.localPosition = new Vector3(0, 0.05f, 0.4f);
       muzzleLight = ml.AddComponent<Light>(); muzzleLight.type = LightType.Point; muzzleLight.range = 6; muzzleLight.color = Shapes.Hex("#ffcc66"); muzzleLight.intensity = 0;
       fists = Group("fists");

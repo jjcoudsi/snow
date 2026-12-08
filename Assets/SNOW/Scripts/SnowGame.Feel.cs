@@ -79,11 +79,35 @@ namespace Snow
 
     Vector3 Random3() { return new Vector3(Rng() - 0.5f, Rng() - 0.5f, Rng() - 0.5f); }
 
+    // Blender pistol parts (null when the art isn't imported and the primitive pistol is used)
+    Transform artSlide, artMag, artEject; Vector3 slideRest; float slideBack;
+    Vector3 sightsPos = new Vector3(0f, -0.105f, 0.32f);
+    const float ART_PISTOL_SCALE = 1.25f;
+
+    /// <summary>Builds the view model from Resources/Art/FP_Pistol. False if it isn't there.</summary>
+    bool BuildArtPistol()
+    {
+      var art = SnowArt.Spawn("FP_Pistol", pistol, new Vector3(0, -0.02f, 0.06f), 0, ART_PISTOL_SCALE, false);
+      if (art == null) return false;
+      artSlide = SnowArt.Find(art, "Slide"); artMag = SnowArt.Find(art, "Mag"); artEject = SnowArt.Find(art, "Eject");
+      if (artSlide != null) slideRest = artSlide.localPosition;
+      var mz = SnowArt.Find(art, "Muzzle");
+      muzzle = new GameObject("muzzle").transform; muzzle.SetParent(pistol, false);
+      muzzle.position = mz != null ? mz.position : pistol.TransformPoint(new Vector3(0, 0.035f, 0.33f));
+      var sight = SnowArt.Find(art, "Sight");
+      if (sight != null)
+      {
+        Vector3 s = pistol.InverseTransformPoint(sight.position) * pistol.localScale.x;
+        sightsPos = new Vector3(-s.x, -s.y, 0.3f);
+      }
+      return true;
+    }
+
     void BuildFlash()
     {
       flash = new GameObject("muzzle flash").transform;
       flash.SetParent(pistol, false);
-      flash.localPosition = new Vector3(0, 0.035f, 0.36f);
+      flash.localPosition = muzzle != null ? muzzle.localPosition + new Vector3(0, 0, 0.02f) : new Vector3(0, 0.035f, 0.36f);
       for (int k = 0; k < 4; k++)
       {
         var petal = Shapes.Cone(flash, 0.05f, 0.22f, "#ffd36e", Vector3.zero, 8);
@@ -100,12 +124,13 @@ namespace Snow
     {
       if (flash == null) return;
       flash.localRotation = Quaternion.Euler(0, 0, Rng() * 360f);
-      flash.localScale = Vector3.one * (0.8f + Rng() * 0.6f);
+      flash.localScale = Vector3.one * (0.8f + Rng() * 0.6f) * (artSlide != null ? 0.6f : 1f);
+      slideBack = 1f;
     }
 
     void EjectShell()
     {
-      var shell = Shapes.Cyl(null, 0.012f, 0.035f, "#e2b04a", pistol.TransformPoint(new Vector3(0.04f, 0.06f, 0.08f)));
+      var shell = Shapes.Cyl(null, 0.012f, 0.035f, "#e2b04a", artEject != null ? artEject.position : pistol.TransformPoint(new Vector3(0.04f, 0.06f, 0.08f)));
       shell.GetComponent<MeshRenderer>().sharedMaterial = Shapes.Mat("#e2b04a", 0.8f, 0.9f);
       shell.layer = IGNORE_RAYCAST;
       var col = shell.AddComponent<CapsuleCollider>(); col.radius = 0.5f; col.height = 1f;
@@ -118,6 +143,19 @@ namespace Snow
 
     void DropMag()
     {
+      if (artMag != null)
+      {
+        var copy = Object.Instantiate(artMag.gameObject); copy.transform.position = artMag.position; copy.transform.rotation = artMag.rotation;
+        copy.transform.localScale = artMag.lossyScale;
+        foreach (var r in copy.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        copy.layer = IGNORE_RAYCAST; artMag.gameObject.SetActive(false);
+        copy.AddComponent<BoxCollider>();
+        var rb2 = copy.AddComponent<Rigidbody>(); rb2.mass = 0.2f;
+        rb2.AddForce(-cam.transform.up * 1.2f + new Vector3(vel.x, 0, vel.z), ForceMode.VelocityChange);
+        rb2.AddTorque(Random3() * 8f, ForceMode.VelocityChange);
+        effects.Add(new Effect { go = copy, t = 6f });
+        return;
+      }
       var mag = Shapes.RBox(null, 0.04f, 0.1f, 0.05f, 0.01f, "#2f3440", pistol.TransformPoint(new Vector3(0, -0.2f, 0.01f)));
       mag.layer = IGNORE_RAYCAST;
       var col = mag.AddComponent<BoxCollider>(); col.center = new Vector3(0, 0.05f, 0); col.size = new Vector3(0.04f, 0.1f, 0.05f);
@@ -151,7 +189,7 @@ namespace Snow
     void PoseWeapon(Transform active, float speed)
     {
       float moveBob = Mathf.Min(1, speed / 4) * Mathf.Lerp(1f, 0.2f, aim);
-      Vector3 hip = new Vector3(0.2f, -0.2f, 0.42f), sights = new Vector3(0f, -0.105f, 0.32f);
+      Vector3 hip = new Vector3(0.2f, -0.2f, 0.42f), sights = sightsPos;
       Vector3 basePos = Vector3.Lerp(hip, sights, Smooth(aim));
       basePos += new Vector3(Mathf.Sin(bob) * 0.012f, Mathf.Abs(Mathf.Cos(bob)) * 0.01f, 0) * moveBob;
       basePos += new Vector3(swayX, swayY, 0) * 0.002f;
@@ -163,8 +201,16 @@ namespace Snow
         rel = Mathf.Sin(k * Mathf.PI);
         roll = Mathf.Sin(Mathf.Clamp01(k * 1.3f) * Mathf.PI) * 35f;
         if (k > 0.3f && !magDropped) { magDropped = true; DropMag(); }
+        if (artMag != null && k > 0.6f) artMag.gameObject.SetActive(true);
       }
-      else magDropped = false;
+      else { magDropped = false; if (artMag != null) artMag.gameObject.SetActive(true); }
+      // slide blowback: snaps back on the shot, springs home; locks back on an empty mag
+      if (artSlide != null)
+      {
+        slideBack = Mathf.MoveTowards(slideBack, 0, Time.deltaTime * 14f);
+        float back = ammo <= 0 && reloadT <= 0 ? 1f : Mathf.Max(slideBack, reloadT > 0 && 1 - reloadT / C.reloadSecs > 0.75f && 1 - reloadT / C.reloadSecs < 0.85f ? 1f : 0f);
+        artSlide.localPosition = slideRest + artSlide.parent.InverseTransformDirection(-active.forward) * (0.03f * back) / artSlide.parent.lossyScale.x * active.lossyScale.x;
+      }
       active.localPosition = basePos + gunPos.value + new Vector3(0, -rel * 0.12f, -rel * 0.04f);
       active.localRotation = Quaternion.Euler(gunRot.value.x + rel * 30f + swayY, gunRot.value.y + swayX, gunRot.value.z + roll + strafeTilt * 2f);
     }
