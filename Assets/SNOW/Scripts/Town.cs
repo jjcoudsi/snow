@@ -21,9 +21,10 @@ namespace Snow
 
   public class Town
   {
-    public static readonly float[] RX = { 0, 46, 92, 138, 184 };   // north-south road centres
-    public static readonly float[] RZ = { 0, 40, 80, 120 };        // east-west road centres
-    public const float ROAD = 9f, SIDE = 3.5f;
+    // the grid lives in Sim/Nav/TownLayout so the Sim SidewalkGraph walks the same streets (M1-11)
+    public static readonly float[] RX = Snow.Sim.Nav.TownLayout.RoadXs();   // north-south road centres
+    public static readonly float[] RZ = Snow.Sim.Nav.TownLayout.RoadZs();   // east-west road centres
+    public const float ROAD = Snow.Sim.Nav.TownLayout.Road, SIDE = Snow.Sim.Nav.TownLayout.Side;
     public static float Shore { get { return RZ[3] + 16f; } }
 
     public readonly Dictionary<string, Building> buildings = new Dictionary<string, Building>();
@@ -101,6 +102,8 @@ namespace Snow
         {
           var b = BlockRect(i, j);
           Shapes.RBox(root, b.width, 0.25f, b.height, 0.12f, "#e9e4d8", new Vector3(b.center.x, 0, b.center.y), 0.1f);
+          // M1-11: a collider so the NavMesh (and the player) stand on the kerb, not the sand under it
+          Collider(root, new Vector3(b.center.x, 0.125f, b.center.y), new Vector3(b.width, 0.25f, b.height));
         }
       foreach (float z in RZ) Shapes.Box(root, new Vector3(RX[4] - RX[0] + ROAD, 0.06f, ROAD), "#4a4f5e", new Vector3((RX[0] + RX[4]) / 2, 0.03f, z));
       foreach (float x in RX) Shapes.Box(root, new Vector3(ROAD, 0.065f, RZ[3] - RZ[0] + ROAD), "#4a4f5e", new Vector3(x, 0.032f, (RZ[0] + RZ[3]) / 2));
