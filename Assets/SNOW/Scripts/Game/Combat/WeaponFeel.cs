@@ -412,7 +412,7 @@ namespace Snow.Game
       if (_artSlide != null)
       {
         _slideBack = Mathf.MoveTowards(_slideBack, 0, dt * 28f);
-        float back = cb.Ammo <= 0 && reloadT <= 0 ? 1f : Mathf.Max(_slideBack, reloadT > 0 && 1 - reloadT / C.reloadSecs > 0.75f && 1 - reloadT / C.reloadSecs < 0.85f ? 1f : 0f);
+        float back = cb.Ammo <= 0 && reloadT <= 0 ? 1f : Mathf.Max(_slideBack, reloadT > 0 && 1 - reloadT / (float)_x.Sim.CombatRules.ReloadSec > 0.75f && 1 - reloadT / (float)_x.Sim.CombatRules.ReloadSec < 0.85f ? 1f : 0f);
         _artSlide.localPosition = _slideRest + _artSlide.parent.InverseTransformDirection(-active.forward) * (0.03f * back) / _artSlide.parent.lossyScale.x * active.lossyScale.x;
       }
       active.localPosition = basePos + _gunPos.value + new Vector3(0, -rel * 0.12f, -rel * 0.04f);

@@ -64,6 +64,9 @@ namespace Snow
       _x.Sfx = new Sfx(gameObject, C.volume);
       _x.Fx.Init(_x); _x.Look.Init(_x); _x.Combat.Init(_x); _x.Cops.Init(_x); _x.Interact.Init(_x); _x.Hud.Init(_x);
       _x.Motor.Init(_x);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+      Snow.Game.DevTools.DevPanel.Attach(gameObject, _x);
+#endif
       ResetRun();
       scene = Scene.Title;
       Time.timeScale = 0f;  // physics (shells, mags, bodies) only runs in Play

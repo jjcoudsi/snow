@@ -9,6 +9,7 @@ using UnityEngine;
 namespace Snow.Game
 {
   using Snow.Sim;
+  using Snow.Sim.Combat;
   using Snow.Sim.Police;
 
   /// <summary>One cop in the world. Mode lives in the Sim record; position and looks live here.</summary>
@@ -18,7 +19,7 @@ namespace Snow.Game
     public CopRecord Rec;
     public Person Model;
     public Vector3 Pos, Target, RaidTo;
-    public float Yaw, Hp, FireT, DownT, Flank, Fall, Flinch, FlinchYaw;
+    public float Yaw, FireT, DownT, Flank, Fall, Flinch, FlinchYaw;
     /// <summary>Set per frame by movement: standing and aiming at the player at AimDist metres. The shot itself is on the fixed tick.</summary>
     public bool Aiming; public float AimDist;
     public bool Tumbling;
@@ -43,7 +44,7 @@ namespace Snow.Game
     /// <summary>Removes every cop model (the Sim list is reset by the police rules / new game).</summary>
     public void Clear()
     {
-      foreach (var c in Agents) if (c.Model != null) Object.Destroy(c.Model.gameObject);
+      foreach (var c in Agents) { if (c.Model != null) Object.Destroy(c.Model.gameObject); if (Sim.Hits != null) Sim.Hits.Remove(c.Id); }
       Agents.Clear();
     }
 
@@ -69,10 +70,11 @@ namespace Snow.Game
       }
       var c = new CopAgent
       {
-        Id = id, Rec = rec, Pos = p, Hp = _x.C.copHealth, FireT = 1 + _x.Rng(), Flank = (_x.Rng() - 0.5f) * 8,
+        Id = id, Rec = rec, Pos = p, FireT = 1 + _x.Rng(), Flank = (_x.Rng() - 0.5f) * 8,
         Model = Person.Make(_x.Dynamic, COP), LastMode = rec.Mode,
       };
       c.Target = NextNode(c);
+      Sim.Hits.Add(id, TargetKind.Cop);
       Agents.Add(c);
       return c;
     }
@@ -96,7 +98,7 @@ namespace Snow.Game
     public void Despawn(IReadOnlyList<int> ids)
     {
       for (int i = Agents.Count - 1; i >= 0; i--)
-        if (Contains(ids, Agents[i].Id)) { if (Agents[i].Model != null) Object.Destroy(Agents[i].Model.gameObject); Agents.RemoveAt(i); }
+        if (Contains(ids, Agents[i].Id)) { Sim.Hits.Remove(Agents[i].Id); if (Agents[i].Model != null) Object.Destroy(Agents[i].Model.gameObject); Agents.RemoveAt(i); }
     }
 
     static bool Contains(IReadOnlyList<int> ids, int id) { for (int i = 0; i < ids.Count; i++) if (ids[i] == id) return true; return false; }
@@ -181,6 +183,7 @@ namespace Snow.Game
     public void FixedTick(float dt)
     {
       FireStep(dt);
+      Sim.Hits.Tick(dt);  // staggers; knocked-out cops cart off after CopCartOffSec
       FillPerception();
       var p = PlayerInput();
       var r = Sim.Law.Tick(Sim.Police, dt, p, Sim.Events);
@@ -242,7 +245,7 @@ namespace Snow.Game
         {
           c.DownT += dt;
           if (!c.Tumbling) { c.Fall = Mathf.Min(90, c.Fall + dt * 340); m.transform.position = c.Pos + Vector3.up * 0.25f; m.transform.rotation = Quaternion.Euler(-c.Fall, c.Yaw * Mathf.Rad2Deg, 0); }
-          if (c.DownT > 10) { Object.Destroy(m.gameObject); Sim.Police.RemoveCop(c.Id); Agents.RemoveAt(i); }
+          if (c.DownT > 10) { Object.Destroy(m.gameObject); Sim.Police.RemoveCop(c.Id); Sim.Hits.Remove(c.Id); Agents.RemoveAt(i); }
           continue;
         }
         Vector3 tgt = c.Pos; float speed = C.copWalk; bool move = true;
@@ -296,7 +299,7 @@ namespace Snow.Game
         var c = Agents[i];
         if (!c.Aiming || c.Down || c.Mode != CopMode.Hostile) continue;
         c.FireT -= dt;
-        if (c.FireT <= 0) { CopFire(c, c.AimDist); c.FireT = C.copFireRate * (0.7f + rng.Next01() * 0.6f); }
+        if (c.FireT <= 0) { CopFire(c, c.AimDist); c.FireT = (float)CopAttack.PistolInterval(Sim.CombatRules, rng); }
       }
     }
 
@@ -307,7 +310,7 @@ namespace Snow.Game
       float chance = Mathf.Max(0.08f, C.copAccuracy - d * 0.012f - (moving > 5 ? 0.22f : moving > 2 ? 0.1f : 0) - _x.Motor.Crouch * 0.1f);
       _x.Sfx.PlayAt("copShot", c.Pos + Vector3.up * 1.4f);
       _x.Fx.Tracer(c.Pos + Vector3.up * 1.4f, pos + new Vector3((_x.Rng() - 0.5f) * 1.5f, 1.2f, (_x.Rng() - 0.5f) * 1.5f), "#ffe08a");
-      if (rng.Next01() < chance) _x.Combat.TakeHit(C.copDamage);
+      if (rng.Next01() < chance) _x.Combat.TakeHit(CopAttack.Damage(Sim.CombatRules, HitSource.CopPistol), HitMath.PipAngleDeg(GameContext.ToSim(pos), GameContext.ToSim(cam.transform.forward), GameContext.ToSim(c.Pos)));
       else if (_x.Rng() < 0.6f) _x.Sfx.PlayAt("nearMiss", cam.transform.position + cam.transform.right * (_x.Rng() - 0.5f) * 2f);
     }
 

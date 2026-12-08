@@ -10,6 +10,7 @@ namespace Snow.Game
 {
   using Snow.Sim;
   using Snow.Sim.Story;
+  using Snow.Sim.Text;
 
   public sealed class WorldView
   {
@@ -27,10 +28,10 @@ namespace Snow.Game
 
     static readonly string[] CUSTOMER_IDS = { "brenda", "lil_tony", "gus", "dr_feld", "skater_jo", "mrs_pham", "chad", "old_walt" };
     static readonly PersonLook[] CUSTOMERS = {
-      new PersonLook { name = "Brenda", shirt = "#ff7f6e", hat = "bun" }, new PersonLook { name = "Lil Tony", shirt = "#6ec6ff", hat = "cap" },
-      new PersonLook { name = "Gus", shirt = "#9bd36a", big = true }, new PersonLook { name = "Dr. Feld", shirt = "#ffffff", hat = "shades" },
-      new PersonLook { name = "Skater Jo", shirt = "#ffcf4a", hat = "beanie" }, new PersonLook { name = "Mrs. Pham", shirt = "#c79bff", hat = "bun" },
-      new PersonLook { name = "Chad", shirt = "#ff9fd0", hat = "cap", hatColor = "#222222" }, new PersonLook { name = "Old Walt", shirt = "#b7a58a", hat = "beanie", hatColor = "#8a4b2a" },
+      new PersonLook { name = "brenda", shirt = "#ff7f6e", hat = "bun" }, new PersonLook { name = "lil_tony", shirt = "#6ec6ff", hat = "cap" },
+      new PersonLook { name = "gus", shirt = "#9bd36a", big = true }, new PersonLook { name = "dr_feld", shirt = "#ffffff", hat = "shades" },
+      new PersonLook { name = "skater_jo", shirt = "#ffcf4a", hat = "beanie" }, new PersonLook { name = "mrs_pham", shirt = "#c79bff", hat = "bun" },
+      new PersonLook { name = "chad", shirt = "#ff9fd0", hat = "cap", hatColor = "#222222" }, new PersonLook { name = "old_walt", shirt = "#b7a58a", hat = "beanie", hatColor = "#8a4b2a" },
     };
 
     public void Init(GameContext ctx)
@@ -87,23 +88,29 @@ namespace Snow.Game
       Spots.Clear();
       Spots.Add(MakeStashSpot(StashState.MotelId, town.buildings["motel"]));
       Spots.Add(MakeStashSpot(StashState.GarageId, town.buildings["garage"]));
-      var marco = Person.Make(dyn, new PersonLook { name = "Marco", shirt = "#e8a23c", hat = "wide", big = true, skin = "#c98e62" });
+      var marco = Person.Make(dyn, new PersonLook { name = "marco", shirt = "#e8a23c", hat = "wide", big = true, skin = "#c98e62" });
       marco.transform.position = new Vector3(120, 0.4f, Town.Shore + 3);
       var crates = new GameObject("crates").transform; crates.SetParent(dyn, false); crates.position = new Vector3(122, 0.4f, Town.Shore + 4);
       Shapes.RBox(crates, 1, 0.9f, 1, 0.1f, "#c49a62", Vector3.zero); Shapes.RBox(crates, 0.9f, 0.8f, 0.9f, 0.1f, "#b58a52", new Vector3(0.2f, 0.9f, 0.1f));
-      Spots.Add(new Spot { id = "marco", kind = "supplier", name = "Marco", pos = marco.transform.position, y = 1.6f, model = marco });
+      Spots.Add(new Spot { id = "marco", kind = "supplier", name = Loc.Get("name.marco"), pos = marco.transform.position, y = 1.6f, model = marco });
       var pd = town.buildings["police"];
-      var pike = Person.Make(dyn, new PersonLook { name = "Pike", shirt = "#3b4f84", hat = "police", badge = true });
+      var pike = Person.Make(dyn, new PersonLook { name = "pike", shirt = "#3b4f84", hat = "police", badge = true });
       pike.transform.position = pd.door + new Vector3(-3, 0, -0.5f * pd.outward);
-      Spots.Add(new Spot { id = "pike", kind = "police", name = "Officer Pike", pos = pike.transform.position, y = 1.6f, model = pike });
+      Spots.Add(new Spot { id = "pike", kind = "police", name = Loc.Get("name.pike"), pos = pike.transform.position, y = 1.6f, model = pike });
       float o = Town.ROAD / 2 + 1.2f;
       Spots.Add(MakeVend("v1", new Vector3(Town.RX[1] + o, 0.25f, Town.RZ[2] + o), 45));
       Spots.Add(MakeVend("v2", new Vector3(Town.RX[3] + o, 0.25f, Town.RZ[0] + o), 45));
       Spots.Add(MakeVend("v3", new Vector3(Town.RX[4] - o, 0.25f, Town.RZ[2] - o), -135));
-      var dex = Person.Make(dyn, new PersonLook { name = "Dex", shirt = "#7b4fd6", hat = "cap", hatColor = "#111111", backpack = true, skin = "#8d5a3b" });
+      var dex = Person.Make(dyn, new PersonLook { name = "dex", shirt = "#7b4fd6", hat = "cap", hatColor = "#111111", backpack = true, skin = "#8d5a3b" });
       dex.transform.position = new Vector3(Town.RX[3] - Town.ROAD / 2 - 1.5f, 0.25f, Town.RZ[2] + Town.ROAD / 2 + 1.5f);
       dex.transform.rotation = Quaternion.Euler(0, -135, 0);
-      Spots.Add(new Spot { id = "dex", kind = "dealer", name = "Dex", pos = dex.transform.position, y = 1.6f, model = dex });
+      Spots.Add(new Spot { id = "dex", kind = "dealer", name = Loc.Get("name.dex"), pos = dex.transform.position, y = 1.6f, model = dex });
+      // Lefty at the Pixel Arcade's back door (pistol and ammo, GAME_PLAN D4)
+      var arc = town.buildings["arcade"];
+      var lefty = Person.Make(dyn, new PersonLook { name = "Lefty", shirt = "#4a4a52", hat = "beanie", hatColor = "#1b1036", skin = "#d9a57c" });  // loc-ok: model name
+      float backZ = arc.outward > 0 ? arc.footprint.yMin - 1.2f : arc.footprint.yMax + 1.2f;
+      lefty.transform.position = new Vector3(arc.door.x, arc.door.y, backZ);
+      Spots.Add(new Spot { id = "lefty", kind = "gunshop", name = Loc.Get("name.lefty"), pos = lefty.transform.position, y = 1.6f, model = lefty });
     }
 
     Spot MakeStashSpot(string id, Building b)
@@ -114,23 +121,24 @@ namespace Snow.Game
       Shapes.RBox(g, 2.6f, 0.12f, 1.4f, 0.05f, "#7b4f2a", new Vector3(0, 1, 0));
       var bc = g.gameObject.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 0.55f, 0); bc.size = new Vector3(2.6f, 1.1f, 1.4f);
       var cans = new GameObject("stock").transform; cans.SetParent(g, false); cans.localPosition = new Vector3(0, 1.12f, 0);
-      return new Spot { id = id, kind = "stash", name = id == StashState.MotelId ? "Motel bench" : "Garage bench", pos = g.position, y = 1.1f, cans = cans };
+      return new Spot { id = id, kind = "stash", name = Loc.Get(id == StashState.MotelId ? "place.motelBench" : "place.garageBench"), pos = g.position, y = 1.1f, cans = cans };
     }
 
     Spot MakeVend(string id, Vector3 pos, float rot)
     {
       var m = Town.VendingMachine(_x.Dynamic); m.position = pos; m.rotation = Quaternion.Euler(0, rot, 0);
-      return new Spot { id = id, kind = "vend", name = "Snowcap machine", pos = pos, y = 1.2f };
+      return new Spot { id = id, kind = "vend", name = Loc.Get("place.snowcapMachine"), pos = pos, y = 1.2f };
     }
 
     void MakeDrops()
     {
       var town = _x.Town;
       Drops.Clear();
-      string[,] list = { { "diner", "Mel's Diner" }, { "apts", "Palm Apartments" }, { "laundro", "Laundromat" }, { "apts2", "Seaview Flats" }, { "arcade", "Pixel Arcade" }, { "shops", "Strip Mall" } };
-      for (int i = 0; i < list.GetLength(0); i++) Drops.Add(new Drop { id = list[i, 0], name = list[i, 1], pos = town.buildings[list[i, 0]].door + new Vector3(-4, 0, 0) });
-      Drops.Add(new Drop { id = "park", name = "Park fountain", pos = new Vector3(town.park.center.x + 4, 0.35f, town.park.center.y + 4) });
-      Drops.Add(new Drop { id = "beach", name = "Beach huts", pos = new Vector3(44, 0, Town.RZ[3] + 11) });
+      // Drop id (also the building key) and its place.* string id.
+      string[,] list = { { "diner", "place.diner" }, { "apts", "place.palmApts" }, { "laundro", "place.laundromat" }, { "apts2", "place.seaview" }, { "arcade", "place.arcade" }, { "shops", "place.stripMall" } };
+      for (int i = 0; i < list.GetLength(0); i++) Drops.Add(new Drop { id = list[i, 0], name = Loc.Get(list[i, 1]), pos = town.buildings[list[i, 0]].door + new Vector3(-4, 0, 0) });
+      Drops.Add(new Drop { id = "park", name = Loc.Get("place.fountain"), pos = new Vector3(town.park.center.x + 4, 0.35f, town.park.center.y + 4) });
+      Drops.Add(new Drop { id = "beach", name = Loc.Get("place.beachHuts"), pos = new Vector3(44, 0, Town.RZ[3] + 11) });
     }
 
     // ---- lookups --------------------------------------------------------------------------------

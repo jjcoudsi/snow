@@ -8,6 +8,7 @@ using UnityEngine;
 namespace Snow.Game
 {
   using Snow.Sim;
+  using Snow.Sim.Combat;
   using Snow.Sim.Text;
 
   public sealed class InteractionSystem
@@ -21,6 +22,7 @@ namespace Snow.Game
     /// <summary>F held at an owned bench this frame.</summary>
     public bool Packing;
     string _packStashId;
+    readonly LocArgs _args = new LocArgs(4);
 
     public void Init(GameContext ctx) { _x = ctx; }
 
@@ -79,8 +81,10 @@ namespace Snow.Game
     }
 
     public static string CustomerName(string id) { string k = "customer." + id; return Loc.Has(k) ? Loc.Get(k) : id; }
-    static string Plural(int n) => n > 1 ? "s" : "";
-    static string M(long n) => GameContext.Money(n);
+    // Legacy key glyphs for {..:key} placeholders (M1 input glyphs replace these with the HUD rework).
+    const string KeyE = "[E]", KeyF = "[F]", KeyZ = "Z", KeyX = "X";
+
+    string Say(string speakerId, string lineId) => Loc.Get(speakerId) + ": \u201C" + Loc.Get(lineId) + "\u201D";
 
     // ---- prompt ---------------------------------------------------------------------------------
 
@@ -93,25 +97,37 @@ namespace Snow.Game
         case "stash":
           {
             var sh = Sim.Stash(s.id);
-            if (!sh.State.Owned) return "[E] Buy the garage: second stash (" + M(Sim.Econ.GaragePrice) + " clean)";
+            if (!sh.State.Owned) return Loc.Format("legacy.prompt.garage", _args.Clear().Set("interact", KeyE).Set("amount", Sim.Econ.GaragePrice));
             int mix = Sim.Player.PackMix;
             bool carrying = !Sim.Bag.IsEmpty, stored = !sh.IsEmpty;
-            return "[F] hold to pack (" + mix + " special / " + (6 - mix) + " real, Z / X)   [E] " + (carrying ? "store all" : stored ? "take stock" : "stash is empty");
+            string action = Loc.Get(carrying ? "legacy.bench.storeAll" : stored ? "legacy.bench.take" : "legacy.bench.empty");
+            return Loc.Format("legacy.prompt.bench", _args.Clear().Set("interact", KeyE).Set("pack", KeyF).Set("mixDown", KeyZ).Set("mixUp", KeyX)
+              .Set("mix", mix).Set("real", 6 - mix).Set("action", action));
           }
-        case "supplier": return Sim.Clock.MinuteOfDay >= Sim.Econ.SupplierClosesMinute ? "Marco: \"Closed. Come back at eight.\"" : "[E] Buy a brick  " + M(Sim.Econ.BagCost);
-        case "police": return Sim.Bribed ? "Pike: \"We're square for today.\"" : "[E] Bribe Pike  " + M((long)C.bribePrice) + " clean";
-        case "vend": return "[E] Launder  (" + M(Sim.Wallet.LaunderRoom(s.id)) + " left today)";
+        case "supplier": return Sim.Clock.MinuteOfDay >= Sim.Econ.SupplierClosesMinute ? Say("name.marco", "marco.closed") : Loc.Format("legacy.prompt.brick", _args.Clear().Set("interact", KeyE).Set("amount", Sim.Econ.BagCost));
+        case "police": return Sim.Bribed ? Say("name.pike", "pike.bribe.done") : Loc.Format("pike.prompt", _args.Clear().Set("interact", KeyE).Set("amount", (long)C.bribePrice));
+        case "vend": return Loc.Format("legacy.prompt.launder", _args.Clear().Set("interact", KeyE).Set("amount", Sim.Wallet.LaunderRoom(s.id)));
         case "dealer":
           {
             var d = Sim.Dex.State; var rr = Sim.RaidRules;
-            if (d.Jailed) return "Dex is in a cell until tomorrow";
-            if (!d.Hired) return Sim.Orders.Rep < rr.DealerRep ? "Dex: \"Get a name first.\"  (rep " + Sim.Orders.Rep + "/" + rr.DealerRep + ")" : "[E] Hire Dex  " + M(rr.DealerPrice) + " clean";
-            return "[E] Collect " + M(d.Box) + ", restock (" + d.Stock.Count + "/" + rr.DealerStock + ")";
+            if (d.Jailed) return Loc.Get("legacy.dex.jailed");
+            if (!d.Hired) return Sim.Orders.Rep < rr.DealerRep
+              ? Loc.Get("name.dex") + ": " + Loc.Format("legacy.dex.needRep", _args.Clear().Set("rep", Sim.Orders.Rep).Set("need", rr.DealerRep))
+              : Loc.Format("legacy.prompt.hireDex", _args.Clear().Set("interact", KeyE).Set("amount", rr.DealerPrice));
+            return Loc.Format("legacy.prompt.collectDex", _args.Clear().Set("interact", KeyE).Set("amount", d.Box).Set("count", d.Stock.Count).Set("max", rr.DealerStock));
+          }
+        case "gunshop":
+          {
+            if (!Sim.LeftyOpen) return Loc.Get("lefty.locked");
+            if (Sim.Wanted) return Loc.Get("lefty.wanted");
+            var cr = Sim.CombatRules;
+            if (!Sim.Player.Pistol.Owned) return Loc.Format("lefty.prompt.pistol", _args.Clear().Set("interact", KeyE).Set("amount", cr.PistolPrice));
+            return Loc.Format("lefty.prompt.ammo", _args.Clear().Set("interact", KeyE).Set("count", cr.AmmoRounds).Set("amount", cr.AmmoPrice));
           }
         case "drop":
           {
             var o = Sim.Orders.Find(TargetOrderId); if (o == null) return null;
-            return "[E] Hand " + CustomerName(o.CustomerId) + " " + o.Packs + " pack" + Plural(o.Packs) + " (" + o.MinMix + "+ special)";
+            return Loc.Format("legacy.prompt.drop", _args.Clear().Set("interact", KeyE).Set("name", CustomerName(o.CustomerId)).Set("count", o.Packs).Set("mix", o.MinMix));
           }
       }
       return null;
@@ -136,14 +152,14 @@ namespace Snow.Game
       switch (r.Outcome)
       {
         case PackOutcome.NotEnoughCans:
-          _x.Hud.Note(r.Available > 0 ? "Only " + r.Available + " special cans left: lower the mix (Z)." : "No special cans: buy a brick from Marco.", Palette.Bad);
+          _x.Hud.Note(r.Available > 0 ? Loc.Format("legacy.pack.fewCans", _args.Clear().Set("count", r.Available).Set("mixDown", KeyZ)) : Loc.Get("legacy.pack.noCans"), Palette.Bad);
           _x.Sfx.Play("uiDeny");
           break;
-        case PackOutcome.CantPay: _x.Hud.Note("Not even enough for soda.", Palette.Bad); break;
+        case PackOutcome.CantPay: _x.Hud.NoteId("legacy.pack.noCash", Palette.Bad); break;
         case PackOutcome.Packed:
           Sim.Run.RecordSpent(Sim.Econ.PackCost);
           Sim.Run.NotifyPacked();
-          _x.Sfx.Play("pack"); _x.Hud.Note("Packed a six-pack (" + r.Mix + " special)", Shapes.Hex("#eaf7ff"));
+          _x.Sfx.Play("pack"); _x.Hud.Note(Loc.Format("legacy.pack.done", _args.Clear().Set("mix", r.Mix)), Shapes.Hex("#eaf7ff"));
           break;
       }
     }
@@ -161,9 +177,9 @@ namespace Snow.Game
             var r = Sim.Stash(s.id).Interact(Sim.Bag, Sim.Wallet, Sim.Econ);
             switch (r.Action)
             {
-              case StashAction.Bought: Sim.Run.RecordSpent(Sim.Econ.GaragePrice); hud.Note("Garage bought: a second stash.", Palette.Good); sfx.Play("cash"); break;
-              case StashAction.NeedClean: hud.Note("The garage needs clean cash: launder first.", Palette.Bad); sfx.Play("uiDeny"); break;
-              case StashAction.Stored: hud.Note("Stored. Stock in a stash builds heat there."); sfx.Play("pop"); break;
+              case StashAction.Bought: Sim.Run.RecordSpent(Sim.Econ.GaragePrice); hud.NoteId("legacy.garage.bought", Palette.Good); sfx.Play("cash"); break;
+              case StashAction.NeedClean: hud.NoteId("legacy.garage.needClean", Palette.Bad); sfx.Play("uiDeny"); break;
+              case StashAction.Stored: hud.NoteId("legacy.stash.stored", Color.white); sfx.Play("pop"); break;
               case StashAction.Took: sfx.Play("pop"); break;
             }
             return;
@@ -171,38 +187,54 @@ namespace Snow.Game
         case "supplier":
           {
             var r = Supply.TryBuyBag(Sim.Wallet, Sim.Bag, Sim.Econ, Sim.Clock.MinuteOfDay);
-            if (r == SupplyResult.BagFull) hud.Note("Your bag is full: pack or stash first.", Palette.Bad);
-            else if (r == SupplyResult.Insufficient) { hud.Note("Not enough cash for a brick.", Palette.Bad); sfx.Play("uiDeny"); }
+            if (r == SupplyResult.BagFull) hud.NoteId("note.bagFull", Palette.Bad);
+            else if (r == SupplyResult.Insufficient) { hud.NoteId("legacy.brick.broke", Palette.Bad); sfx.Play("uiDeny"); }
             else if (r == SupplyResult.Bought)
             {
               Sim.Run.RecordSpent(Sim.Econ.BagCost);
-              hud.Note("+1 brick (" + Sim.Econ.CansPerBag + " special cans)", Shapes.Hex("#eaf7ff")); sfx.Play("cash");
+              hud.Note(Loc.Format("legacy.brick.bought", _args.Clear().Set("count", Sim.Econ.CansPerBag)), Shapes.Hex("#eaf7ff")); sfx.Play("cash");
             }
             return;
           }
         case "police":
           {
             if (Sim.Bribed) return;
-            if (Sim.Bribe((long)C.bribePrice) != MoneyResult.Ok) { hud.Note("Pike only takes clean money.", Palette.Bad); sfx.Play("uiDeny"); return; }
-            hud.Note("Pike: \"Paperwork gets lost sometimes.\"", Palette.Good); sfx.Play("cash");
+            if (Sim.Bribe((long)C.bribePrice) != MoneyResult.Ok) { hud.NoteId("pike.dirty", Palette.Bad); sfx.Play("uiDeny"); return; }
+            hud.Note(Say("name.pike", "pike.bribe.ok"), Palette.Good); sfx.Play("cash");
             return;
           }
         case "vend":
           {
             var r = Sim.Wallet.Launder(s.id, Sim.Clock.Day);
-            if (r.Result == MoneyResult.CapReached) { hud.Note("This machine is full today."); return; }
-            if (!r.Ok) { hud.Note("No dirty cash to launder."); return; }
+            if (r.Result == MoneyResult.CapReached) { hud.NoteId("prompt.launder.full", Color.white); return; }
+            if (!r.Ok) { hud.NoteId("legacy.launder.noDirty", Color.white); return; }
             Sim.Run.RecordLaundered(r.DirtyIn);
-            hud.Note("+" + M(r.CleanOut) + " clean", Palette.Good); sfx.Play("cash");
+            hud.Note(Loc.Format("note.laundered", _args.Clear().Set("amount", r.DirtyIn).Set("clean", r.CleanOut)), Palette.Good); sfx.Play("cash");
             return;
           }
         case "dealer":
           {
             var v = Sim.VisitDealer();
-            if (v.Action == DealerAction.NeedClean) { hud.Note("Dex wants clean cash up front.", Palette.Bad); sfx.Play("uiDeny"); return; }
+            if (v.Action == DealerAction.NeedClean) { hud.NoteId("legacy.dex.needClean", Palette.Bad); sfx.Play("uiDeny"); return; }
             if (v.Action != DealerAction.Visited) return;
-            if (v.Collected > 0) { hud.Note("+" + M(v.Collected) + " from Dex", Palette.Gold); sfx.Play("cash"); }
-            if (v.Given > 0) { hud.Note("Handed Dex " + v.Given + " pack" + Plural(v.Given) + "."); _x.Cops.ReportDeal(); }
+            if (v.Collected > 0) { hud.Note(Loc.Format("legacy.dex.collected", _args.Clear().Set("amount", v.Collected)), Palette.Gold); sfx.Play("cash"); }
+            if (v.Given > 0) { hud.Note(Loc.Format("legacy.dex.handed", _args.Clear().Set("count", v.Given))); _x.Cops.ReportDeal(); }
+            return;
+          }
+        case "gunshop":
+          {
+            if (!Sim.LeftyOpen || Sim.Wanted) { sfx.Play("uiDeny"); return; }
+            if (!Sim.Player.Pistol.Owned)
+            {
+              var r = Sim.BuyPistol();
+              if (r == CombatBuy.Ok) { hud.NoteId("lefty.buy", Palette.Gold); sfx.Play("cash"); }
+              else { hud.NoteId("lefty.broke", Palette.Bad); sfx.Play("uiDeny"); }
+              return;
+            }
+            var a = Sim.BuyAmmo();
+            if (a == CombatBuy.Ok) { hud.Note(Loc.Format("note.ammo.bought", _args.Clear().Set("count", Sim.CombatRules.AmmoRounds)), Palette.Good); sfx.Play("cash"); }
+            else if (a == CombatBuy.Full) hud.NoteId("lefty.ammo.full", Palette.Bad);
+            else { hud.NoteId("lefty.broke", Palette.Bad); sfx.Play("uiDeny"); }
             return;
           }
         case "drop":
@@ -211,9 +243,9 @@ namespace Snow.Game
             string name = CustomerName(o.CustomerId);
             int packs = o.Packs, min = o.MinMix;
             var r = Sim.Run.Deliver(o.Id, Sim.Bag, Sim.Wallet, Sim.Events);
-            if (!r.Ok) { hud.Note(name + " wants " + packs + " pack" + Plural(packs) + " with " + min + "+ special.", Palette.Bad); sfx.Play("uiDeny"); return; }
-            hud.Note("+" + M(r.Pay) + "  " + name + " is happy", Palette.Gold); sfx.Play("cash");
-            if (_x.Cops.ReportDeal()) hud.Note("A cop saw that deal!", Palette.Alert);
+            if (!r.Ok) { hud.Note(Loc.Format("legacy.drop.wants", _args.Clear().Set("name", name).Set("count", packs).Set("mix", min)), Palette.Bad); sfx.Play("uiDeny"); return; }
+            hud.Note(Loc.Format("note.order.done", _args.Clear().Set("amount", r.Pay).Set("name", name)), Palette.Gold); sfx.Play("cash");
+            if (_x.Cops.ReportDeal()) hud.NoteId("note.order.copSaw", Palette.Alert);
             return;
           }
       }

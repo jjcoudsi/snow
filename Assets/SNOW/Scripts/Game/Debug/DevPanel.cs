@@ -3,15 +3,11 @@
 // A thin view over Sim/Dev/DevCommands: every button types a command ("cash 1000 dirty", "skipto 12"), so
 // the panel, the SNOW > Dev menu and the tests all go through the same parser. The Runtime-only parts are
 // here: teleport (motor), pistol refill (combat), and the spawn queue a street controller drains.
-// Binding: SnowGame calls DevPanel.Attach(gameObject, context) in Awake (hook requested); until then the
-// panel finds SnowGame's context itself. Opening the panel pauses play so typed keys do not drive the game.
+// Binding: SnowGame calls DevPanel.Attach(gameObject, context) in Awake. Opening the panel pauses play so typed keys do not drive the game.
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
 using System.Collections.Generic;
-using System.Reflection;
 using UnityEngine;
-#if !ENABLE_LEGACY_INPUT_MANAGER && ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
-#endif
 using Snow.Sim;
 using Snow.Sim.Dev;
 
@@ -29,7 +25,7 @@ namespace Snow.Game.DevTools
     const int LogLines = 14;
     static readonly string[] Stars = { "stars 0", "stars 1", "stars 2", "stars 3" };
     static readonly string[] CashCmds = { "cash 100 dirty", "cash 1000 dirty", "cash 1000 clean", "cash -1000 dirty" };
-    static readonly string[] SpawnCmds = { "spawn buyer", "spawn haggler", "spawn robber", "spawn caller" };
+    static readonly string[] SpawnCmds = { "spawn buyer", "spawn haggler", "spawn robber", "spawn caller" }; // loc-ok: dev commands
     static readonly string[] TimeCmds = { "time 07:00", "time 13:00", "time 20:00", "time 23:30", "time 03:55" };
     static readonly string[] GiveCmds = { "give street_cut 4 mix 3", "give beach_powder 4 mix 3", "give pistol" }; // loc-ok: dev commands
 
@@ -84,7 +80,6 @@ namespace Snow.Game.DevTools
 
     DevCommands Bound()
     {
-      if (_x == null) FindContext();
       if (_x == null || _x.Sim == null || _x.Sim.State == null) return null;
       if (_cmd == null || _boundState != _x.Sim.State)
       {
@@ -93,15 +88,6 @@ namespace Snow.Game.DevTools
         _cmd = new DevCommands(new DevContext { State = sim.State, Events = sim.Events, Econ = sim.Econ, Raids = sim.RaidRules });
       }
       return _cmd;
-    }
-
-    /// <summary>Fallback until SnowGame calls Attach: read its private context.</summary>
-    void FindContext()
-    {
-      if (_game == null) { var all = Object.FindObjectsByType<SnowGame>(); if (all.Length > 0) _game = all[0]; }
-      if (_game == null) return;
-      FieldInfo f = typeof(SnowGame).GetField("_x", BindingFlags.Instance | BindingFlags.NonPublic);
-      _x = f != null ? f.GetValue(_game) as GameContext : null;
     }
 
     // ---- runtime requests -----------------------------------------------------------------------
@@ -115,7 +101,7 @@ namespace Snow.Game.DevTools
           else Log("error: no spot '" + r.Spot + "' in this town"); // loc-ok: dev log
           break;
         case DevRequest.GivePistol:
-          if (_x.Combat != null) _x.Combat.Ammo = _x.C.pistolMag;
+          if (_x.Combat != null) _x.Combat.Refill();
           break;
         case DevRequest.SpawnStreet:
           Log("queued for the street controller: " + _cmd.PendingSpawns + " pending"); // loc-ok: dev log
@@ -179,7 +165,6 @@ namespace Snow.Game.DevTools
     /// <summary>Freezes play the way the pause screen does, so typed keys never move or fire.</summary>
     void PauseGame()
     {
-      if (_game == null) FindContext();
       if (_game != null && _game.scene == SnowGame.Scene.Play)
       {
         _game.scene = SnowGame.Scene.Pause;
@@ -202,12 +187,8 @@ namespace Snow.Game.DevTools
 
     static bool F1Pressed()
     {
-#if !ENABLE_LEGACY_INPUT_MANAGER && ENABLE_INPUT_SYSTEM
       var kb = Keyboard.current;
       return kb != null && kb.f1Key.wasPressedThisFrame;
-#else
-      return Input.GetKeyDown(KeyCode.F1);
-#endif
     }
 
     // ---- IMGUI ----------------------------------------------------------------------------------

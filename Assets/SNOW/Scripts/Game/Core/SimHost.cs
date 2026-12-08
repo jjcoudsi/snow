@@ -9,6 +9,7 @@ namespace Snow.Game
 {
   using Snow.Sim;
   using Snow.Sim.Nav;
+  using Snow.Sim.Combat;
   using Snow.Sim.Police;
   using Snow.Sim.Story;
 
@@ -35,6 +36,12 @@ namespace Snow.Game
     public RaidSystem Raids;
     public Dealer Dex;
     public PackingStation Bench;
+    /// <summary>Combat rules (M1-12) with today's timings from SnowConfig; the player's pistol, fists and health; every target's hp.</summary>
+    public CombatRules CombatRules;
+    public PlayerCombat Fighter;
+    public HitRegistry Hits;
+    /// <summary>The opening's beats (only beat 16, the pistol, is driven in legacy mode).</summary>
+    public Opening Opening;
     public Wallet Wallet;
     public Inventory Bag;
 
@@ -81,6 +88,18 @@ namespace Snow.Game
         BackupSecs = c.backupSecs, CopMax = c.copMax,
       };
       Law = new PoliceRules(pt);
+
+      // combat: Sim rules, today's feel (pistol rate, reload, mag, damage; fists; health and regen; cops)
+      CombatRules = new CombatRules
+      {
+        PlayerHp = Mathf.Max(1, Mathf.RoundToInt(c.health)), RegenPerSec = c.regenRate, RegenDelaySec = c.regenDelay,
+        CopHp = Mathf.Max(1, Mathf.RoundToInt(c.copHealth)),
+        FistDamage = Mathf.RoundToInt(c.punchDamage), FistIntervalSec = c.punchRate, FistReachM = 2, FistConeDeg = 53.13,
+        FistNeedsLineOfSight = false,  // today's punch has no wall check
+        PistolDamage = Mathf.RoundToInt(c.pistolDamage), PistolHeadMul = 2, PistolIntervalSec = c.pistolRate,
+        MagSize = c.pistolMag, StartLoaded = c.pistolMag, ReloadSec = c.reloadSecs, ReloadGrantAt = c.reloadGrantAt,
+        CopPistolDamage = Mathf.RoundToInt(c.copDamage), CopPistolIntervalSec = c.copFireRate,
+      };
     }
 
     // ---- new game -------------------------------------------------------------------------------
@@ -94,11 +113,15 @@ namespace Snow.Game
       Law.Rng = State.Rng.Police;
       Orders = new OrderBoard(State.Customers, OrderRules, State.Rng.Street, State.World);
       Run = new LegacyRun(State, State.Story, Legacy, Econ, Orders);
+      Opening = new Opening(State.Opening, new OpeningRules(), State.World, Run.Inbox);
       Raids = new RaidSystem(State.Raids, RaidRules);
       Dex = new Dealer(State.Dealer, RaidRules);
       Bench = new PackingStation(Econ);
       Wallet = new Wallet(Player.Wallet, Econ);
       Bag = new Inventory(Player.Inventory);
+      // no pistol at the start: Lefty sells it once Dex's first front is repaid (GAME_PLAN D4)
+      Fighter = new PlayerCombat(CombatRules, Player.Pistol);
+      Hits = new HitRegistry(CombatRules);
       _stashes.Clear();
       foreach (var st in State.World.Stashes) _stashes[st.Id] = new Stash(st);
       Events.Clear(); _mod.Clear();
@@ -227,6 +250,26 @@ namespace Snow.Game
     public bool Wanted => Police.Wanted;
     public float Suspicion01 => Police.Suspicion / 100f;
     public float HourOfDay => (float)Clock.HourOfDay;
+
+    // ---- Lefty (pistol and ammo, dirty cash) ----------------------------------------------------------
+
+    /// <summary>Lefty deals once Dex's first front is repaid (unlock list: "lefty").</summary>
+    public bool LeftyOpen => State.Dex.FirstFrontRepaid;
+
+    /// <summary>Buys the pistol (loaded); on success records the spend and fires opening beat 16.</summary>
+    public CombatBuy BuyPistol()
+    {
+      var r = Fighter.BuyPistol(Wallet, LeftyOpen);
+      if (r == CombatBuy.Ok) { Run.RecordSpent(CombatRules.PistolPrice); Opening.OnPistolBought(Clock, Events); }
+      return r;
+    }
+
+    public CombatBuy BuyAmmo()
+    {
+      var r = Fighter.BuyAmmo(Wallet);
+      if (r == CombatBuy.Ok) Run.RecordSpent(CombatRules.AmmoPrice);
+      return r;
+    }
 
     /// <summary>The order open at a drop, or null.</summary>
     public Order OrderAt(string dropId)

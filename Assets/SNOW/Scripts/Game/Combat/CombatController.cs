@@ -1,11 +1,15 @@
 // PROTOTYPE - NOT FOR PRODUCTION
-// W2-09: the pistol and fists (from SnowGame.Play.cs): fire buffer, semi-auto rate, reload with the
-// mag granted part way, hitscan against cops and the world, punches, and the player's health
-// (cop hits, regen, black out). Crimes go to the Sim police rules through CopDirector.
+// The pistol and fists over the Sim's combat rules (M1-12): Sim/Combat PlayerCombat owns the mag, reserve,
+// cooldowns, reload (mag granted part way, cancel before that), fist combo and the player's health;
+// HitMath does the ray and cone tests and the damage; every hit lands through HitRegistry. This class
+// keeps the input, the fire buffer, the sprint gate, recoil and the hit feedback, and reports crimes to
+// the police rules through CopDirector.
 using UnityEngine;
 
 namespace Snow.Game
 {
+  using Snow.Sim;
+  using Snow.Sim.Combat;
   using Snow.Sim.Police;
 
   public sealed class CombatController
@@ -14,24 +18,71 @@ namespace Snow.Game
 
     /// <summary>Hotbar slot: 0 pistol, 1 fists, 2 brick, 3 six-pack, 4 cash.</summary>
     public int Slot;
-    public int Ammo;
-    public float ReloadT, FireT, PunchT, FireBuf;
-    bool _reloadGranted;
-
-    public float Health, DamageFlash;
-    float _hurtT = 99;
+    public float PunchT, FireBuf;
+    public float DamageFlash;
 
     public void Init(GameContext ctx) { _x = ctx; }
 
-    /// <summary>New run.</summary>
+    PlayerCombat Fighter => _x.Sim.Fighter;
+    CombatRules Rules => _x.Sim.CombatRules;
+
+    /// <summary>Rounds in the mag.</summary>
+    public int Ammo => _x.Sim.Player.Pistol.Mag;
+    /// <summary>Rounds in reserve (bought; starts empty).</summary>
+    public int Reserve => _x.Sim.Player.Pistol.Reserve;
+    /// <summary>Seconds of reload left (0 = not reloading).</summary>
+    public float ReloadT => (float)Fighter.ReloadLeft;
+    public float Health => (float)Fighter.Health;
+    public float MaxHealth => Rules.PlayerHp;
+
+    /// <summary>New run (after the Sim's NewGame).</summary>
     public void Reset()
     {
-      Slot = 0; Ammo = _x.C.pistolMag; ReloadT = 0; FireT = 0; PunchT = 0; DamageFlash = 0;
+      Slot = CanSelect(0) ? 0 : 1; PunchT = 0; DamageFlash = 0;
       ResetHealth();
     }
 
-    public void ResetFeel() { FireBuf = 0; _reloadGranted = false; }
-    public void ResetHealth() { Health = _x.C.health; _hurtT = 99; }
+    public void ResetFeel() { FireBuf = 0; }
+    public void ResetHealth() { Fighter.HealFull(); }
+
+    /// <summary>Dev refill: pistol owned, full mag and reserve.</summary>
+    public void Refill()
+    {
+      var p = _x.Sim.Player.Pistol;
+      p.Owned = true; p.Mag = Rules.MagSize; p.Reserve = Rules.ReserveMax;
+    }
+
+    // ---- hotbar ---------------------------------------------------------------------------------
+
+    static HotbarSlot SimSlot(int k) => k == 0 ? HotbarSlot.Pistol : k == 1 ? HotbarSlot.Fists : k == 4 ? HotbarSlot.Cash : HotbarSlot.Bag;
+
+    /// <summary>The Sim's hotbar lock: pistol needs owning, brick needs cans, six-pack needs packs, cash needs cash.</summary>
+    public bool CanSelect(int k)
+    {
+      var bag = _x.Sim.Bag;
+      bool items = k == 2 ? bag.LooseCans > 0 : k == 3 ? bag.PackCount > 0 : !bag.IsEmpty;
+      return Fighter.CanSelect(SimSlot(k), items, _x.Sim.Wallet.Total > 0);
+    }
+
+    /// <summary>Selects slot k if it is unlocked. False (and a deny sound) when locked.</summary>
+    public bool Select(int k)
+    {
+      if (!CanSelect(k)) { _x.Sfx.Play("uiDeny"); return false; }
+      Slot = k;
+      return true;
+    }
+
+    /// <summary>Mouse wheel: the next unlocked slot in that direction.</summary>
+    public void Cycle(int dir)
+    {
+      for (int i = 1; i <= 5; i++)
+      {
+        int k = ((Slot + dir * i) % 5 + 5) % 5;
+        if (CanSelect(k)) { Slot = k; return; }
+      }
+    }
+
+    // ---- per frame ------------------------------------------------------------------------------
 
     /// <summary>Fire input: semi-auto with a short buffer; the click that captured the cursor never counts.
     /// Runs before movement (a buffered shot cancels the sprint).</summary>
@@ -46,49 +97,41 @@ namespace Snow.Game
     {
       var C = _x.C;
       bool sprinting = _x.Motor.Sprinting;
-      FireT -= dt; PunchT = Mathf.Max(0, PunchT - dt);
-      if (ReloadT > 0)
-      {
-        // until the mag seats, sprinting, swapping or firing (with rounds left) abandons the reload
-        bool cancel = !_reloadGranted && (sprinting || Slot != 0 || (FireBuf > 0 && Ammo > 0));
-        if (cancel) ReloadT = 0;
-        else
-        {
-          ReloadT -= dt;
-          if (!_reloadGranted && 1 - ReloadT / C.reloadSecs >= C.reloadGrantAt) { Ammo = C.pistolMag; _reloadGranted = true; }
-          if (ReloadT < 0) ReloadT = 0;
-        }
-      }
+      PunchT = Mathf.Max(0, PunchT - dt);
+      // until the mag seats, sprinting or swapping away abandons the reload (firing with rounds left: TryFire)
+      if (sprinting || Slot != 0) Fighter.CancelReload();
+      Fighter.Tick(dt);
       if (SnowInput.Pressed(K.R)) StartReload(sprinting);
-      bool ready = !phoneOpen && _x.Locked && FireT <= 0 && _x.Motor.SprintBlend < C.sprintFireBlock;
+      bool ready = !phoneOpen && _x.Locked && _x.Motor.SprintBlend < C.sprintFireBlock;
       if (Slot == 0)
       {
-        if (ready && FireBuf > 0 && ReloadT <= 0)
+        if (ready && FireBuf > 0)
         {
-          FireBuf = 0;
-          if (Ammo <= 0) { _x.Sfx.Play("empty"); StartReload(false); }
-          else Fire();
-          FireT = Mathf.Max(FireT, -dt) + C.pistolRate;
+          switch (Fighter.TryFire())
+          {
+            case FireResult.Fired: FireBuf = 0; Fire(); break;
+            case FireResult.Empty: FireBuf = 0; _x.Sfx.Play("empty"); StartReload(false); break;
+            // Cooldown / Reloading: keep the buffer, so an early click still fires when the gun is ready
+          }
         }
       }
-      else if (Slot == 1 && ready && (SnowInput.FireHeld() || FireBuf > 0)) { FireBuf = 0; Punch(); FireT = Mathf.Max(FireT, -dt) + C.punchRate; }
+      else if (Slot == 1 && ready && (SnowInput.FireHeld() || FireBuf > 0) && Fighter.TrySwing() > 0) { FireBuf = 0; Punch(); }
     }
 
-    /// <summary>Starts a reload if the pistol is out, not full, not already reloading and not sprinting.</summary>
+    /// <summary>Starts a reload if the pistol is out and not sprinting (the Sim checks mag, reserve and state).</summary>
     void StartReload(bool sprinting)
     {
-      var C = _x.C;
-      if (Slot != 0 || Ammo >= C.pistolMag || ReloadT > 0 || sprinting) return;
-      ReloadT = C.reloadSecs; _reloadGranted = false;
-      if (Mathf.Approximately(C.reloadSecs, 1.4f)) _x.Sfx.Play("reload");
-      else _x.Sfx.Play("reload", Mathf.Clamp(1.4f / C.reloadSecs, 0.8f, 1.25f));
+      if (Slot != 0 || sprinting || !Fighter.StartReload()) return;
+      float secs = (float)Rules.ReloadSec;
+      if (Mathf.Approximately(secs, 1.4f)) _x.Sfx.Play("reload");
+      else _x.Sfx.Play("reload", Mathf.Clamp(1.4f / Mathf.Max(0.01f, secs), 0.8f, 1.25f));
     }
 
     void Fire()
     {
       var C = _x.C; var look = _x.Look; var feel = _x.Feel;
       var rng = _x.Sim.State.Rng.Combat;
-      Ammo--; _x.Sfx.Play("shot");
+      _x.Sfx.Play("shot");
       // the shot leaves along view + current aim punch, sampled uniformly inside the spread cone; recoil is added after
       float spread = feel.CurrentSpread(), r = spread * Mathf.Sqrt(rng.Next01()), th = rng.Next01() * Mathf.PI * 2f;
       float ap = look.Pitch + look.RecoilP + r * Mathf.Sin(th);
@@ -98,89 +141,78 @@ namespace Snow.Game
       look.RecoilP += C.recoil * 0.6f * climb; look.RecoilY += (_x.Rng() - 0.5f) * C.recoil * 0.4f * climb;
       feel.OnFire();
       Vector3 o = _x.Cam.transform.position;
-      float best = 80; CopAgent hitCop = null; bool head = false;
+      V3 so = GameContext.ToSim(o), sd = GameContext.ToSim(dir);
+      double best = 80; CopAgent hitCop = null; bool head = false;
       RaycastHit hit; bool hitWorld = false;
       if (Physics.Raycast(o, dir, out hit, 80, _x.WorldMask, QueryTriggerInteraction.Ignore)) { best = hit.distance; hitWorld = true; }
-      foreach (var c in _x.Cops.Agents)
+      var cops = _x.Cops.Agents;
+      for (int i = 0; i < cops.Count; i++)
       {
+        var c = cops[i];
         if (c.Down) continue;
-        float th2 = RaySphere(o, dir, c.Pos + Vector3.up * C.headHeight, C.headRadius);
-        float tb = RayBox(o, dir, new Bounds(c.Pos + Vector3.up * 1.15f, new Vector3(0.9f, 2.3f, 0.9f)));
-        float tt = Mathf.Min(th2, tb);
-        if (tt < best) { best = tt; hitCop = c; head = th2 < float.PositiveInfinity; }
+        double th2 = HitMath.RaySphere(so, sd, GameContext.ToSim(c.Pos + Vector3.up * C.headHeight), C.headRadius);
+        double tb = HitMath.RayBox(so, sd, GameContext.ToSim(c.Pos + Vector3.up * 1.15f), new V3(0.9f, 2.3f, 0.9f));
+        double tt = System.Math.Min(th2, tb);
+        if (tt < best) { best = tt; hitCop = c; head = th2 < HitMath.Miss; }
       }
-      Vector3 hp = o + dir * best;
+      Vector3 hp = o + dir * (float)best;
       _x.Fx.Tracer(feel.MuzzlePos, hp, "#ffe08a");
       // the shot itself is a crime: the police rules decide whether anyone saw it (BUGS H6)
       _x.Cops.ReportCrime(CrimeKind.Gunshot, -1);
       if (hitCop != null)
       {
-        bool killed = HurtCop(hitCop, C.pistolDamage * (head ? 2 : 1), hp, CrimeKind.HitCop);
+        bool killed = HurtCop(hitCop, HitMath.PistolDamage(Rules, best, head), 0, hp, CrimeKind.HitCop);
         feel.OnHitCop(hitCop, head, killed, dir, hp, false);
       }
       else if (hitWorld) feel.OnHitWorld(hit);
-    }
-
-    /// <summary>Distance along a normalised ray to a sphere, or infinity.</summary>
-    static float RaySphere(Vector3 o, Vector3 d, Vector3 centre, float radius)
-    {
-      Vector3 m = o - centre;
-      float b = Vector3.Dot(m, d), c = Vector3.Dot(m, m) - radius * radius;
-      if (c > 0 && b > 0) return float.PositiveInfinity;
-      float disc = b * b - c;
-      if (disc < 0) return float.PositiveInfinity;
-      return Mathf.Max(0, -b - Mathf.Sqrt(disc));
-    }
-
-    static float RayBox(Vector3 o, Vector3 d, Bounds b)
-    {
-      float dist;
-      return b.IntersectRay(new Ray(o, d), out dist) ? dist : float.PositiveInfinity;
     }
 
     void Punch()
     {
       PunchT = 0.25f; _x.Sfx.Play("fistWhoosh"); _x.Feel.OnPunch();
       Vector3 f = _x.Look.Forward, pos = _x.Motor.Pos;
-      foreach (var c in _x.Cops.Agents)
+      V3 sp = GameContext.ToSim(pos), sf = GameContext.ToSim(f);
+      var cops = _x.Cops.Agents;
+      for (int i = 0; i < cops.Count; i++)
       {
+        var c = cops[i];
         if (c.Down) continue;
-        Vector3 d = c.Pos - pos; d.y = 0; float dist = d.magnitude;
-        if (dist < 2 && Vector3.Dot(d / dist, f) > 0.6f)
-        {
-          Vector3 at = c.Pos + Vector3.up * 1.6f;
-          bool killed = HurtCop(c, _x.C.punchDamage, at, CrimeKind.PunchCop);
-          _x.Feel.OnHitCop(c, false, killed, f, at, true);
-          break;
-        }
+        bool los = !Rules.FistNeedsLineOfSight || !_x.LineBlocked(pos, c.Pos);
+        if (!HitMath.InPunchCone(Rules, sp, sf, GameContext.ToSim(c.Pos), los)) continue;
+        double stagger;
+        int dmg = Fighter.FistLanded(out stagger);
+        Vector3 at = c.Pos + Vector3.up * 1.6f;
+        bool killed = HurtCop(c, dmg, stagger, at, CrimeKind.PunchCop);
+        _x.Feel.OnHitCop(c, false, killed, f, at, true);
+        break;
       }
     }
 
-    /// <summary>Damages a cop, reports the crime (the victim witnesses it) and downs it at 0 hp. True if downed.</summary>
-    bool HurtCop(CopAgent c, float dmg, Vector3 at, CrimeKind kind)
+    /// <summary>Lands a hit through the registry, reports the crime (the victim witnesses it) and downs the cop
+    /// when knocked out. True if downed.</summary>
+    bool HurtCop(CopAgent c, int dmg, double stagger, Vector3 at, CrimeKind kind)
     {
-      c.Hp -= dmg; _x.Fx.Puff(at, "#ff5d5d", 8, 0.07f);
+      var r = _x.Sim.Hits.Hit(c.Id, dmg, false, stagger);
+      if (!r.Hit) return false;
+      _x.Fx.Puff(at, "#ff5d5d", 8, 0.07f);
       _x.Cops.ReportCrime(kind, c.Id);
-      if (c.Hp > 0) return false;
+      if (!r.KnockedOut) return false;
       _x.Cops.Downed(c);
       return true;
     }
 
-    /// <summary>A cop bullet hit the player.</summary>
-    public void TakeHit(float dmg)
+    /// <summary>A cop bullet hit the player. pipDeg: where it came from (HitMath.PipAngleDeg).</summary>
+    public void TakeHit(int dmg, double pipDeg)
     {
-      Health -= dmg; _hurtT = 0; DamageFlash = 1; _x.Sfx.Play("hurt");
+      Fighter.TakeHit(dmg, pipDeg); DamageFlash = 1; _x.Sfx.Play("hurt");
     }
 
-    /// <summary>Regen after a quiet spell and the damage flash. True when health ran out (black out).</summary>
+    /// <summary>The damage flash, and the Sim's health copied to the player state. True when health ran out (black out).</summary>
     public bool TickHealth(float dt)
     {
-      var C = _x.C;
       DamageFlash = Mathf.Max(0, DamageFlash - dt * 2);
-      _hurtT += dt;
-      if (_hurtT > C.regenDelay) Health = Mathf.Min(C.health, Health + C.regenRate * dt);
-      _x.Sim.Player.Health = Mathf.CeilToInt(Mathf.Max(0, Health));
-      return Health <= 0;
+      _x.Sim.Player.Health = Fighter.HealthInt;
+      return Fighter.IsDown;
     }
   }
 }
