@@ -102,8 +102,11 @@ mz = empty("Muzzle", (0, -0.14, 0.037), root)
 sight = empty("Sight", (0, 0.072, 0.0725), root)   # top of the rear sight: the ADS eye line
 eject = empty("Eject", (0.022, -0.005, 0.05), root)  # ejection port
 
+# designed with the right hand on +X; mirror so it is the right hand in Unity
+mirror_x_all()
+
 if "--render" in sys.argv or os.environ.get("SNOW_RENDER"):
     prev = os.path.join(ROOT, "Tools", "Blender", "previews"); os.makedirs(prev, exist_ok=True)
     render(os.path.join(prev, "fp_pistol_side.png"), (0.55, -0.15, 0.05), (0, 0.02, -0.04), lens=60)
-    render(os.path.join(prev, "fp_pistol_fp.png"), (-0.17, 0.42, 0.16), (0, -0.05, -0.02), lens=40)
+    render(os.path.join(prev, "fp_pistol_fp.png"), (0.17, 0.42, 0.16), (0, -0.05, -0.02), lens=40)
 export("FP_Pistol")

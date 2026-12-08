@@ -167,7 +167,7 @@ def render(path, cam_loc, target=(0, 0, 0), lens=50, size=(900, 700), samples=24
     sc.render.filepath = path; bpy.ops.render.render(write_still=True)
     for o in (cam, lo, ro): bpy.data.objects.remove(o)
 
-def blob(name, elems, m, res=0.006, thresh=0.6, parent=None):
+def blob(name, elems, m, res=0.006, thresh=0.6, parent=None, keep=0.2):
     """Organic merged shape from metaball elements -> mesh. elems: list of
     ("ball", (x,y,z), r) or  [r = surface radius] ("capsule", (x,y,z), r, length, (rx,ry,rz)) or ("ellipsoid", (x,y,z), r, (sx,sy,sz), (rx,ry,rz))."""
     mb = bpy.data.metaballs.new(name + "_mb"); mb.resolution = res; mb.render_resolution = res; mb.threshold = thresh
@@ -189,4 +189,26 @@ def blob(name, elems, m, res=0.006, thresh=0.6, parent=None):
     out = bpy.data.objects.new(name, me); _link(out, parent)
     me.materials.clear(); me.materials.append(m)
     for p in me.polygons: p.use_smooth = True
+    if keep < 1:  # metaballs are very dense; collapse to a game budget, shading stays smooth
+        md = out.modifiers.new("dec", "DECIMATE"); md.ratio = keep
     return out
+
+def slot(role):
+    """A recolorable material: SnowArt.cs swaps SNX_<role> for the look's colour (shirt, pants, skin, hat, hair)."""
+    preview = {"shirt": "#ff7f6e", "pants": "#3a4256", "skin": "#f2c49b", "hat": "#e04848", "hair": "#2a1d14", "accent": "#ffd34d"}
+    m = bpy.data.materials.get("SNX_" + role)
+    if m: return m
+    base = mat(preview.get(role, "#cccccc"))
+    m = base.copy(); m.name = "SNX_" + role
+    return m
+
+def mirror_x_all():
+    """Mirror the whole scene across X. Blender's -X is the model's right (front faces -Y)."""
+    for o in bpy.data.objects:
+        if o.parent is None:
+            o.location.x = -o.location.x
+        else:
+            o.location.x = -o.location.x
+        if o.type == "MESH":
+            o.data.transform(Matrix.Scale(-1, 4, (1, 0, 0)))
+            o.data.flip_normals()
