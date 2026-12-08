@@ -1,0 +1,3 @@
+# Ratchet for HardcodedStringRatchetTests: player-facing string literals in Assets/SNOW/Scripts/**/*.cs
+# (excluding Sim/Text and Editor/). The test fails if the count goes up. Lower this number as code moves to Loc.
+173
