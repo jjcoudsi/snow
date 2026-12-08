@@ -28,7 +28,7 @@ namespace Snow
   public class Cop
   {
     public Vector3 pos, target, raidTo; public float yaw, hp, fireT, downT, flank, lost; public string mode = "patrol";
-    public Person model; public float fall;
+    public Person model; public float fall, flinch; public bool tumbling;
   }
 
   public class Raid { public string stash; public float at; public List<Cop> squad = new List<Cop>(); }

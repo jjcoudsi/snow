@@ -19,6 +19,8 @@ namespace Snow
       src.playOnAwake = false; src.spatialBlend = 0; src.volume = volume;
       Make("cash", new[] { T(880, 0.08f, 0, 0.12f, 0), T(1320, 0.12f, 0.07f, 0.12f, 0) });
       Make("pop", new[] { T(520, 0.05f, 0, 0.22f, 2) });
+      Make("hitmark", new[] { T(1800, 0.04f, 0, 0.15f, 0) });
+      Make("headshot", new[] { T(1500, 0.06f, 0, 0.2f, 2), T(2200, 0.12f, 0.05f, 0.2f, 2) });
       Make("pack", new[] { T(300, 0.08f, 0, 0.1f, 1), T(600, 0.1f, 0.06f, 0.18f, 2) });
       Make("buzz", new[] { T(180, 0.12f, 0, 0.12f, 0), T(180, 0.12f, 0.18f, 0.12f, 0) });
       Make("bad", new[] { T(160, 0.3f, 0, 0.22f, 1), T(110, 0.4f, 0.15f, 0.22f, 1) });

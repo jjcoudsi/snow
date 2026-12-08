@@ -59,6 +59,7 @@ namespace Snow
       brickModel = Group("brick"); Shapes.RBox(brickModel, 0.22f, 0.1f, 0.14f, 0.03f, "#f4f4f4", Vector3.zero);
       cashModel = Group("cash"); Shapes.RBox(cashModel, 0.18f, 0.06f, 0.09f, 0.02f, "#6fcf6f", Vector3.zero);
       slotModels = new[] { pistol, fists, brickModel, handPack, cashModel };
+      BuildFlash();
       foreach (Transform t2 in viewRoot)
         foreach (var r in t2.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
@@ -129,7 +130,8 @@ namespace Snow
       if (Cursor.lockState == CursorLockMode.Locked)
       {
         Vector2 md = SnowInput.MouseDelta();
-        yaw += md.x * C.mouseSens; pitch += md.y * C.mouseSens;
+        float sens = C.mouseSens * Mathf.Lerp(1f, 0.6f, aim);
+        yaw += md.x * sens; pitch += md.y * sens; lastMouse = md;
       }
       if (!phoneOpen)
       {
@@ -149,7 +151,8 @@ namespace Snow
       bool crouching = SnowInput.Held(K.C) || SnowInput.Held(K.Ctrl);
       crouch += ((crouching ? 1 : 0) - crouch) * Mathf.Min(1, dt * 10);
       bool sprinting = SnowInput.Held(K.Shift) && iz > 0 && !crouching && !packing;
-      float maxSp = packing ? 0 : crouching ? C.crouchSpeed : sprinting ? C.sprintSpeed : C.walkSpeed;
+      if (aim > 0.3f) sprinting = false;
+      float maxSp = (packing ? 0 : crouching ? C.crouchSpeed : sprinting ? C.sprintSpeed : C.walkSpeed) * Mathf.Lerp(1f, 0.6f, aim);
       float il = Mathf.Sqrt(ix * ix + iz * iz);
       Vector3 wish = Vector3.zero;
       if (il > 0)
@@ -213,13 +216,13 @@ namespace Snow
       // weapons
       fireT -= dt; kick = Mathf.Max(0, kick - dt * 0.25f); flashT -= dt; punchT = Mathf.Max(0, punchT - dt);
       if (reloadT > 0) { reloadT -= dt; if (reloadT <= 0) ammo = C.pistolMag; }
-      if (SnowInput.Pressed(K.R) && slot == 0 && ammo < C.pistolMag && reloadT <= 0) { reloadT = C.reloadSecs; sfx.Play("reload"); }
+      if (SnowInput.Pressed(K.R) && slot == 0 && ammo < C.pistolMag && reloadT <= 0) { reloadT = C.reloadSecs; magDropped = false; sfx.Play("reload"); }
       if (!phoneOpen && Cursor.lockState == CursorLockMode.Locked && SnowInput.FireHeld() && fireT <= 0)
       {
         if (slot == 0)
         {
           if (reloadT > 0) { }
-          else if (ammo <= 0) { if (SnowInput.FirePressed()) { sfx.Play("click"); reloadT = C.reloadSecs; sfx.Play("reload"); } }
+          else if (ammo <= 0) { if (SnowInput.FirePressed()) { sfx.Play("click"); reloadT = C.reloadSecs; magDropped = false; sfx.Play("reload"); } }
           else { Fire(); fireT = C.pistolRate; }
         }
         else if (slot == 1) { Punch(); fireT = C.punchRate; }
@@ -351,11 +354,12 @@ namespace Snow
 
     void UpdateCamera(float dt)
     {
+      Vector3 feel = UpdateFeel(dt, true);
       float eye = Mathf.Lerp(C.eyeHeight, C.crouchHeight, crouch);
-      float speed = new Vector2(vel.x, vel.z).magnitude, bobAmp = C.headBob * Mathf.Min(1, speed / C.sprintSpeed) * (onGround ? 1 : 0);
+      float speed = new Vector2(vel.x, vel.z).magnitude, bobAmp = C.headBob * Mathf.Min(1, speed / C.sprintSpeed) * (onGround ? 1 : 0) * Mathf.Lerp(1f, 0.3f, aim);
       cam.transform.position = pos + Vector3.up * (eye + Mathf.Abs(Mathf.Sin(bob)) * bobAmp * 2 - bobAmp);
-      cam.transform.rotation = Quaternion.Euler(-(pitch + kick * 0.5f) * Mathf.Rad2Deg, yaw * Mathf.Rad2Deg, Mathf.Sin(bob * 0.5f) * bobAmp * 0.4f * Mathf.Rad2Deg);
-      cam.fieldOfView = fov;
+      cam.transform.rotation = Quaternion.Euler(-pitch * Mathf.Rad2Deg + feel.x, yaw * Mathf.Rad2Deg + feel.y, Mathf.Sin(bob * 0.5f) * bobAmp * 0.4f * Mathf.Rad2Deg + feel.z);
+      cam.fieldOfView = fov - 18f * Smooth(aim);
       viewRoot.gameObject.SetActive(true);
       foreach (var m in slotModels) m.gameObject.SetActive(false);
       phoneModel.gameObject.SetActive(false);
@@ -363,29 +367,30 @@ namespace Snow
       {
         var active = slotModels[slot];
         active.gameObject.SetActive(true);
-        float sway = Mathf.Sin(bob) * 0.012f * Mathf.Min(1, speed / 4), swayY = Mathf.Abs(Mathf.Cos(bob)) * 0.01f * Mathf.Min(1, speed / 4);
-        float rel = reloadT > 0 ? Mathf.Sin((1 - reloadT / C.reloadSecs) * Mathf.PI) : 0;
-        active.localPosition = new Vector3(0.2f + sway, -0.2f + swayY - rel * 0.15f, 0.42f - kick * 1.2f);
-        active.localRotation = Quaternion.Euler(-(kick * 4 + rel * 0.8f) * Mathf.Rad2Deg, 0, 0);
-        if (active == fists) { active.localPosition = new Vector3(0, -0.2f + swayY, 0.4f); fistR.localPosition = new Vector3(0.16f, 0, punchT * 1.6f); }
-        if (active == handPack || active == brickModel || active == cashModel) active.localRotation = Quaternion.Euler(-23, 23, 0);
+        PoseWeapon(active, speed);
+        if (active == fists) { active.localPosition = new Vector3(0, -0.2f, 0.4f) + gunPos.value; fistR.localPosition = new Vector3(0.16f, 0, punchT * 1.6f); }
+        if (active == handPack || active == brickModel || active == cashModel) active.localRotation = Quaternion.Euler(-23 + swayY, 23 + swayX, 0);
       }
-      muzzle.gameObject.SetActive(flashT > 0 && slot == 0);
-      muzzleLight.intensity = flashT > 0 && slot == 0 ? 6 : 0;
+      bool flashing = flashT > 0 && slot == 0;
+      muzzle.gameObject.SetActive(false);
+      if (flash != null) flash.gameObject.SetActive(flashing);
+      muzzleLight.intensity = flashing ? 8 : 0;
     }
 
     // ---- weapons ----
 
     void Fire()
     {
-      ammo--; kick += C.recoil; flashT = 0.05f; sfx.Play("shot");
-      pitch += C.recoil * 0.6f; yaw += (Rng() - 0.5f) * C.recoil * 0.4f;
-      float spread = C.pistolSpread + new Vector2(vel.x, vel.z).magnitude * 0.006f + (onGround ? 0 : 0.03f);
+      ammo--; kick += C.recoil; flashT = 0.04f; sfx.Play("shot");
+      float climb = Mathf.Lerp(1f, 0.5f, aim);
+      pitch += C.recoil * 0.6f * climb; yaw += (Rng() - 0.5f) * C.recoil * 0.4f * climb;
+      FeelOnFire();
+      float spread = (C.pistolSpread + new Vector2(vel.x, vel.z).magnitude * 0.006f + (onGround ? 0 : 0.03f)) * Mathf.Lerp(1f, 0.3f, aim);
       Vector3 dir = Quaternion.Euler(-(pitch + (Rng() - 0.5f) * spread) * Mathf.Rad2Deg, (yaw + (Rng() - 0.5f) * spread) * Mathf.Rad2Deg, 0) * Vector3.forward;
       Vector3 o = cam.transform.position;
       float best = 80; Cop hitCop = null; bool head = false;
-      RaycastHit hit;
-      if (Physics.Raycast(o, dir, out hit, 80, worldMask, QueryTriggerInteraction.Ignore)) best = hit.distance;
+      RaycastHit hit; bool hitWorld = false;
+      if (Physics.Raycast(o, dir, out hit, 80, worldMask, QueryTriggerInteraction.Ignore)) { best = hit.distance; hitWorld = true; }
       foreach (var c in cops)
       {
         if (c.mode == "down") continue;
@@ -393,9 +398,9 @@ namespace Snow
         if (tt < best) { best = tt; hitCop = c; head = o.y + dir.y * tt > c.pos.y + 1.5f; }
       }
       Vector3 hp = o + dir * best;
-      Tracer(o + cam.transform.TransformDirection(new Vector3(0.15f, -0.12f, 0.4f)), hp, "#ffe08a");
-      if (hitCop != null) HurtCop(hitCop, C.pistolDamage * (head ? 2 : 1), hp);
-      else if (best < 80) Puff(hp, "#d9d2c0", 5, 0.06f);
+      Tracer(flash != null ? flash.position : o, hp, "#ffe08a");
+      if (hitCop != null) { HurtCop(hitCop, C.pistolDamage * (head ? 2 : 1), hp); FeelOnHitCop(hitCop, head, hitCop.mode == "down", dir); }
+      else if (hitWorld) FeelOnHitWorld(hit);
       bool nearCop = false; foreach (var c in cops) if (c.mode != "down" && Vector3.Distance(c.pos, pos) < 30) nearCop = true;
       if (AnyCopSees() || nearCop) GoHostile();
     }
@@ -408,13 +413,13 @@ namespace Snow
 
     void Punch()
     {
-      kick += 0.02f; punchT = 0.25f; sfx.Play("punch");
+      kick += 0.02f; punchT = 0.25f; sfx.Play("punch"); camKick.velocity += new Vector3(-6f, 4f, 8f); trauma = Mathf.Min(1, trauma + 0.1f);
       Vector3 f = new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw));
       foreach (var c in cops)
       {
         if (c.mode == "down") continue;
         Vector3 d = c.pos - pos; d.y = 0; float dist = d.magnitude;
-        if (dist < 2 && Vector3.Dot(d / dist, f) > 0.6f) { HurtCop(c, C.punchDamage, c.pos + Vector3.up * 1.6f); GoHostile(); break; }
+        if (dist < 2 && Vector3.Dot(d / dist, f) > 0.6f) { HurtCop(c, C.punchDamage, c.pos + Vector3.up * 1.6f); FeelOnHitCop(c, false, c.mode == "down", f); GoHostile(); break; }
       }
     }
 
@@ -507,8 +512,8 @@ namespace Snow
         var m = c.model; float sp = 0;
         if (c.mode == "down")
         {
-          c.downT += dt; c.fall = Mathf.Min(90, c.fall + dt * 340);
-          m.transform.position = c.pos + Vector3.up * 0.25f; m.transform.rotation = Quaternion.Euler(-c.fall, c.yaw * Mathf.Rad2Deg, 0);
+          c.downT += dt;
+          if (!c.tumbling) { c.fall = Mathf.Min(90, c.fall + dt * 340); m.transform.position = c.pos + Vector3.up * 0.25f; m.transform.rotation = Quaternion.Euler(-c.fall, c.yaw * Mathf.Rad2Deg, 0); }
           if (c.downT > 10) { Destroy(m.gameObject); cops.Remove(c); }
           continue;
         }
@@ -540,8 +545,9 @@ namespace Snow
             c.yaw = Mathf.Atan2(dv.x, dv.z); sp = speed;
           }
         }
-        m.transform.position = c.pos + Vector3.up * 0.25f; m.transform.rotation = Quaternion.Euler(0, c.yaw * Mathf.Rad2Deg, 0);
-        m.Animate(sp, dt);
+        c.flinch = Mathf.Max(0, c.flinch - dt * 4f);
+        m.transform.position = c.pos + Vector3.up * 0.25f; m.transform.rotation = Quaternion.Euler(-c.flinch * 22f, c.yaw * Mathf.Rad2Deg, c.flinch * 8f);
+        m.Animate(sp * (c.flinch > 0.3f ? 0.3f : 1f), dt);
       }
       foreach (var o in orders) { Face(o.model.transform); o.model.Bounce(t + o.id); }
       foreach (var s in spots) if (s.model != null && s.kind != "dealer") Face(s.model.transform);

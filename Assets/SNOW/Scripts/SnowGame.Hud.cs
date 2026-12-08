@@ -108,7 +108,7 @@ namespace Snow
     {
       float spread = 6 + new Vector2(vel.x, vel.z).magnitude * 1.6f + kick * 120;
       Color c = hitMark > 0 ? new Color(1, 0.3f, 0.3f) : new Color(1, 1, 1, 0.9f);
-      if (slot == 0)
+      if (slot == 0 && aim < 0.5f)
       {
         Fill(new Rect(VW / 2 + spread, VH / 2 - 1, 8, 2), c); Fill(new Rect(VW / 2 - spread - 8, VH / 2 - 1, 8, 2), c);
         Fill(new Rect(VW / 2 - 1, VH / 2 + spread, 2, 8), c); Fill(new Rect(VW / 2 - 1, VH / 2 - spread - 8, 2, 8), c);

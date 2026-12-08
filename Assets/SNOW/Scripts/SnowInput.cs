@@ -33,6 +33,7 @@ namespace Snow
     public static bool Pressed(K k) { var kb = Keyboard.current; return kb != null && kb[Map(k)].wasPressedThisFrame; }
     public static bool FireHeld() { var m = Mouse.current; return m != null && m.leftButton.isPressed; }
     public static bool FirePressed() { var m = Mouse.current; return m != null && m.leftButton.wasPressedThisFrame; }
+    public static bool AimHeld() { var m = Mouse.current; return m != null && m.rightButton.isPressed; }
     /// <summary>Mouse movement this frame, in pixels.</summary>
     public static Vector2 MouseDelta() { var m = Mouse.current; return m != null ? m.delta.ReadValue() : Vector2.zero; }
     public static float Scroll() { var m = Mouse.current; return m != null ? Mathf.Sign(m.scroll.ReadValue().y) * (Mathf.Abs(m.scroll.ReadValue().y) > 0.01f ? 1 : 0) : 0; }
@@ -57,6 +58,7 @@ namespace Snow
     public static bool Pressed(K k) { return Input.GetKeyDown(Map(k)); }
     public static bool FireHeld() { return Input.GetMouseButton(0); }
     public static bool FirePressed() { return Input.GetMouseButtonDown(0); }
+    public static bool AimHeld() { return Input.GetMouseButton(1); }
     /// <summary>Mouse movement this frame, in pixels (approximate under the old Input Manager).</summary>
     public static Vector2 MouseDelta() { return new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * 10f; }
     public static float Scroll() { float y = Input.mouseScrollDelta.y; return Mathf.Abs(y) > 0.01f ? Mathf.Sign(y) : 0; }
