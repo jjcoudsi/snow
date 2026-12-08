@@ -21,6 +21,8 @@ namespace Snow.Sim
     public WorldState World;
     /// <summary>Police module state (W2-07, Sim/Police).</summary>
     public Snow.Sim.Police.PoliceState Police = new Snow.Sim.Police.PoliceState();
+    /// <summary>Phone orders and reputation (W2-05, Sim/Customers).</summary>
+    public CustomersState Customers = new CustomersState();
 
     /// <summary>Player by index; null when out of range (commands carry the index, R2).</summary>
     public PlayerState Player(int index) =>
@@ -159,6 +161,21 @@ namespace Snow.Sim
     public List<CanStack> LooseCans = new List<CanStack>();
     /// <summary>Raid heat (not money). Packing and stored stock raise it; the raid module reads it.</summary>
     public double Heat;
+  }
+
+  /// <summary>Order board state (rules in Sim/Customers/OrderBoard.cs). Orders hold ids only.</summary>
+  [Serializable]
+  public sealed class CustomersState
+  {
+    public List<Order> Orders = new List<Order>();
+    /// <summary>Real seconds until the next order roll (today's nextOrder).</summary>
+    public double NextOrderSec = 4;
+    /// <summary>Orders begin after the first pack ever packed (today's firstOrder).</summary>
+    public bool Started;
+    /// <summary>Today's rep: +1 per delivery, −1 per missed order, never below 0.</summary>
+    public int Rep;
+    /// <summary>Order id counter used only when no WorldState is given to the board.</summary>
+    public int NextLocalId = 1;
   }
 
   /// <summary>World state shared by all players. Collections hold ids and plain records only.</summary>

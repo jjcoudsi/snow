@@ -1,0 +1,238 @@
+// Snow.Sim customers: phone orders (W2-05). Ported from SnowGame.MakeOrder, the order timer and
+// expiry loop in SnowGame.Play, and the "drop" case of SnowGame.Interact. Orders are plain records
+// with ids (customer id, drop id, absolute game seconds); the Runtime owns the models at drops.
+// Fixes: OJ-01 (orders expire LateGraceMinutes after due, through the same miss penalty, also across
+// the night), G-08/OJ-02 (a customer with an open order is never picked again).
+using System;
+using System.Collections.Generic;
+
+namespace Snow.Sim
+{
+  /// <summary>One open order. Saved in <see cref="CustomersState.Orders"/>.</summary>
+  [Serializable]
+  public sealed class Order
+  {
+    public int Id;
+    public string CustomerId;
+    public string DropId;
+    public int Packs;
+    /// <summary>Minimum special cans per pack.</summary>
+    public int MinMix;
+    /// <summary>Absolute game seconds (GameClock.TotalSeconds).</summary>
+    public long PlacedAt, DueAt, ExpiresAt;
+  }
+
+  public enum DealOutcome { Delivered, DeliveredLate, NotEnoughPacks, NoSuchOrder, Invalid }
+
+  public readonly struct DealResult
+  {
+    public readonly DealOutcome Outcome;
+    public readonly int OrderId;
+    public readonly string CustomerId;
+    public readonly long Pay;
+    public readonly int Packs;
+    public DealResult(DealOutcome outcome, int orderId, string customerId, long pay, int packs)
+    { Outcome = outcome; OrderId = orderId; CustomerId = customerId; Pay = pay; Packs = packs; }
+    public bool Ok => Outcome == DealOutcome.Delivered || Outcome == DealOutcome.DeliveredLate;
+  }
+
+  /// <summary>Rules over <see cref="CustomersState"/>. Holds no game state of its own.</summary>
+  public sealed class OrderBoard
+  {
+    /// <summary>OrderClosed events carry one of these in Cue.</summary>
+    public const string CueDelivered = "delivered", CueMissed = "missed";
+
+    public readonly CustomersState State;
+    public readonly OrderRules Rules;
+    readonly Pcg32 _rng;
+    readonly WorldState _world;
+    readonly List<string> _free = new List<string>();
+    readonly List<PackItem> _taken = new List<PackItem>();
+
+    /// <param name="rng">The "street" stream (GameState.Rng.Street).</param>
+    /// <param name="world">Hands out order ids; null uses a local counter in State.</param>
+    public OrderBoard(CustomersState state, OrderRules rules, Pcg32 rng, WorldState world = null)
+    {
+      State = state ?? throw new ArgumentNullException(nameof(state));
+      Rules = rules ?? throw new ArgumentNullException(nameof(rules));
+      _rng = rng ?? throw new ArgumentNullException(nameof(rng));
+      _world = world;
+    }
+
+    public IReadOnlyList<Order> Open => State.Orders;
+    public int Rep => State.Rep;
+
+    public Order Find(int orderId)
+    {
+      foreach (var o in State.Orders) if (o.Id == orderId) return o;
+      return null;
+    }
+
+    public int OpenFor(string customerId)
+    {
+      int n = 0;
+      foreach (var o in State.Orders) if (string.Equals(o.CustomerId, customerId, StringComparison.Ordinal)) n++;
+      return n;
+    }
+
+    public bool DropBusy(string dropId)
+    {
+      foreach (var o in State.Orders) if (string.Equals(o.DropId, dropId, StringComparison.Ordinal)) return true;
+      return false;
+    }
+
+    // ---- timer and day flow ------------------------------------------------------------------------
+
+    /// <summary>New game: orders start FirstDelaySec after the first pack.</summary>
+    public void Reset()
+    {
+      State.Orders.Clear();
+      State.Started = false;
+      State.Rep = 0;
+      State.NextOrderSec = Rules.FirstDelaySec;
+    }
+
+    /// <summary>Today: the first pack ever packed starts the orders one second later.</summary>
+    public void NotifyPacked()
+    {
+      if (State.Started) return;
+      State.Started = true;
+      State.NextOrderSec = Rules.AfterFirstPackSec;
+    }
+
+    /// <summary>Morning: next order in DayStartDelaySec. Orders left over from yesterday are not deleted
+    /// silently (OJ-01): they expire here, with the miss penalty, once past due + grace.</summary>
+    public void StartDay(long now, EventQueue events = null)
+    {
+      State.NextOrderSec = Rules.DayStartDelaySec;
+      Expire(now, events);
+    }
+
+    /// <summary>
+    /// Advance by <paramref name="dt"/> real seconds. Today's order: the spawn timer first (spawns only
+    /// when orders have started, fewer than MaxOpenTotal are open and it is before LastSpawnMinute), then
+    /// expiry of orders past due + grace.
+    /// </summary>
+    public void Tick(double dt, GameClock clock, EventQueue events = null)
+    {
+      if (clock == null) return;
+      if (dt > 0) State.NextOrderSec -= dt;
+      if (State.Started && State.NextOrderSec <= 0)
+      {
+        if (State.Orders.Count < Rules.MaxOpenTotal && clock.MinuteOfDay < Rules.LastSpawnMinute) TrySpawn(clock, events);
+        double gap = Rules.GapMinSec + _rng.Next01() * (Rules.GapMaxSec - Rules.GapMinSec);
+        State.NextOrderSec = gap * Math.Max(Rules.GapRepFloor, 1 - State.Rep * Rules.GapPerRep);
+      }
+      Expire(clock.TotalSeconds, events);
+    }
+
+    /// <summary>Removes every order past its expiry: rep − RepPerMiss (floor 0), OrderClosed (missed) and the
+    /// customer's leave text. Returns how many expired.</summary>
+    public int Expire(long now, EventQueue events = null)
+    {
+      int n = 0;
+      for (int i = State.Orders.Count - 1; i >= 0; i--)
+      {
+        Order o = State.Orders[i];
+        if (now < o.ExpiresAt) continue;
+        State.Orders.RemoveAt(i);
+        State.Rep = Math.Max(0, State.Rep - Rules.RepPerMiss);
+        events?.Push(new SimEvent(SimEventKind.OrderClosed, -1, o.CustomerId, cue: CueMissed, value: o.Id));
+        if (Rules.MissTextId != null) events?.Push(SimEvent.TextMsg(-1, o.CustomerId, Rules.MissTextId));
+        n++;
+      }
+      return n;
+    }
+
+    // ---- spawning ---------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Today's MakeOrder: a free drop (no open order there), then a free customer (G-08), then size and
+    /// minimum mix from rep and day. Returns the new order, or null when no drop or customer is free
+    /// (the roll for a skipped customer is still spent, so the stream stays in step).
+    /// </summary>
+    public Order TrySpawn(GameClock clock, EventQueue events = null)
+    {
+      if (clock == null) return null;
+      _free.Clear();
+      foreach (string d in Rules.Drops) if (!DropBusy(d)) _free.Add(d);
+      if (_free.Count == 0) return null;
+      string drop = Pick(_free);
+
+      _free.Clear();
+      foreach (string c in Rules.Customers) if (OpenFor(c) < Rules.MaxOpenPerCustomer) _free.Add(c);
+      if (_free.Count == 0) return null;
+      string customer = Pick(_free);
+
+      int rep = State.Rep, day = clock.Day;
+      int packs = 1 + (int)(_rng.Next01() * Math.Min(Rules.PacksCap, 1 + rep * Rules.PacksPerRep + (day - 1) * Rules.PacksPerDay));
+      int minMix = Math.Min(Rules.MinMixMax, 1 + (int)(_rng.Next01() * (Rules.MinMixBase + rep * Rules.MinMixPerRep)));
+
+      long now = clock.TotalSeconds;
+      long due = now + Rules.DueMinutes * GameClock.SecondsPerMinute;
+      if (Rules.DueCapMinute >= 0) // today: min(22:00, now + 3.5 h), never before now
+        due = Math.Max(now, Math.Min(due, now - clock.SecondOfDay + Rules.DueCapMinute * GameClock.SecondsPerMinute));
+
+      var o = new Order
+      {
+        Id = _world != null ? _world.AllocateId() : State.NextLocalId++,
+        CustomerId = customer,
+        DropId = drop,
+        Packs = packs,
+        MinMix = minMix,
+        PlacedAt = now,
+        DueAt = due,
+        ExpiresAt = due + Rules.LateGraceMinutes * GameClock.SecondsPerMinute,
+      };
+      State.Orders.Add(o);
+      events?.Push(new SimEvent(SimEventKind.OrderAdded, -1, customer, value: o.Id));
+      return o;
+    }
+
+    string Pick(List<string> list) => list[Math.Min(list.Count - 1, (int)(_rng.Next01() * list.Count))];
+
+    // ---- delivery ---------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Today's hand-over at the drop: Packs packs with mix ≥ MinMix, cheapest first, paid at pack value
+    /// in dirty cash, rep + RepPerDelivery. Allowed until the order expires; after DueAt it is DeliveredLate.
+    /// Short or unknown order: nothing changes.
+    /// </summary>
+    public DealResult Deliver(int orderId, Inventory bag, Wallet wallet, EconomyRules econ, long now, EventQueue events = null)
+    {
+      if (bag == null || wallet == null || econ == null) return new DealResult(DealOutcome.Invalid, orderId, null, 0, 0);
+      Order o = Find(orderId);
+      if (o == null || now >= o.ExpiresAt) return new DealResult(DealOutcome.NoSuchOrder, orderId, o?.CustomerId, 0, 0);
+      _taken.Clear();
+      long pay = bag.TryDeliver(econ, o.Packs, o.MinMix, _taken);
+      if (pay < 0) return new DealResult(DealOutcome.NotEnoughPacks, o.Id, o.CustomerId, 0, 0);
+      if (pay > 0 && wallet.Earn(pay) != MoneyResult.Ok)
+      {
+        foreach (var p in _taken) bag.TryAdd(p); // overflow: give the packs back, refuse the deal
+        return new DealResult(DealOutcome.Invalid, o.Id, o.CustomerId, 0, 0);
+      }
+      State.Orders.Remove(o);
+      State.Rep += Rules.RepPerDelivery;
+      events?.Push(new SimEvent(SimEventKind.OrderClosed, -1, o.CustomerId, cue: CueDelivered, value: o.Id));
+      return new DealResult(now > o.DueAt ? DealOutcome.DeliveredLate : DealOutcome.Delivered, o.Id, o.CustomerId, pay, o.Packs);
+    }
+
+    /// <summary>True when the state could have come from these rules (for the save validator).</summary>
+    public static bool IsValid(CustomersState s, OrderRules r)
+    {
+      if (s == null || s.Orders == null || s.Rep < 0) return false;
+      var ids = new HashSet<int>();
+      var perCustomer = new Dictionary<string, int>(StringComparer.Ordinal);
+      foreach (var o in s.Orders)
+      {
+        if (o == null || o.CustomerId == null || o.DropId == null || o.Packs < 1 || o.MinMix < 0) return false;
+        if (o.DueAt < o.PlacedAt || o.ExpiresAt < o.DueAt || !ids.Add(o.Id)) return false;
+        perCustomer.TryGetValue(o.CustomerId, out int c);
+        perCustomer[o.CustomerId] = ++c;
+        if (r != null && c > r.MaxOpenPerCustomer) return false;
+      }
+      if (r != null && s.Orders.Count > r.MaxOpenTotal) return false;
+      return true;
+    }
+  }
+}
