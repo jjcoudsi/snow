@@ -429,7 +429,21 @@
       "RepaidOnTime": false,
       "MercyCount": 0,
       "LastMercyLimitsDay": 0
+    },
+    "Opening": {
+      "Started": false,
+      "StartSec": 0,
+      "OpeningTextsSent": 0,
+      "CompassHintSent": false,
+      "IntroChoice": 0,
+      "FrontAtSec": 0,
+      "Approaches": 0,
+      "LostStarsSent": false,
+      "StarsUp": false,
+      "GateChoice": 0,
+      "LastStoryTextSec": -1000000000,
+      "Pending": []
     }
   },
-  "crc32": "991e856e"
+  "crc32": "2ecc469a"
 }
