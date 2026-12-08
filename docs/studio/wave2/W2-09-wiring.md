@@ -1,4 +1,4 @@
-# W2-09 wiring notes (collected from the Wave 2 port reports)
+﻿# W2-09 wiring notes (collected from the Wave 2 port reports)
 
 All Sim modules run in legacy mode for W2-09: play must feel unchanged. M1 modes get switched on in Wave 3.
 
