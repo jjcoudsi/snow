@@ -54,7 +54,7 @@ namespace Snow
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AutoStart()
     {
-      if (Object.FindObjectsByType<SnowGame>(FindObjectsSortMode.None).Length == 0) new GameObject("SNOW").AddComponent<SnowGame>();
+      if (Object.FindObjectsByType<SnowGame>().Length == 0) new GameObject("SNOW").AddComponent<SnowGame>();
     }
 
     void Awake()
@@ -62,8 +62,8 @@ namespace Snow
       C = config != null ? config : ScriptableObject.CreateInstance<SnowConfig>();
       Shapes.Init();
       // the scene's own camera and lights would fight ours
-      foreach (var c in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) c.gameObject.SetActive(false);
-      foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) l.gameObject.SetActive(false);
+      foreach (var c in Object.FindObjectsByType<Camera>()) c.gameObject.SetActive(false);
+      foreach (var l in Object.FindObjectsByType<Light>()) l.gameObject.SetActive(false);
 
       world = new GameObject("World").transform;
       SetupLighting();
