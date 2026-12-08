@@ -26,3 +26,10 @@ crashlytics-build.properties
 .DS_Store
 Thumbs.db
 __pycache__/
+# Plain-C# test harness and shadow compile (outside Assets, not Unity-generated)
+!/tests/**/*.csproj
+!/tests/*.sln
+/tests/**/[Bb]in/
+/tests/**/[Oo]bj/
+/tests/**/TestResults/
+/tests/out/

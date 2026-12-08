@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Shadow compile of Assets/SNOW/Scripts/** (everything except Editor/**) against the installed
+    Unity 6.6 DLLs. Two flavors, picked with -p:ShadowFlavor=:
+      Player (default)  UnityEngine modules only, no UNITY_EDITOR define: what a standalone build compiles.
+      Editor            adds UnityEditor modules and UNITY_EDITOR: what the editor compiles (Assembly-CSharp).
+    Run tests\shadow-compile.cmd rather than building this directly.
+  -->
+  <Import Project="Unity.props" />
+
+  <PropertyGroup>
+    <ShadowFlavor Condition="'$(ShadowFlavor)' == ''">Player</ShadowFlavor>
+    <AssemblyName>Assembly-CSharp</AssemblyName>
+    <RootNamespace />
+    <OutputPath>$(MSBuildThisFileDirectory)bin/$(ShadowFlavor)/</OutputPath>
+    <IntermediateOutputPath>$(MSBuildThisFileDirectory)obj/$(ShadowFlavor)/$(Configuration)/</IntermediateOutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DefineConstants>$(UnityCommonDefines);$(UnityNetStandardDefines)</DefineConstants>
+    <DefineConstants Condition="'$(ShadowFlavor)' == 'Editor'">$(DefineConstants);$(UnityEditorDefines)</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(ScriptsDir)**/*.cs" Exclude="$(ScriptsDir)Editor/**;$(ScriptsDir)**/Editor/**" />
+  </ItemGroup>
+
+  <!-- BCL: Unity's .NET Standard 2.1 profile, as in Assembly-CSharp.rsp. -->
+  <ItemGroup>
+    <Reference Include="$(UnityData)NetStandard/ref/2.1.0/netstandard.dll" />
+    <Reference Include="$(UnityData)NetStandard/compat/2.1.0/shims/netfx/*.dll" />
+    <Reference Include="$(UnityData)NetStandard/compat/2.1.0/shims/netstandard/*.dll" />
+    <Reference Include="$(UnityData)NetStandard/Extensions/2.0.0/*.dll" />
+    <Reference Include="$(UnityData)BCLExtensions/TargetingPacks/netstandard2.1/ref/*.dll" />
+    <Reference Include="$(UnityManaged)Bootstrap/Unity.Scripting.dll" />
+  </ItemGroup>
+
+  <!-- Engine modules (and editor modules for the Editor flavor). -->
+  <ItemGroup>
+    <Reference Include="$(UnityManaged)UnityEngine/UnityEngine*.dll" />
+    <Reference Include="@(_UnityPackageRuntimeDll)" Condition="'$(ShadowFlavor)' != 'Editor'" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ShadowFlavor)' == 'Editor'">
+    <Reference Include="$(UnityManaged)UnityEngine/UnityEditor*.dll" />
+    <Reference Include="$(UnityManaged)UnityEditor.Graphs.dll" />
+    <Reference Include="@(_UnityPackageDll)" />
+  </ItemGroup>
+
+  <ItemDefinitionGroup>
+    <Reference>
+      <Private>false</Private>
+    </Reference>
+  </ItemDefinitionGroup>
+</Project>

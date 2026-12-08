@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- Lets PurityTests find Assets/SNOW/Scripts/Sim from the repo, wherever the build output lands. -->
+    <SimSourceDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../Assets/SNOW/Scripts/Sim'))</SimSourceDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- NUnit 3 matches the NUnit line Unity's Test Framework uses, so tests can move into the editor later. -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Snow.Sim/Snow.Sim.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SimSourceDir</_Parameter1>
+      <_Parameter2>$(SimSourceDir)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

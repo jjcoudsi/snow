@@ -1,0 +1,59 @@
+<Project>
+  <!--
+    Shared settings for the shadow compile: mirrors the csc command line Unity 6.6 writes to
+    Library/Bee/artifacts/*/Assembly-CSharp(.Editor).rsp, so `dotnet build` catches compile
+    errors without opening the editor. Nothing here is copied into Assets/.
+
+    UNITY_EDITOR_DIR (env var or -p:) overrides the Unity install, e.g.
+      set UNITY_EDITOR_DIR=D:\Unity\6000.6.12f1\Editor
+  -->
+  <PropertyGroup>
+    <UnityEditorDir Condition="'$(UnityEditorDir)' == '' and '$(UNITY_EDITOR_DIR)' != ''">$(UNITY_EDITOR_DIR)</UnityEditorDir>
+    <UnityEditorDir Condition="'$(UnityEditorDir)' == ''">C:/Program Files/Unity/Hub/Editor/6000.6.12f1/Editor</UnityEditorDir>
+    <UnityEditorDir>$([MSBuild]::EnsureTrailingSlash('$(UnityEditorDir)').Replace('\','/'))</UnityEditorDir>
+    <UnityData>$(UnityEditorDir)Data/</UnityData>
+    <UnityManaged>$(UnityData)Managed/</UnityManaged>
+    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../').Replace('\','/'))</RepoRoot>
+    <ScriptsDir>$(RepoRoot)Assets/SNOW/Scripts/</ScriptsDir>
+    <ScriptAssembliesDir>$(RepoRoot)Library/ScriptAssemblies/</ScriptAssembliesDir>
+
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <!-- Use Unity's own BCL reference assemblies, not the SDK's. No NuGet packages needed. -->
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <NoStdLib>true</NoStdLib>
+    <NoCompilerStandardLib>true</NoCompilerStandardLib>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- Same nowarns as Unity's rsp; plus MSB3277/MSB3243 (reference-version noise between Unity's own DLLs). -->
+    <NoWarn>$(NoWarn);0169;0649;0282;1701;1702;MSB3277;MSB3243;MSB3270</NoWarn>
+    <ErrorReport>none</ErrorReport>
+  </PropertyGroup>
+
+  <!-- Scripting defines taken from Unity's Assembly-CSharp.rsp (Windows standalone, 6000.6.12f1). -->
+  <PropertyGroup>
+    <UnityCommonDefines>UNITY_6000_6_12;UNITY_6000_6;UNITY_6000;UNITY_5_3_OR_NEWER;UNITY_5_4_OR_NEWER;UNITY_5_5_OR_NEWER;UNITY_5_6_OR_NEWER;UNITY_2017_1_OR_NEWER;UNITY_2017_2_OR_NEWER;UNITY_2017_3_OR_NEWER;UNITY_2017_4_OR_NEWER;UNITY_2018_1_OR_NEWER;UNITY_2018_2_OR_NEWER;UNITY_2018_3_OR_NEWER;UNITY_2018_4_OR_NEWER;UNITY_2019_1_OR_NEWER;UNITY_2019_2_OR_NEWER;UNITY_2019_3_OR_NEWER;UNITY_2019_4_OR_NEWER;UNITY_2020_1_OR_NEWER;UNITY_2020_2_OR_NEWER;UNITY_2020_3_OR_NEWER;UNITY_2021_1_OR_NEWER;UNITY_2021_2_OR_NEWER;UNITY_2021_3_OR_NEWER;UNITY_2022_1_OR_NEWER;UNITY_2022_2_OR_NEWER;UNITY_2022_3_OR_NEWER;UNITY_2023_1_OR_NEWER;UNITY_2023_2_OR_NEWER;UNITY_2023_3_OR_NEWER;UNITY_6000_0_OR_NEWER;UNITY_6000_1_OR_NEWER;UNITY_6000_2_OR_NEWER;UNITY_6000_3_OR_NEWER;UNITY_6000_4_OR_NEWER;UNITY_6000_5_OR_NEWER;UNITY_6000_6_OR_NEWER;PLATFORM_ARCH_64;UNITY_64;ENABLE_AR;ENABLE_AUDIO;ENABLE_AUDIO_SCRIPTABLE_PIPELINE;ENABLE_BURST;ENABLE_CACHING;ENABLE_CLOTH;ENABLE_EVENT_QUEUE;ENABLE_MICROPHONE;ENABLE_MULTIPLE_DISPLAYS;ENABLE_PHYSICS;ENABLE_TEXTURE_STREAMING;ENABLE_VIRTUALTEXTURING;ENABLE_LZMA;ENABLE_UNITYEVENTS;ENABLE_VR;ENABLE_WEBCAM;ENABLE_UNITYWEBREQUEST;ENABLE_WWW;ENABLE_CLOUD_SERVICES;ENABLE_DIRECTOR_AUDIO;ENABLE_DIRECTOR_TEXTURE;ENABLE_MANAGED_JOBS;ENABLE_MANAGED_TRANSFORM_JOBS;ENABLE_MANAGED_ANIMATION_JOBS;ENABLE_MANAGED_AUDIO_JOBS;ENABLE_MANAGED_UNITYTLS;INCLUDE_DYNAMIC_GI;ENABLE_SCRIPTING_GC_WBARRIERS;PLATFORM_SUPPORTS_MONO;RENDER_SOFTWARE_CURSOR;ENABLE_VIDEO;TEXTCORE_1_0_OR_NEWER;PLATFORM_STANDALONE_WIN;PLATFORM_STANDALONE;UNITY_STANDALONE_WIN;UNITY_STANDALONE;ENABLE_RUNTIME_GI;ENABLE_MOVIES;ENABLE_NETWORK;ENABLE_MONO;ENABLE_PROFILER;DEBUG;TRACE;UNITY_ASSERTIONS;ENABLE_CUSTOM_RENDER_TEXTURE;ENABLE_DIRECTOR;ENABLE_LOCALIZATION;ENABLE_SPRITES;ENABLE_TERRAIN;ENABLE_TILEMAP;ENABLE_TIMELINE;ENABLE_INPUT_SYSTEM;ENABLE_LEGACY_INPUT_MANAGER;TEXTCORE_FONT_ENGINE_1_5_OR_NEWER;TEXTCORE_TEXT_ENGINE_1_5_OR_NEWER;TEXTCORE_FONT_ENGINE_1_6_OR_NEWER;CSHARP_7_OR_LATER;CSHARP_7_3_OR_NEWER</UnityCommonDefines>
+    <UnityNetStandardDefines>NET_STANDARD_2_0;NET_STANDARD;NET_STANDARD_2_1;NETSTANDARD;NETSTANDARD2_1</UnityNetStandardDefines>
+    <UnityEditorDefines>UNITY_EDITOR;UNITY_EDITOR_64;UNITY_EDITOR_WIN;UNITY_INCLUDE_TESTS;UNITY_ENABLE_CHECKS;ENABLE_UNITY_COLLECTIONS_CHECKS</UnityEditorDefines>
+  </PropertyGroup>
+
+  <!-- Package assemblies Unity has already built (URP, Input System, TextMeshPro, UGUI, ...).
+       Assembly-CSharp* is our own code; test-only assemblies are not auto-referenced by Unity either. -->
+  <ItemGroup>
+    <_UnityPackageDll Include="$(ScriptAssembliesDir)*.dll"
+                      Exclude="$(ScriptAssembliesDir)Assembly-CSharp*.dll;$(ScriptAssembliesDir)*TestRunner*.dll;$(ScriptAssembliesDir)*TestFramework*.dll;$(ScriptAssembliesDir)*PerformanceTesting*.dll;$(ScriptAssembliesDir)*DocCodeSamples*.dll;$(ScriptAssembliesDir)*.Tests.*.dll;$(ScriptAssembliesDir)Snow.*.dll" />
+    <_UnityPackageRuntimeDll Include="@(_UnityPackageDll)" Condition="!$([System.String]::Copy('%(Filename)').Contains('Editor'))" />
+  </ItemGroup>
+
+  <Target Name="ShadowCheckUnity" BeforeTargets="ResolveAssemblyReferences;CoreCompile">
+    <Error Condition="!Exists('$(UnityManaged)UnityEngine/UnityEngine.CoreModule.dll')"
+           Text="Unity not found at $(UnityEditorDir). Set UNITY_EDITOR_DIR to the folder that contains Data/Managed." />
+    <Error Condition="!Exists('$(ScriptAssembliesDir)Unity.InputSystem.dll')"
+           Text="$(ScriptAssembliesDir) has no package DLLs. Open the project in Unity once so it builds Library/ScriptAssemblies." />
+  </Target>
+</Project>
