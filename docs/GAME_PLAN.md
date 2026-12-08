@@ -232,7 +232,7 @@ Median net worth at minute 45: **$650-950** (p10 ≥ $250, p90 ≤ $2,000). Pist
 | From the 2nd 06:00 after | Dex takes 50% of each street sale until square |
 | Repaid on time | Bond +10; Beach Powder unlocks; Dex sends Brenda + Walt numbers; Lefty unlocks |
 
-- **Mercy front (no softlock, ever):** whenever net worth (dirty + clean + carried/stashed product at wholesale) < $130 **and** you hold no product, Dex fronts another Street Cut bag (4 packs) for +$150 owed. Total owed never goes above $450 (fronts past that cap add nothing). Bond −5 from the second mercy front on. Dex is always reachable at the motel lot (07:00-23:00) or by phone ("come by").
+- **Mercy front (no softlock, ever):** whenever net worth (dirty + carried/stashed product at wholesale; clean excluded, since bags need dirty) < $130 **and** you hold no product (carried or stashed), Dex fronts another Street Cut bag (4 packs) for +$150 owed. With $130+ clean, at most one mercy front per day. A mercy front adds to the tab; "repaid" means the tab reaches $0. The deadline, vig and take cut apply only to the opening $150; the take cut, once started, runs until the tab is $0. Total owed never goes above $450 (fronts past that cap add nothing). Bond −5 from the second mercy front on. Dex is always reachable at the motel lot (07:00-23:00) or by phone ("come by").
 
 ### 7.5 Getting caught [M1] (sting, not delete) *(James to confirm)*
 

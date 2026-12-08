@@ -65,7 +65,9 @@
     "owedAdd": 150,
     "owedCap": 450,
     "bondLossFromNth": 2,
-    "bondLoss": -5
+    "bondLoss": -5,
+    "_oncePerDayWhenCleanAtLeast": "M1-02 review A5: with clean cash >= this, at most one mercy front per game day (resets 06:00)",
+    "oncePerDayWhenCleanAtLeast": 130
   },
   "bond": {
     "_src": "GAME_PLAN 4.2",
