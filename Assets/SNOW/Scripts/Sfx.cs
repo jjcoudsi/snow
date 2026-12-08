@@ -1,33 +1,32 @@
 // PROTOTYPE - NOT FOR PRODUCTION
-// SNOW's placeholder sounds and music, synthesised in code (tones, filtered noise, modal
-// partials, additive plucks), so the game needs no audio files. Replace with real sounds later.
-// Layout: registration (mix dB, bus, priority, spatial settings, cooldowns) -> public API
-// (one-shots, footsteps, loops, siren, music state, ducking, volume/mute) -> voice pools
-// (6 player 2D, 4 UI 2D, 2 alert 2D, 16 world 3D, 1 voice per loop id) -> per-frame Tick
-// (driven by the hidden SfxDriver component) -> synthesis helpers -> clip builders -> music.
-// Music: 120 BPM, E, 8-bar (16 s) stems rendered on a worker thread at start-up, played
-// sample-locked from one DSP start time; SetMusicState only changes stem gains, on the beat.
-// Cosmetic randomness (variant order, pitch jitter, noise) uses its own seeded generators and
-// never touches gameplay randomness.
+// SNOW's audio facade. Every sound, the music and the ambience are synthesised in code, so the game needs no
+// audio files. Sfx keeps the public API; the parts live in Game/Audio/:
+//   AudioBus.cs (CodeMixer: the code mixer that REPLACES the AudioMixer asset), SnowLimiter/PeakLimiter
+//   (master limiter on the AudioListener), MusicDirector + MusicSynth (stems and state machine),
+//   AmbienceDirector + AmbienceSynth (beds), AudioDsp (shared DSP), SfxDriver (per-frame tick).
+// This file: registration (mix dB, bus, priority, spatial settings, cooldowns) -> public API -> voice pools
+// (6 player, 4 UI, 2 alert, 2 voice, 16 world 3D, 1 per loop id) -> per-frame Tick -> clip synthesis.
+// Cosmetic randomness (variant order, pitch jitter, noise) uses its own seeded generators and never
+// touches gameplay randomness.
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using UnityEngine;
+using static Snow.AudioDsp;
 
 namespace Snow
 {
   public class Sfx
   {
     const int RATE = 44100;
-    const float TWO_PI = Mathf.PI * 2f;
-    const int BUS_PLAYER = 0, BUS_UI = 1, BUS_WORLD = 2, BUS_ALERT = 3;
+    const int BUS_PLAYER = 0, BUS_UI = 1, BUS_WORLD = 2, BUS_ALERT = 3, BUS_VOICE = 4;
+    static readonly SfxBus[] BUS_MIX = { SfxBus.Player, SfxBus.UI, SfxBus.World, SfxBus.Alerts, SfxBus.Voice };
     const float SHELL_DELAY = 0.32f;      // casing reaches the ground after the shot
     const float WORLD_AS_2D_DB = -6f;     // world sound played without a position
     const float DUCK_SHOT_DB = -6f, DUCK_COPSHOT_DB = -2.5f, COPSHOT_DUCK_RANGE = 40f;
-    const float DUCK_HOLD = 0.08f, DUCK_RELEASE = 0.35f;
+    const float DUCK_HOLD = 0.08f;
     const float LOOP_FADE = 0.15f;        // loop start/stop fade, seconds
     const float HIDE_WORLD_HF = 4000f;    // world bus HF cap while the hide loop runs
-    const float MUSIC_DB = -10f;          // music bus level relative to master
+    const float PHONE_MUSIC_DB = -6f, PHONE_LP_HZ = 2500f;
 
     /// <summary>Every registered sound id (one-shots and loops), for tools, tests and the dev panel.</summary>
     public static readonly string[] AllIds =
@@ -56,7 +55,7 @@ namespace Snow
     };
 
     /// <summary>Music states accepted by SetMusicState.</summary>
-    public static readonly string[] MusicStates = { "silent", "roam", "known", "suspicion", "search", "hiding", "star1", "star2", "star3", "lost" };
+    public static readonly string[] MusicStates = MusicDirector.States;
 
     class Snd
     {
@@ -89,7 +88,8 @@ namespace Snow
     {
       public AudioSource[] v;
       public AudioLowPassFilter[] lp;
-      public float[] baseCut;
+      public float[] baseCut, baseVol;
+      public SfxBus[] mix;
       public int rr;
     }
 
@@ -106,47 +106,72 @@ namespace Snow
     readonly Dictionary<string, Snd> sounds = new Dictionary<string, Snd>();
     readonly Dictionary<string, LoopVoice> loops = new Dictionary<string, LoopVoice>();
     readonly List<LoopVoice> loopList = new List<LoopVoice>();
-    readonly Pool player, ui, alert, world;
+    readonly Pool player, ui, alert, voice, world;
+    readonly Pool[] pools;
     readonly GameObject host;
-    float master;
     readonly System.Random rng = new System.Random(1234);
-    float duckDb, duckEnd = -100f;
-    bool isMuted;
+    readonly CodeMixer mixer = new CodeMixer();
+    readonly float[] busGain = new float[8];
+    readonly MusicDirector music;
+    readonly AmbienceDirector amb;
+    SnowLimiter limiter;
+    float nextListenerScan;
+    bool isMuted, phoneOpen;
     LoopVoice hideLv;
 
-    /// <summary>Mute everything. Setting it stops every playing and scheduled voice; loops and music resume on unmute.</summary>
+    /// <summary>Mute everything. Setting it stops every playing and scheduled voice; loops, music and ambience resume on unmute.</summary>
     public bool muted
     {
       get { return isMuted; }
       set { if (isMuted == value) return; isMuted = value; if (value) StopAllVoices(); }
     }
 
-    /// <summary>Master volume 0..1 for SFX and music (was fixed at construction). Applies to new one-shots, loops and music.</summary>
-    public float Volume { get { return master; } set { master = Mathf.Clamp01(value); } }
+    // ---- volume settings (0..1; persisted by the M1-15 settings, not here)
 
-    /// <summary>Music volume 0..1 on top of Volume (a settings slider).</summary>
-    public float MusicVolume { get { return musicVol; } set { musicVol = Mathf.Clamp01(value); } }
+    /// <summary>Master volume 0..1 (everything).</summary>
+    public float Volume { get { return GetBusVolume(SfxBus.Master); } set { SetBusVolume(SfxBus.Master, value); } }
+    /// <summary>Music volume 0..1.</summary>
+    public float MusicVolume { get { return GetBusVolume(SfxBus.Music); } set { SetBusVolume(SfxBus.Music, value); } }
+    /// <summary>SFX volume 0..1: sets the World, Player and Alerts buses together.</summary>
+    public float SfxVolume
+    {
+      get { return GetBusVolume(SfxBus.World); }
+      set { SetBusVolume(SfxBus.World, value); SetBusVolume(SfxBus.Player, value); SetBusVolume(SfxBus.Alerts, value); }
+    }
+    /// <summary>UI volume 0..1 (phone, menus, feedback tones).</summary>
+    public float UiVolume { get { return GetBusVolume(SfxBus.UI); } set { SetBusVolume(SfxBus.UI, value); } }
+    /// <summary>Voice volume 0..1 (dialogue blips and barks).</summary>
+    public float VoiceVolume { get { return GetBusVolume(SfxBus.Voice); } set { SetBusVolume(SfxBus.Voice, value); } }
+    /// <summary>Ambience volume 0..1 (beds).</summary>
+    public float AmbienceVolume { get { return GetBusVolume(SfxBus.Ambience); } set { SetBusVolume(SfxBus.Ambience, value); } }
+
+    public float GetBusVolume(SfxBus bus) { return mixer[bus].userVol; }
+    /// <summary>Sets a bus's user volume (0..1). Applies to playing voices on the next frame.</summary>
+    public void SetBusVolume(SfxBus bus, float v01) { mixer[bus].userVol = Mathf.Clamp01(v01); }
 
     /// <summary>True once the music stems are rendered and playing.</summary>
-    public bool MusicReady { get { return musicPlaying; } }
+    public bool MusicReady { get { return music.Ready; } }
 
-    /// <summary>Linear gain (0..1) of the current duck. Ducks on each shot or Duck() call, then recovers. Music applies it already.</summary>
-    public float DuckGain { get { return Db(CurrentDuckDb()); } }
+    /// <summary>Linear gain (0..1) of the current music-bus duck (shots, texts, stingers, Duck()). Music applies it already.</summary>
+    public float DuckGain { get { return Db(mixer[SfxBus.Music].DuckDb(Time.unscaledTime)); } }
 
     public Sfx(GameObject host, float volume)
     {
       this.host = host;
-      master = Mathf.Clamp01(volume);
+      mixer[SfxBus.Master].userVol = Mathf.Clamp01(volume);
       player = MakePool(host, 6, false);
       ui = MakePool(host, 4, false);
       alert = MakePool(host, 2, false);
+      voice = MakePool(host, 2, false);
       world = MakePool(host, 16, true);
+      pools = new[] { player, ui, alert, voice, world };
       RegisterAll();
 #if UNITY_EDITOR
       foreach (string id in AllIds) if (!sounds.ContainsKey(id)) Debug.LogWarning("Sfx: AllIds lists '" + id + "' but it is not registered.");
       foreach (string id in sounds.Keys) if (Array.IndexOf(AllIds, id) < 0) Debug.LogWarning("Sfx: '" + id + "' is registered but missing from AllIds.");
 #endif
-      SetupMusic();
+      music = new MusicDirector(host);
+      amb = new AmbienceDirector(host);
       var drv = host.AddComponent<SfxDriver>();
       drv.owner = this;
       drv.hideFlags = HideFlags.HideInInspector;
@@ -190,7 +215,7 @@ namespace Snow
       Reg("textDex", Tones(new[] { T(784, 0.12f, 0, 0.25f, 2), T(988, 0.12f, 0.1f, 0.25f, 2), T(1175, 0.15f, 0.2f, 0.25f, 2) }), BUS_UI, -14f, 105);
       Reg("phoneOpen", One(BuildPhone(true)), BUS_UI, -18f, 130);
       Reg("phoneClose", One(BuildPhone(false)), BUS_UI, -18f, 130);
-      s = Reg("talkBlip", Vars(3, BuildTalk), BUS_UI, -20f, 130);
+      s = Reg("talkBlip", Vars(3, BuildTalk), BUS_VOICE, -20f, 130);
       s.pMin = 0.97f; s.pMax = 1.03f; s.cooldown = 0.03f;
       Reg("bagReceived", One(BuildBag()), BUS_PLAYER, -10f, 60);
       Reg("debtCleared", One(BuildDebtCleared()), BUS_UI, -10f, 60);
@@ -333,12 +358,7 @@ namespace Snow
     public void PlayAfter(string name, float delay) { Play2D(name, 1f, 0f, Mathf.Max(0f, delay)); }
 
     /// <summary>Plays a named sound on the next music beat (immediately if music is not running). For stingers.</summary>
-    public void PlayOnBeat(string name)
-    {
-      float delay = 0f;
-      if (musicPlaying) { double now = AudioSettings.dspTime; delay = (float)(NextGrid(now, MusicGen.BEAT) - now); }
-      Play2D(name, 1f, 0f, delay);
-    }
+    public void PlayOnBeat(string name) { Play2D(name, 1f, 0f, music.SecondsToNextBeat()); }
 
     /// <summary>Plays a named sound once at a world position on a pooled 3D voice.</summary>
     public void PlayAt(string name, Vector3 pos) { PlayAt(name, pos, 1f); }
@@ -352,7 +372,7 @@ namespace Snow
       After(name, true, pos);
     }
 
-    /// <summary>One dialogue tick. speaker 0 = Dex (330 Hz); other values pick a stable customer voice (260-520 Hz).</summary>
+    /// <summary>One dialogue tick (Voice bus). speaker 0 = Dex (330 Hz); other values pick a stable customer voice (260-520 Hz).</summary>
     public void PlayTalk(int speaker)
     {
       float hz = 330f;
@@ -392,19 +412,47 @@ namespace Snow
       return true;
     }
 
-    Pool PoolFor(Snd s) { return s.bus == BUS_UI ? ui : s.bus == BUS_ALERT ? alert : player; }
+    Pool PoolFor(Snd s)
+    {
+      switch (s.bus)
+      {
+        case BUS_UI: return ui;
+        case BUS_ALERT: return alert;
+        case BUS_VOICE: return voice;
+        default: return player;
+      }
+    }
 
+    /// <summary>The duck/LP matrix (audio-director §3), applied when a sound fires.</summary>
     void After(string name, bool spatial, Vector3 pos)
     {
-      if (name == "shot")
+      float now = Time.unscaledTime;
+      switch (name)
       {
-        Duck(DUCK_SHOT_DB);
-        Snd sh;
-        if (sounds.TryGetValue("shells", out sh)) Fire(sh, spatial ? world : player, spatial, pos, SHELL_DELAY, 1f, 0f);
+        case "shot":
+          mixer[SfxBus.Music].Duck(DUCK_SHOT_DB, DUCK_HOLD, now);
+          mixer[SfxBus.Ambience].Duck(DUCK_SHOT_DB, DUCK_HOLD, now);
+          Snd sh;
+          if (sounds.TryGetValue("shells", out sh)) Fire(sh, spatial ? world : player, spatial, pos, SHELL_DELAY, 1f, 0f);
+          break;
+        case "copShot":
+          if (!spatial || ListenerDistance(pos) <= COPSHOT_DUCK_RANGE) mixer[SfxBus.Music].Duck(DUCK_COPSHOT_DB, DUCK_HOLD, now);
+          break;
+        case "starGain1": mixer[SfxBus.Music].Duck(-4f, 0.5f, now); break;
+        case "starGain2": mixer[SfxBus.Music].Duck(-4f, 0.6f, now); break;
+        case "starGain3": mixer[SfxBus.Music].Duck(-4f, 0.75f, now); break;
+        case "textDex": case "textOther": case "buzz": case "orderIn":
+          mixer[SfxBus.Music].Duck(-3f, 0.6f, now); break;
+        case "talkBlip":
+          mixer[SfxBus.Music].Duck(-8f, 0.4f, now);
+          mixer[SfxBus.Ambience].Duck(-4f, 0.4f, now);
+          mixer[SfxBus.World].Duck(-3f, 0.4f, now);
+          break;
+        case "hurt": case "playerPunched":
+          mixer[SfxBus.World].Dip(1500f, 0.3f, now); break;
+        case "phoneOpen": SetPhoneOpen(true); break;
+        case "phoneClose": SetPhoneOpen(false); break;
       }
-      else if (name == "copShot") { if (!spatial || ListenerDistance(pos) <= COPSHOT_DUCK_RANGE) Duck(DUCK_COPSHOT_DB); }
-      else if (name == "starGain3") Duck(-4f, 0.75f);
-      else if (name == "textDex" || name == "textOther" || name == "buzz" || name == "orderIn") Duck(-3f, 0.6f);
     }
 
     // ------------------------------------------------------------------ public API: loops and siren
@@ -455,37 +503,79 @@ namespace Snow
 
     bool HideActive { get { return hideLv != null && hideLv.want && !isMuted; } }
 
-    // ------------------------------------------------------------------ public API: ducking, mute
+    // ------------------------------------------------------------------ public API: music and ambience
+
+    /// <summary>
+    /// Sets the music state: "roam", "suspicion", "search", "star1", "star2", "star3", "hiding", "known", "raid",
+    /// "lost" (1-bar resolve lick on the next downbeat, then roam; can be triggered again later) or "silent"
+    /// (the default: menus stay quiet until gameplay sets a state). Safe to call every frame.
+    /// Escalation lands on the next beat (0.25 s fade); de-escalation waits until the state has held 6 s,
+    /// then lands on the next bar with a 4 s fade.
+    /// </summary>
+    public void SetMusicState(string state) { music.SetState(state); }
+
+    /// <summary>Suspicion meter 0..1: in the "suspicion" state it raises the tension stem and closes the music low-pass (8 kHz to 2 kHz).</summary>
+    public void SetSuspicion(float meter01) { music.SetSuspicion(meter01); }
+
+    /// <summary>Ambience bed weights 0..1 (beach surf, north-strip traffic, centre park/birds, night crickets). All 0 = silent (default).</summary>
+    public void SetAmbience(float beach, float north, float centre, float night)
+    {
+      amb.SetWeights(beach, north, centre, night);
+      music.SetNight(night);
+    }
+
+    /// <summary>
+    /// Ambience from the listener position and the hour (0-24), using the Town grid: beach blend
+    /// smoothstep(RZ[3]-10, Shore, z); centre near the park; north strip for the first block row and as the
+    /// general town bed; night 20:30-05:00 (1 h fades) swaps birds for crickets. Call every frame or so in play.
+    /// </summary>
+    public void SetAmbienceAt(Vector3 pos, float hour)
+    {
+      float beach = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Town.RZ[3] - 10f, Town.Shore, pos.z));
+      var park = new Vector2((Town.RX[1] + Town.RX[2]) * 0.5f, (Town.RZ[1] + Town.RZ[2]) * 0.5f);
+      float dPark = Vector2.Distance(new Vector2(pos.x, pos.z), park);
+      float centre = (1f - beach) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(25f, 60f, dPark)));
+      float north = (1f - beach) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Town.RZ[1], Town.RZ[2], pos.z)));
+      north = Mathf.Max(north, (1f - beach) * (1f - centre) * 0.5f);
+      float h = Mathf.Repeat(hour, 24f);
+      float night = h >= 12f ? Mathf.InverseLerp(19.5f, 20.5f, h) : 1f - Mathf.InverseLerp(5f, 6f, h);
+      SetAmbience(beach, north, centre * (1f - night), night * (1f - 0.5f * beach));
+    }
+
+    // ------------------------------------------------------------------ public API: mixer (ducking, phone, mute)
 
     /// <summary>Ducks music by amount dB (sign ignored, e.g. 6 = -6 dB) for seconds, then releases over 0.35 s.</summary>
-    public void Duck(float amount, float seconds)
+    public void Duck(float amount, float seconds) { mixer[SfxBus.Music].Duck(amount, seconds, Time.unscaledTime); }
+
+    /// <summary>Ducks any bus by amount dB for seconds. Overlapping ducks keep their own depth and end.</summary>
+    public void DuckBus(SfxBus bus, float amount, float seconds) { mixer[bus].Duck(amount, seconds, Time.unscaledTime); }
+
+    /// <summary>Temporary low-pass on a bus (e.g. World 1500 Hz for 0.3 s on a hit).</summary>
+    public void LowPassBus(SfxBus bus, float hz, float seconds) { mixer[bus].Dip(hz, seconds, Time.unscaledTime); }
+
+    /// <summary>Phone open: music -6 dB and World + Ambience low-passed to 2.5 kHz until closed (150 ms in/out).</summary>
+    public void SetPhoneOpen(bool open)
     {
-      float now = Time.unscaledTime;
-      duckDb = Mathf.Min(CurrentDuckDb(), -Mathf.Abs(amount));
-      duckEnd = Mathf.Max(duckEnd, now + Mathf.Max(0f, seconds));
+      phoneOpen = open;
+      mixer[SfxBus.Music].stateDbTarget = open ? PHONE_MUSIC_DB : 0f;
+      mixer[SfxBus.World].stateLpTarget = open ? PHONE_LP_HZ : 22000f;
+      mixer[SfxBus.Ambience].stateLpTarget = open ? PHONE_LP_HZ : 22000f;
     }
 
-    void Duck(float depthDb) { Duck(depthDb, DUCK_HOLD); }
+    public bool PhoneOpen { get { return phoneOpen; } }
 
-    float CurrentDuckDb()
-    {
-      float now = Time.unscaledTime;
-      if (now < duckEnd) return duckDb;
-      return duckDb * Mathf.Exp(-(now - duckEnd) / DUCK_RELEASE);
-    }
+    /// <summary>Stops every one-shot voice now (including delayed ones). Loops, music and ambience keep their state.</summary>
+    public void StopAll() { StopOneShots(); }
 
-    /// <summary>Stops every one-shot voice now (including delayed ones). Loops and music keep their state.</summary>
-    public void StopAll() { StopAllVoices(); }
+    void StopOneShots() { for (int p = 0; p < pools.Length; p++) for (int i = 0; i < pools[p].v.Length; i++) pools[p].v[i].Stop(); }
 
     void StopAllVoices()
     {
-      StopPool(player); StopPool(ui); StopPool(alert); StopPool(world);
+      StopOneShots();
       for (int i = 0; i < loopList.Count; i++) { loopList[i].a.Stop(); loopList[i].gain = 0f; }
-      if (stemSrc != null) for (int i = 0; i < stemSrc.Length; i++) stemSrc[i].volume = 0f;
-      if (lickSrc != null) lickSrc.volume = 0f;
+      music.Silence();
+      amb.Silence();
     }
-
-    static void StopPool(Pool p) { for (int i = 0; i < p.v.Length; i++) p.v[i].Stop(); }
 
     // ------------------------------------------------------------------ voices
 
@@ -500,7 +590,11 @@ namespace Snow
       float db = s.gainDb + extraDb;
       if (s.jitterDb > 0) db += ((float)rng.NextDouble() * 2f - 1f) * s.jitterDb;
       if (!spatial && s.bus == BUS_WORLD) db += WORLD_AS_2D_DB;
-      a.volume = Mathf.Clamp01(master * Db(db));
+      SfxBus mix = BUS_MIX[s.bus];
+      float now = Time.unscaledTime;
+      p.baseVol[idx] = Db(db);
+      p.mix[idx] = mix;
+      a.volume = Mathf.Clamp01(p.baseVol[idx] * mixer.Gain(mix, now));
       a.priority = s.prio;
       if (spatial)
       {
@@ -510,9 +604,15 @@ namespace Snow
         a.maxDistance = s.maxD;
         float cut = DistanceCut(pos, s);
         p.baseCut[idx] = cut;
-        p.lp[idx].cutoffFrequency = HideActive ? Mathf.Min(cut, HIDE_WORLD_HF) : cut;
+        p.lp[idx].cutoffFrequency = WorldCut(cut, now);
       }
       if (delay > 0f) a.PlayDelayed(delay); else a.Play();
+    }
+
+    float WorldCut(float baseCut, float now)
+    {
+      float c = Mathf.Min(baseCut, mixer.Lp(SfxBus.World, now));
+      return HideActive ? Mathf.Min(c, HIDE_WORLD_HF) : c;
     }
 
     /// <summary>Exponential HF rolloff from 22 kHz at the listener to hfAtMax at maxD.</summary>
@@ -554,6 +654,8 @@ namespace Snow
     {
       var p = new Pool();
       p.v = new AudioSource[count];
+      p.baseVol = new float[count];
+      p.mix = new SfxBus[count];
       if (spatial) { p.lp = new AudioLowPassFilter[count]; p.baseCut = new float[count]; }
       for (int i = 0; i < count; i++)
       {
@@ -572,8 +674,6 @@ namespace Snow
       }
       return p;
     }
-
-    static float Db(float db) { return Mathf.Pow(10f, db / 20f); }
 
     Snd Reg(string name, float[][] vars, int bus, float gainDb, int prio)
     {
@@ -624,13 +724,33 @@ namespace Snow
 
     internal void Tick()
     {
-      float dt = Time.unscaledDeltaTime;
-      UpdateLoops(dt);
-      UpdateWorldHf();
-      TickMusic(dt);
+      float dt = Time.unscaledDeltaTime, now = Time.unscaledTime;
+      mixer.Tick(dt);
+      for (int b = 0; b < busGain.Length; b++) busGain[b] = mixer.Gain((SfxBus)b, now);
+      UpdatePools(now);
+      UpdateLoops(dt, now);
+      music.Tick(dt, busGain[(int)SfxBus.Music], isMuted);
+      amb.Tick(dt, busGain[(int)SfxBus.Ambience], mixer.Lp(SfxBus.Ambience, now), isMuted);
+      HookLimiter(now);
     }
 
-    void UpdateLoops(float dt)
+    /// <summary>Live bus gains and World low-pass on playing one-shots (volume sliders and ducks act immediately).</summary>
+    void UpdatePools(float now)
+    {
+      for (int p = 0; p < pools.Length; p++)
+      {
+        Pool pl = pools[p];
+        for (int i = 0; i < pl.v.Length; i++)
+        {
+          AudioSource a = pl.v[i];
+          if (!a.isPlaying) continue;
+          a.volume = Mathf.Clamp01(pl.baseVol[i] * busGain[(int)pl.mix[i]]);
+          if (pl.lp != null) pl.lp[i].cutoffFrequency = WorldCut(pl.baseCut[i], now);
+        }
+      }
+    }
+
+    void UpdateLoops(float dt, float now)
     {
       for (int i = 0; i < loopList.Count; i++)
       {
@@ -648,6 +768,7 @@ namespace Snow
 
         Snd s = lv.s;
         float db = s.gainDb;
+        SfxBus mix = BUS_MIX[s.bus];
         if (lv.spatial)
         {
           a.spatialBlend = 1f;
@@ -655,286 +776,31 @@ namespace Snow
           a.rolloffMode = s.linear ? AudioRolloffMode.Linear : AudioRolloffMode.Logarithmic;
           a.minDistance = s.minD;
           a.maxDistance = s.maxD;
-          float cut = DistanceCut(lv.pos, s);          // per frame: loops move (AU-09)
-          if (HideActive) cut = Mathf.Min(cut, HIDE_WORLD_HF);
-          lv.lp.cutoffFrequency = cut;
+          lv.lp.cutoffFrequency = WorldCut(DistanceCut(lv.pos, s), now);   // per frame: loops move (AU-09)
         }
         else
         {
           a.spatialBlend = 0f;
-          lv.lp.cutoffFrequency = 22000f;
+          lv.lp.cutoffFrequency = mixer.Lp(mix, now);
           if (s.bus == BUS_WORLD) db += WORLD_AS_2D_DB;
         }
-        a.volume = Mathf.Clamp01(master * Db(db) * lv.gain);
+        a.volume = Mathf.Clamp01(Db(db) * busGain[(int)mix] * lv.gain);
       }
     }
 
-    void UpdateWorldHf()
+    /// <summary>Puts the master limiter on the scene's AudioListener (checked once a second until found, and again if it goes away).</summary>
+    void HookLimiter(float now)
     {
-      bool hide = HideActive;
-      for (int i = 0; i < world.v.Length; i++)
-      {
-        if (!world.v[i].isPlaying) continue;
-        float c = world.baseCut[i];
-        world.lp[i].cutoffFrequency = hide ? Mathf.Min(c, HIDE_WORLD_HF) : c;
-      }
-    }
-
-    // ------------------------------------------------------------------ music: state machine
-
-    const int ST_SILENT = 0, ST_ROAM = 1, ST_KNOWN = 2, ST_SUSP = 3, ST_SEARCH = 4, ST_HIDING = 5, ST_STAR1 = 6, ST_STAR2 = 7, ST_STAR3 = 8, ST_LOST = 9;
-    static readonly int[] RANK = { 0, 1, 2, 3, 4, 4, 5, 6, 7, 1 };
-    const float X = -200f;   // stem off
-    // Stems: 0 S1 bed major, 1 S1 bed minor, 2 S2 walking bass major, 3 S2 walking bass minor, 4 S2 driving bass,
-    //        5 S3 kit-lite, 6 S4 lead, 7 S5 tension, 8 S6 kit-full, 9 S7 chase lead, 10 S8 heavy.
-    static readonly float[][] STATE_DB =
-    {
-      new[] { X, X, X, X, X, X, X, X, X, X, X },                   // silent
-      new[] { 0f, X, 0f, X, X, -3f, -6f, X, X, X, X },             // roam
-      new[] { X, 0f, X, 0f, X, -6f, X, -15f, X, X, X },            // known (minor bed)
-      new[] { 0f, X, 0f, X, X, -6f, -12f, 0f, X, X, X },           // suspicion (S5 scaled by SetSuspicion)
-      new[] { -6f, X, 0f, X, X, X, X, 0f, X, X, X },               // search
-      new[] { X, X, X, -6f, X, X, X, -9f, X, X, X },               // hiding (music LP 800 Hz)
-      new[] { X, -6f, X, X, 0f, X, X, -3f, -3f, X, X },            // star1
-      new[] { X, -9f, X, X, 0f, X, X, -6f, 0f, -3f, X },           // star2
-      new[] { X, -12f, X, X, 0f, X, X, -6f, 0f, 0f, -9f },         // star3
-      new[] { 0f, X, 0f, X, X, -6f, X, X, X, X, X },               // lost (resolve lick, then roam)
-    };
-    static readonly float[] STEM_TRIM_DB = { -4f, -4f, -3f, -3f, -3f, -8f, -5f, -6f, -5f, -6f, -7f };
-    const float HOLD_BEFORE_DROP = 6f, FADE_UP = 0.25f, FADE_DOWN = 4f;
-
-    AudioSource[] stemSrc;
-    AudioLowPassFilter[] stemLp;
-    AudioSource lickSrc;
-    readonly float[] gFrom = new float[MusicGen.STEMS], gTo = new float[MusicGen.STEMS], gDur = new float[MusicGen.STEMS];
-    readonly double[] gT0 = new double[MusicGen.STEMS];
-    readonly float[] stemTrim = new float[MusicGen.STEMS];
-    float musicVol = 1f, suspicion, lpCur = 22000f;
-    int reqState = ST_ROAM, lastReq = ST_ROAM, curState = -1, pendState = -1;
-    double pendAt, stateSince, dspStart;
-    float pendFade;
-    bool musicPlaying;
-
-    // render hand-off (worker thread -> main thread)
-    float[][] musicData;
-    volatile bool musicRendered;
-    volatile string musicError;
-    int clipsMade, renderIdx;
-    AudioClip[] musicClips;
-    bool renderOnMain = false;
-
-    /// <summary>
-    /// Sets the music state: "roam", "suspicion", "search", "star1", "star2", "star3", "hiding", "known", "lost"
-    /// (1-bar resolve lick on the next downbeat, then roam) or "silent". Safe to call every frame.
-    /// Escalation lands on the next beat (0.25 s fade); de-escalation waits until the state has held 6 s,
-    /// then lands on the next bar with a 4 s fade.
-    /// </summary>
-    public void SetMusicState(string state)
-    {
-      int st = -1;
-      for (int i = 0; i < MusicStates.Length; i++) if (string.Equals(state, MusicStates[i], StringComparison.OrdinalIgnoreCase)) { st = i; break; }
-      if (st < 0 || st == lastReq) return;
-      lastReq = st;
-      reqState = st;
-    }
-
-    /// <summary>Suspicion meter 0..1: in the "suspicion" state it raises the tension stem and closes the music low-pass (8 kHz to 2 kHz).</summary>
-    public void SetSuspicion(float meter01) { suspicion = Mathf.Clamp01(meter01); }
-
-    void SetupMusic()
-    {
-      var root = new GameObject("SfxMusic");
-      root.transform.SetParent(host.transform, false);
-      stemSrc = new AudioSource[MusicGen.STEMS];
-      stemLp = new AudioLowPassFilter[MusicGen.STEMS];
-      for (int i = 0; i < MusicGen.STEMS; i++)
-      {
-        var go = new GameObject("Stem" + i);
-        go.transform.SetParent(root.transform, false);
-        AudioSource a = go.AddComponent<AudioSource>();
-        a.playOnAwake = false; a.loop = true; a.spatialBlend = 0f; a.priority = 8; a.volume = 0f;
-        stemSrc[i] = a;
-        stemLp[i] = go.AddComponent<AudioLowPassFilter>();
-        stemLp[i].cutoffFrequency = 22000f;
-        stemTrim[i] = Db(STEM_TRIM_DB[i]);
-      }
-      var lg = new GameObject("Lick");
-      lg.transform.SetParent(root.transform, false);
-      lickSrc = lg.AddComponent<AudioSource>();
-      lickSrc.playOnAwake = false; lickSrc.loop = false; lickSrc.spatialBlend = 0f; lickSrc.priority = 8;
-      musicClips = new AudioClip[MusicGen.COUNT];
-#if UNITY_WEBGL && !UNITY_EDITOR
-      renderOnMain = true;
-      musicData = new float[MusicGen.COUNT][];
-#else
-      ThreadPool.QueueUserWorkItem(RenderWorker);
-#endif
-    }
-
-    void RenderWorker(object unused)
-    {
-      try
-      {
-        var r = new float[MusicGen.COUNT][];
-        for (int i = 0; i < MusicGen.COUNT; i++) r[i] = MusicGen.Render(i);
-        musicData = r;
-      }
-      catch (Exception e) { musicError = e.ToString(); }
-      musicRendered = true;
-    }
-
-    void TickMusic(float dt)
-    {
-      if (!musicPlaying) MusicSetupStep();
-      double now = AudioSettings.dspTime;
-      UpdateMusicState(now);
-      if (!musicPlaying) return;
-
-      // Low-pass by state, smoothed.
-      float lpTarget = 22000f;
-      if (curState == ST_HIDING) lpTarget = 800f;
-      else if (curState == ST_SUSP) lpTarget = 8000f * Mathf.Pow(0.25f, suspicion);
-      lpCur = Mathf.Exp(Mathf.Lerp(Mathf.Log(lpCur), Mathf.Log(lpTarget), Mathf.Min(1f, dt * 3f)));
-
-      float bus = isMuted ? 0f : master * musicVol * Db(MUSIC_DB) * DuckGain;
-      for (int i = 0; i < MusicGen.STEMS; i++)
-      {
-        float g = StemGain(i, now) * stemTrim[i];
-        if (i == 7 && curState == ST_SUSP) g *= Db(-12f + 12f * suspicion);
-        stemSrc[i].volume = Mathf.Clamp01(bus * g);
-        stemLp[i].cutoffFrequency = lpCur;
-      }
-      lickSrc.volume = isMuted ? 0f : Mathf.Clamp01(master * musicVol * Db(MUSIC_DB - 2f));
-    }
-
-    void MusicSetupStep()
-    {
-      if (musicError != null) { Debug.LogWarning("Sfx: music render failed, music disabled.\n" + musicError); musicError = null; renderIdx = int.MaxValue; return; }
-      if (renderOnMain && !musicRendered)
-      {
-        // WebGL has no threads: render one stem per frame.
-        if (renderIdx < MusicGen.COUNT) musicData[renderIdx] = MusicGen.Render(renderIdx);
-        renderIdx++;
-        if (renderIdx >= MusicGen.COUNT) musicRendered = true;
-        return;
-      }
-      if (!musicRendered || musicData == null) return;
-      if (clipsMade < MusicGen.COUNT)
-      {
-        // One clip per frame keeps the main-thread upload hitch small.
-        float[] d = musicData[clipsMade];
-        AudioClip c = AudioClip.Create("music_" + clipsMade, d.Length, 1, MusicGen.MR, false);
-        c.SetData(d, 0);
-        musicClips[clipsMade] = c;
-        musicData[clipsMade] = null;
-        clipsMade++;
-        return;
-      }
-      musicData = null;
-      for (int i = 0; i < MusicGen.STEMS; i++) stemSrc[i].clip = musicClips[i];
-      lickSrc.clip = musicClips[MusicGen.LICK];
-      dspStart = AudioSettings.dspTime + 0.2;
-      for (int i = 0; i < MusicGen.STEMS; i++) stemSrc[i].PlayScheduled(dspStart);
-      musicPlaying = true;
-      curState = -1;                       // apply the requested state from silence
-      for (int i = 0; i < MusicGen.STEMS; i++) { gFrom[i] = 0f; gTo[i] = 0f; gT0[i] = 0; gDur[i] = 1f; }
-    }
-
-    double NextGrid(double dsp, double grid)
-    {
-      if (!musicPlaying) return dsp;
-      double k = Math.Ceiling((dsp - dspStart) / grid - 1e-6);
-      if (k < 0) k = 0;
-      return dspStart + k * grid;
-    }
-
-    float StemGain(int i, double now)
-    {
-      float u = gDur[i] <= 0f ? 1f : Mathf.Clamp01((float)((now - gT0[i]) / gDur[i]));
-      return gFrom[i] + (gTo[i] - gFrom[i]) * u;
-    }
-
-    void UpdateMusicState(double now)
-    {
-      if (!musicPlaying) { curState = -1; pendState = -1; if (reqState == ST_LOST) reqState = ST_ROAM; return; }
-      if (pendState >= 0 && now >= pendAt) { ApplyState(pendState, pendFade, now); pendState = -1; }
-      if (curState == ST_LOST && reqState == ST_LOST && now >= stateSince + MusicGen.BAR) reqState = ST_ROAM;
-
-      int want = reqState;
-      if (want == curState) { if (pendState >= 0) CancelPending(); return; }
-      if (pendState == want) return;
-      if (pendState >= 0) CancelPending();
-
-      bool up = curState < 0 || curState == ST_LOST || want == ST_HIDING || want == ST_SILENT || RANK[want] > RANK[curState];
-      if (want == ST_LOST)
-      {
-        pendAt = NextGrid(now, MusicGen.BAR);
-        pendFade = 1f;
-        lickSrc.PlayScheduled(pendAt);
-      }
-      else if (up)
-      {
-        pendAt = curState < 0 ? now : NextGrid(now, MusicGen.BEAT);
-        pendFade = curState < 0 ? 1f : FADE_UP;
-      }
-      else
-      {
-        pendAt = NextGrid(Math.Max(now, stateSince + HOLD_BEFORE_DROP), MusicGen.BAR);
-        pendFade = FADE_DOWN;
-      }
-      pendState = want;
-    }
-
-    void CancelPending()
-    {
-      if (pendState == ST_LOST && lickSrc != null) lickSrc.Stop();
-      pendState = -1;
-    }
-
-    void ApplyState(int st, float fade, double now)
-    {
-      float[] db = STATE_DB[st];
-      for (int i = 0; i < MusicGen.STEMS; i++)
-      {
-        gFrom[i] = StemGain(i, now);
-        gTo[i] = db[i] <= X ? 0f : Db(db[i]);
-        gT0[i] = now;
-        gDur[i] = fade;
-      }
-      curState = st;
-      stateSince = now;
+      if (limiter != null || now < nextListenerScan) return;
+      nextListenerScan = now + 1f;
+      AudioListener l = UnityEngine.Object.FindAnyObjectByType<AudioListener>();
+      if (l == null) return;
+      limiter = l.GetComponent<SnowLimiter>();
+      if (limiter == null) limiter = l.gameObject.AddComponent<SnowLimiter>();
     }
 
     // ------------------------------------------------------------------ synthesis helpers
 
-    struct BQ
-    {
-      float b0, b1, b2, a1, a2, x1, x2, y1, y2;
-
-      /// <summary>RBJ biquad at 44.1 kHz. type 0 low-pass, 1 high-pass, 2 band-pass (constant peak). Keeps state.</summary>
-      public void Set(int type, float f, float q) { SetR(type, f, q, RATE); }
-
-      /// <summary>RBJ biquad at a given sample rate.</summary>
-      public void SetR(int type, float f, float q, int rate)
-      {
-        f = Mathf.Clamp(f, 20f, rate * 0.45f);
-        float w = TWO_PI * f / rate, cs = Mathf.Cos(w), al = Mathf.Sin(w) / (2f * q), a0 = 1f + al;
-        if (type == 0) { b0 = (1f - cs) * 0.5f / a0; b1 = (1f - cs) / a0; b2 = b0; }
-        else if (type == 1) { b0 = (1f + cs) * 0.5f / a0; b1 = -(1f + cs) / a0; b2 = b0; }
-        else { b0 = al / a0; b1 = 0f; b2 = -al / a0; }
-        a1 = -2f * cs / a0; a2 = (1f - al) / a0;
-      }
-
-      public float Run(float x)
-      {
-        float y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-        x2 = x1; x1 = x; y2 = y1; y1 = y;
-        return y;
-      }
-    }
-
-    static uint Seed(uint x) { x ^= 0x9E3779B9u; x *= 2654435761u; x ^= x >> 15; return x | 1u; }
-    static float N(ref uint s) { s = s * 1664525u + 1013904223u; return (s >> 8) / 16777216f * 2f - 1f; }
     static float K(float tau) { return Mathf.Exp(-1f / (tau * RATE)); }
     static float[] Buf(float sec) { return new float[Mathf.Max(1, (int)(sec * RATE))]; }
 
@@ -1033,15 +899,6 @@ namespace Snow
       for (int i = 0; i < d.Length; i++) d[i] = b.Run(d[i]);
     }
 
-    /// <summary>Crossfades the extra tail (src.Length - n samples) into the head so the n-sample result loops seamlessly.</summary>
-    static float[] MakeLoop(float[] src, int n)
-    {
-      int x = src.Length - n;
-      var o = new float[n];
-      for (int i = 0; i < n; i++) o[i] = src[i];
-      for (int i = 0; i < x; i++) { float w = i / (float)x; o[i] = src[i] * w + src[n + i] * (1f - w); }
-      return o;
-    }
 
     /// <summary>Early reflections (multi-tap) plus a damped feedback comb for the room tail.</summary>
     static void Tail(float[] d, float[] tapS, float[] tapG, float combS, float fb, float combMix, float damp)
@@ -1065,15 +922,6 @@ namespace Snow
         buf[i] = dry[i] + wet;
         d[i] += wet * combMix;
       }
-    }
-
-    static void Normalize(float[] d, float peak)
-    {
-      float m = 0f;
-      for (int i = 0; i < d.Length; i++) { float a = Math.Abs(d[i]); if (a > m) m = a; }
-      if (m < 1e-6f) return;
-      float g = peak / m;
-      for (int i = 0; i < d.Length; i++) d[i] *= g;
     }
 
     /// <summary>tanh soft-clip master with a 10 ms end fade so no clip ends on a click.</summary>
@@ -1808,387 +1656,5 @@ namespace Snow
       Master(d, 1.2f);
       return d;
     }
-
-    // ------------------------------------------------------------------ music synthesis (worker thread; pure math, no Unity API)
-
-    /// <summary>
-    /// Code-made surf-pop stems: 120 BPM, E, 8 bars (16 s) at 32 kHz mono. Roam stems use I-bVII-IV-I (E D A E),
-    /// chase/known stems the minor Em C D B; the tension stem is an E pedal so it sits over both.
-    /// Notes ring past the loop end wrap to the start, so every stem loops seamlessly.
-    /// </summary>
-    static class MusicGen
-    {
-      public const int MR = 32000, L = 512000, STEMS = 11, LICK = 11, COUNT = 12, LICK_LEN = 80000;
-      public const double BEAT = 0.5, BAR = 2.0;
-      const float BT = 0.5f, BR = 2f;
-
-      static readonly float[] SINT = MakeSin();
-      static readonly int[][] MAJ = { new[] { 64, 68, 71 }, new[] { 62, 66, 69 }, new[] { 61, 64, 69 }, new[] { 64, 68, 71 } };
-      static readonly int[][] MIN = { new[] { 64, 67, 71 }, new[] { 60, 64, 67 }, new[] { 62, 66, 69 }, new[] { 63, 66, 71 } };
-      static readonly int[] MAJ_ROOT = { 52, 50, 45, 52 }, MIN_ROOT = { 52, 48, 50, 47 };
-      // Lead (S4), bars 1-4: the Snowcap jingle B-E-G#-B and answers. { start beat, length beats, midi }
-      static readonly float[][] LEAD =
-      {
-        new[] { 0f, 0.5f, 71 }, new[] { 0.5f, 0.5f, 76 }, new[] { 1f, 0.5f, 80 }, new[] { 1.5f, 1.5f, 83 }, new[] { 3f, 0.5f, 80 }, new[] { 3.5f, 0.5f, 78 },
-        new[] { 4f, 1f, 78 }, new[] { 5f, 0.5f, 76 }, new[] { 5.5f, 0.5f, 78 }, new[] { 6f, 1.5f, 81 }, new[] { 7.5f, 0.5f, 78 },
-        new[] { 8f, 1f, 76 }, new[] { 9f, 0.5f, 73 }, new[] { 9.5f, 0.5f, 76 }, new[] { 10f, 1f, 81 }, new[] { 11f, 0.5f, 80 }, new[] { 11.5f, 0.5f, 78 },
-        new[] { 12f, 0.5f, 76 }, new[] { 12.5f, 0.5f, 71 }, new[] { 13f, 0.5f, 76 }, new[] { 13.5f, 0.5f, 80 }, new[] { 14f, 2f, 83 },
-      };
-      // Chase lead (S7): the jingle in minor, one note per beat, tremolo-picked.
-      static readonly int[][] CHASE = { new[] { 71, 76, 79, 83 }, new[] { 72, 76, 79, 76 }, new[] { 74, 78, 81, 78 }, new[] { 71, 75, 78, 83 } };
-
-      static float[] MakeSin()
-      {
-        var t = new float[4098];
-        for (int i = 0; i < t.Length; i++) t[i] = (float)Math.Sin(i * 2.0 * Math.PI / 4096.0);
-        return t;
-      }
-
-      static float Sn(float ph)
-      {
-        float x = ph * 4096f;
-        int i = (int)x;
-        if (i < 0) i = 0; else if (i > 4095) i = 4095;
-        float f = x - i;
-        return SINT[i] + (SINT[i + 1] - SINT[i]) * f;
-      }
-
-      static float Mf(float m) { return 440f * (float)Math.Pow(2.0, (m - 69.0) / 12.0); }
-
-      /// <summary>Adds v at sample j; loop-length buffers wrap, others drop past the end.</summary>
-      static void W(float[] d, int j, float v)
-      {
-        int n = d.Length;
-        if (j >= n) { if (n != L) return; j -= n; if (j >= n) return; }
-        d[j] += v;
-      }
-
-      public static float[] Render(int stem)
-      {
-        var d = new float[stem == LICK ? LICK_LEN : L];
-        uint s = Seed(5000u + (uint)stem * 7919u);
-        switch (stem)
-        {
-          case 0: Bed(d, MAJ, MAJ_ROOT); break;
-          case 1: Bed(d, MIN, MIN_ROOT); break;
-          case 2: Walk(d, MAJ_ROOT); break;
-          case 3: Walk(d, MIN_ROOT); break;
-          case 4: Drive(d); break;
-          case 5: KitLite(d, ref s); break;
-          case 6: Lead(d); break;
-          case 7: Tension(d); break;
-          case 8: KitFull(d, ref s); break;
-          case 9: Chase(d); break;
-          case 10: Heavy(d, ref s); break;
-          default: Lick(d); break;
-        }
-        Normalize(d, 0.9f);
-        return d;
-      }
-
-      // --- instruments
-
-      /// <summary>Additive pluck: harm partials, upper ones decay faster. trem = tremolo depth at 7 Hz (surf amp).</summary>
-      static void Pluck(float[] d, float t0, float midi, float dur, float amp, float tau, int harm, float bright, float trem)
-      {
-        float f = Mf(midi);
-        int s0 = (int)(t0 * MR), n = (int)(dur * MR);
-        int H = harm;
-        while (H > 1 && f * H > MR * 0.45f) H--;
-        var e = new float[H];
-        var k = new float[H];
-        float g = 1f;
-        for (int h = 0; h < H; h++)
-        {
-          e[h] = amp * g;
-          g *= bright;
-          k[h] = (float)Math.Exp(-1.0 / (tau / (1f + h * 0.7f) * MR));
-        }
-        int atk = MR / 500, rel = Math.Min(n / 2, MR / 100);
-        float ph = 0f, inc = f / MR;
-        for (int i = 0; i < n; i++)
-        {
-          float x = 0f;
-          for (int h = 0; h < H; h++) { float p = ph * (h + 1); p -= (int)p; x += Sn(p) * e[h]; e[h] *= k[h]; }
-          if (i < atk) x *= i / (float)atk;
-          int r = n - i;
-          if (r < rel) x *= r / (float)rel;
-          if (trem > 0f) { float tp = i * (7f / MR); tp -= (int)tp; x *= 1f - trem * (0.5f + 0.5f * Sn(tp)); }
-          W(d, s0 + i, x);
-          ph += inc; if (ph >= 1f) ph -= 1f;
-        }
-      }
-
-      /// <summary>Drawbar organ (1, 2, 3, 4 harmonics) with a 5.5 Hz rotary tremolo; releases past dur.</summary>
-      static void Organ(float[] d, float t0, float midi, float dur, float amp, float atkS, float relS)
-      {
-        float f = Mf(midi);
-        int s0 = (int)(t0 * MR), hold = (int)(dur * MR), rel = Math.Max(1, (int)(relS * MR)), n = hold + rel, atk = Math.Max(1, (int)(atkS * MR));
-        float ph = 0f, inc = f / MR;
-        for (int i = 0; i < n; i++)
-        {
-          float p2 = ph * 2f; p2 -= (int)p2;
-          float p3 = ph * 3f; p3 -= (int)p3;
-          float p4 = ph * 4f; p4 -= (int)p4;
-          float x = Sn(ph) + Sn(p2) * 0.5f + Sn(p3) * 0.25f + Sn(p4) * 0.12f;
-          float env = i < atk ? i / (float)atk : 1f;
-          if (i >= hold) env *= 1f - (i - hold) / (float)rel;
-          float tp = i * (5.5f / MR); tp -= (int)tp;
-          env *= 0.88f + 0.12f * Sn(tp);
-          W(d, s0 + i, x * amp * env);
-          ph += inc; if (ph >= 1f) ph -= 1f;
-        }
-      }
-
-      static void Kick(float[] d, float t0, float amp, float f0, float f1, float tau)
-      {
-        int s0 = (int)(t0 * MR), n = (int)(tau * 6f * MR);
-        float ph = 0f, sw = 1f, sk = (float)Math.Exp(-1.0 / (0.03 * MR)), e = amp, k = (float)Math.Exp(-1.0 / (tau * MR));
-        for (int i = 0; i < n; i++)
-        {
-          float f = f1 + (f0 - f1) * sw; sw *= sk;
-          ph += f / MR; if (ph >= 1f) ph -= 1f;
-          float a = i < 64 ? i / 64f : 1f;
-          W(d, s0 + i, Sn(ph) * e * a);
-          e *= k;
-        }
-      }
-
-      static void NoiseHit(float[] d, float t0, int type, float f, float q, float amp, float atkS, float tau, ref uint s)
-      {
-        int s0 = (int)(t0 * MR), n = (int)(tau * 6f * MR), atk = Math.Max(1, (int)(atkS * MR));
-        var b = new BQ(); b.SetR(type, f, q, MR);
-        float e = amp, k = (float)Math.Exp(-1.0 / (tau * MR));
-        for (int i = 0; i < n; i++)
-        {
-          float a = i < atk ? i / (float)atk : 1f;
-          W(d, s0 + i, b.Run(N(ref s)) * e * a);
-          e *= k;
-        }
-      }
-
-      static void Hat(float[] d, float t0, float amp, ref uint s) { NoiseHit(d, t0, 1, 7000f, 0.7f, amp, 0.0005f, 0.025f, ref s); }
-      static void Shaker(float[] d, float t0, float amp, ref uint s) { NoiseHit(d, t0, 1, 5000f, 0.7f, amp, 0.008f, 0.03f, ref s); }
-
-      static void Snare(float[] d, float t0, float amp, ref uint s)
-      {
-        NoiseHit(d, t0, 1, 1500f, 0.7f, amp, 0.0005f, 0.09f, ref s);
-        Kick(d, t0, amp * 0.6f, 230f, 190f, 0.05f);
-      }
-
-      static void Rim(float[] d, float t0, float amp, ref uint s)
-      {
-        Kick(d, t0, amp * 0.6f, 1750f, 1700f, 0.012f);
-        NoiseHit(d, t0, 2, 2200f, 2f, amp * 1.5f, 0.0005f, 0.008f, ref s);
-      }
-
-      static void Shout(float[] d, float t0, float amp, ref uint s)
-      {
-        uint s2 = s;
-        NoiseHit(d, t0, 2, 700f, 4f, amp * 3f, 0.015f, 0.1f, ref s);
-        NoiseHit(d, t0, 2, 1150f, 5f, amp * 2.5f, 0.015f, 0.1f, ref s2);
-      }
-
-      /// <summary>Fuzz power chord: root + fifth + octave saws through tanh, low-passed at 2.5 kHz.</summary>
-      static void Fuzz(float[] d, float t0, float midi, float dur, float amp)
-      {
-        int s0 = (int)(t0 * MR), n = (int)(dur * MR), atk = MR / 300, rel = MR / 60;
-        float i1 = Mf(midi) / MR, i2 = Mf(midi + 7) / MR, i3 = Mf(midi + 12) / MR;
-        float p1 = 0f, p2 = 0f, p3 = 0f, lp = 0f, c = 1f - (float)Math.Exp(-2.0 * Math.PI * 2500.0 / MR);
-        float e = 1f, k = (float)Math.Exp(-1.0 / (0.6 * MR));
-        for (int i = 0; i < n; i++)
-        {
-          float x = (2f * p1 - 1f) + (2f * p2 - 1f) * 0.8f + (2f * p3 - 1f) * 0.5f;
-          float y = (float)Math.Tanh(x * 2.5f);
-          lp += (y - lp) * c;
-          float a = e;
-          if (i < atk) a *= i / (float)atk;
-          int r = n - i;
-          if (r < rel) a *= r / (float)rel;
-          W(d, s0 + i, lp * amp * a);
-          e *= k;
-          p1 += i1; if (p1 >= 1f) p1 -= 1f;
-          p2 += i2; if (p2 >= 1f) p2 -= 1f;
-          p3 += i3; if (p3 >= 1f) p3 -= 1f;
-        }
-      }
-
-      /// <summary>Circular feedback echo (spring/slapback) on a loop buffer; two passes settle the wrap.</summary>
-      static void Echo(float[] d, float delayS, float fb, float mix)
-      {
-        int D = Math.Max(1, (int)(delayS * MR));
-        var y = new float[L];
-        for (int pass = 0; pass < 2; pass++)
-          for (int i = 0; i < L; i++) { int j = i - D; if (j < 0) j += L; y[i] = d[i] + fb * y[j]; }
-        for (int i = 0; i < L; i++) d[i] += (y[i] - d[i]) * mix;
-      }
-
-      /// <summary>Low-pass a loop buffer; the filter is warmed on the loop's tail so the wrap has no step.</summary>
-      static void LowPassLoop(float[] d, float f)
-      {
-        var b = new BQ(); b.SetR(0, f, 0.7f, MR);
-        for (int i = L - 4000; i < L; i++) b.Run(d[i]);
-        for (int i = 0; i < L; i++) d[i] = b.Run(d[i]);
-      }
-
-      // --- stems
-
-      /// <summary>S1: organ chords on every bar plus offbeat uke-style plucks.</summary>
-      static void Bed(float[] d, int[][] ch, int[] roots)
-      {
-        for (int b = 0; b < 8; b++)
-        {
-          float t = b * BR;
-          int[] c = ch[b & 3];
-          for (int v = 0; v < c.Length; v++) Organ(d, t, c[v], BR, 0.22f, 0.04f, 0.12f);
-          Organ(d, t, roots[b & 3], BR, 0.15f, 0.04f, 0.12f);
-          for (int o = 0; o < 2; o++)
-          {
-            float ot = t + (o == 0 ? 1.5f : 3.5f) * BT;
-            for (int v = 0; v < c.Length; v++) Pluck(d, ot + v * 0.012f, c[v] + 12, 0.3f, 0.2f, 0.12f, 4, 0.5f, 0f);
-          }
-        }
-      }
-
-      /// <summary>S2 walking bass: root, fifth, octave, chromatic approach to the next root.</summary>
-      static void Walk(float[] d, int[] roots)
-      {
-        for (int b = 0; b < 8; b++)
-        {
-          int r = roots[b & 3] - 12, nx = roots[(b + 1) & 3] - 12;
-          int ap = nx == r ? r + 10 : nx - 1;
-          int[] notes = { r, r + 7, r + 12, ap };
-          for (int q = 0; q < 4; q++) Pluck(d, b * BR + q * BT, notes[q], 0.48f, 0.9f, 0.35f, 3, 0.35f, 0f);
-        }
-      }
-
-      /// <summary>S2 driving bass (from 1 star): minor roots in 8ths with an octave/fifth kick at the end of the bar.</summary>
-      static void Drive(float[] d)
-      {
-        for (int b = 0; b < 8; b++)
-        {
-          int r = MIN_ROOT[b & 3] - 12;
-          for (int e = 0; e < 8; e++)
-          {
-            int m = e == 6 ? r + 12 : e == 7 ? r + 7 : r;
-            Pluck(d, b * BR + e * 0.25f, m, 0.24f, e % 2 == 0 ? 0.9f : 0.75f, 0.12f, 3, 0.4f, 0f);
-          }
-        }
-      }
-
-      /// <summary>S3 kit-lite: shaker 16ths, rim on 2 and 4, soft kick on 1 and 3.</summary>
-      static void KitLite(float[] d, ref uint s)
-      {
-        for (int b = 0; b < 8; b++)
-          for (int x = 0; x < 16; x++)
-          {
-            float t = b * BR + x * 0.125f;
-            Shaker(d, t, x % 2 == 0 ? 0.3f : 0.18f, ref s);
-            if (x == 4 || x == 12) Rim(d, t, 0.5f, ref s);
-            if (x == 0 || x == 8) Kick(d, t, 0.6f, 100f, 45f, 0.12f);
-          }
-      }
-
-      /// <summary>S4 surf lead: the jingle melody in bars 1-4 (bars 5-8 rest), tremolo, slapback and spring echo.</summary>
-      static void Lead(float[] d)
-      {
-        for (int i = 0; i < LEAD.Length; i++)
-        {
-          float st = LEAD[i][0], len = LEAD[i][1], m = LEAD[i][2];
-          Pluck(d, st * BT, m, len * BT + 0.15f, 0.7f, 0.5f + len * 0.2f, 6, 0.6f, 0.25f);
-        }
-        Echo(d, 0.375f, 0.3f, 0.35f);
-        Echo(d, 0.033f, 0.45f, 0.15f);
-      }
-
-      /// <summary>S5 tension: muted E/B chug in 8ths (low-passed) plus a low lub-dub pulse every 2 beats. E pedal fits both keys.</summary>
-      static void Tension(float[] d)
-      {
-        for (int b = 0; b < 8; b++)
-          for (int e = 0; e < 8; e++)
-          {
-            float t = b * BR + e * 0.25f;
-            Pluck(d, t, 40, 0.2f, 0.7f, 0.07f, 4, 0.5f, 0f);
-            Pluck(d, t, 47, 0.2f, 0.45f, 0.07f, 4, 0.5f, 0f);
-          }
-        LowPassLoop(d, 900f);
-        for (int q = 0; q < 16; q++)
-        {
-          float t = q * 2f * BT;
-          Kick(d, t, 0.5f, 110f, 82f, 0.12f);
-          Kick(d, t + 0.18f, 0.3f, 110f, 82f, 0.1f);
-        }
-      }
-
-      /// <summary>S6 kit-full: kick 1, the and-of-2 and 3, snare 2 and 4, double-time hats, tom fill in bar 8.</summary>
-      static void KitFull(float[] d, ref uint s)
-      {
-        float[] toms = { 196f, 175f, 147f, 131f, 117f, 110f, 98f, 87f };
-        for (int b = 0; b < 8; b++)
-          for (int x = 0; x < 16; x++)
-          {
-            float t = b * BR + x * 0.125f;
-            bool fill = b == 7 && x >= 8;
-            if (fill) Kick(d, t, 0.7f, toms[x - 8] * 1.4f, toms[x - 8], 0.2f);
-            else Hat(d, t, x % 2 == 0 ? 0.35f : 0.2f, ref s);
-            if (x == 0 || x == 6 || x == 8) Kick(d, t, 0.9f, 130f, 45f, 0.15f);
-            if ((x == 4 || x == 12) && !(fill && x == 12)) Snare(d, t, 0.8f, ref s);
-          }
-      }
-
-      /// <summary>S7 chase lead: tremolo-picked minor jingle (32nds) plus organ stabs.</summary>
-      static void Chase(float[] d)
-      {
-        for (int b = 0; b < 8; b++)
-        {
-          float t = b * BR;
-          int[] pat = CHASE[b & 3];
-          for (int q = 0; q < 4; q++)
-            for (int p = 0; p < 8; p++)
-              Pluck(d, t + q * BT + p * 0.0625f, pat[q], 0.09f, p % 2 == 0 ? 0.6f : 0.45f, 0.08f, 5, 0.6f, 0f);
-          int[] c = MIN[b & 3];
-          for (int v = 0; v < c.Length; v++)
-          {
-            Organ(d, t, c[v], 0.15f, 0.18f, 0.005f, 0.06f);
-            Organ(d, t + 2.5f * BT, c[v], 0.12f, 0.15f, 0.005f, 0.06f);
-          }
-        }
-        Echo(d, 0.375f, 0.25f, 0.25f);
-      }
-
-      /// <summary>S8 heavy (3 stars): fuzz power chords in 8ths, a boom on every downbeat, gang "hey" shouts.</summary>
-      static void Heavy(float[] d, ref uint s)
-      {
-        for (int b = 0; b < 8; b++)
-        {
-          float t = b * BR;
-          int r = MIN_ROOT[b & 3];
-          for (int e = 0; e < 8; e++) Fuzz(d, t + e * 0.25f, r, 0.22f, 0.5f);
-          Kick(d, t, 1f, 90f, 45f, 0.45f);
-          if ((b & 1) == 1) { Shout(d, t + 3f * BT, 0.9f, ref s); Shout(d, t + 3.5f * BT, 0.7f, ref s); }
-        }
-      }
-
-      /// <summary>"Lost them" resolve lick: E-G#-B-E pluck run into a ringing E major chord (2.5 s, one-shot).</summary>
-      static void Lick(float[] d)
-      {
-        int[] run = { 76, 80, 83, 88 };
-        for (int i = 0; i < run.Length; i++) Pluck(d, i * 0.125f, run[i], 0.6f, 0.7f, 0.5f, 6, 0.6f, 0.15f);
-        int[] c = MAJ[0];
-        for (int v = 0; v < c.Length; v++)
-        {
-          Organ(d, 0.5f, c[v], 1.3f, 0.2f, 0.03f, 0.5f);
-          Pluck(d, 0.5f + v * 0.015f, c[v] + 12, 1.5f, 0.35f, 0.6f, 5, 0.55f, 0.2f);
-        }
-        Organ(d, 0.5f, MAJ_ROOT[0], 1.3f, 0.15f, 0.03f, 0.5f);
-      }
-    }
-  }
-
-  /// <summary>Hidden per-frame driver for Sfx (loops, siren distance filter, music state and stem gains). Added by Sfx itself.</summary>
-  sealed class SfxDriver : MonoBehaviour
-  {
-    internal Sfx owner;
-    void Update() { if (owner != null) owner.Tick(); }
   }
 }
