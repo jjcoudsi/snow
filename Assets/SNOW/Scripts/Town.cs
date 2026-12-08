@@ -123,6 +123,7 @@ namespace Snow
       Car(new Vector3(RX[1] - 5.2f, 0, RZ[1] + 12), -90, carCols[4]);
       Car(new Vector3(RX[3] + 25, 0, RZ[3] - 5.2f), 180, carCols[5]);
       foreach (float x in RX) foreach (float z in RZ) Lamp(new Vector3(x + ROAD / 2 + 0.8f, 0, z + ROAD / 2 + 0.8f));
+      StreetFurniture();
 
       // sidewalk corners the police walk between
       foreach (float x in RX) foreach (float z in RZ)
@@ -144,6 +145,25 @@ namespace Snow
       g.SetParent(root, false);
       g.localPosition = new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2);
       g.localRotation = Quaternion.Euler(0, south ? 0 : 180, 0);
+      float doorZ = south ? z1 + 2.6f : z0 - 2.6f;
+      var built = new Building { def = d, footprint = Rect.MinMaxRect(x0, z0, x1, z1), door = new Vector3((x0 + x1) / 2, 0, doorZ), outward = south ? 1 : -1, root = g };
+      // Blender model (27.6 x 18.6 m, front +Z = g's front); the primitive version below is the fallback
+      var art = SnowArt.Spawn("Bld_" + d.id, g, Vector3.zero);
+      if (art != null)
+      {
+        Vector3 signPos = new Vector3(0, d.h - 1.3f, hz + 0.25f);
+        var board = SnowArt.Find(art, "SignBoard");
+        var br = board != null ? board.GetComponent<Renderer>() : null;
+        if (br != null)
+        {
+          // text sign just in front of the model's board (g is turned 0/180, so the AABB maps cleanly)
+          Vector3 c = g.InverseTransformPoint(br.bounds.center);
+          signPos = new Vector3(c.x, c.y, c.z + br.bounds.extents.z + 0.12f);
+        }
+        Shapes.Sign(g, d.label, d.signBg, d.signFg, 9, 2.2f, signPos);
+        Collider(g, new Vector3(0, d.h / 2, 0), new Vector3(w, d.h, dep));
+        return built;
+      }
       Shapes.RBox(g, w, d.h, dep, 0.6f, d.wall, Vector3.zero);
       Shapes.RBox(g, w + 0.3f, 0.9f, dep + 0.3f, 0.3f, Shade(d.wall, -40), Vector3.zero);
       Shapes.RBox(g, w + 0.6f, 0.6f, dep + 0.6f, 0.28f, d.trim, new Vector3(0, d.h - 0.15f, 0));
@@ -193,9 +213,7 @@ namespace Snow
       }
       Shapes.Sign(g, d.label, d.signBg, d.signFg, 9, 2.2f, new Vector3(0, d.h - 1.3f, hz + 0.25f));
       Collider(g, new Vector3(0, d.h / 2, 0), new Vector3(w, d.h, dep));
-
-      float doorZ = south ? z1 + 2.6f : z0 - 2.6f;
-      return new Building { def = d, footprint = Rect.MinMaxRect(x0, z0, x1, z1), door = new Vector3((x0 + x1) / 2, 0, doorZ), outward = south ? 1 : -1, root = g };
+      return built;
     }
 
     static void Window(Transform g, Vector3 pos, float ry, string trim)
@@ -216,6 +234,21 @@ namespace Snow
     void Palm(Vector3 pos, int v)
     {
       var g = new GameObject("palm").transform; g.SetParent(root, false); g.localPosition = pos;
+      var art = SnowArt.Spawn("Prop_Palm", g, Vector3.zero, v * 72f, 0.9f + v * 0.05f);
+      if (art != null)
+      {
+        Collider(g, new Vector3(0, 3, 0), new Vector3(0.8f, 6, 0.8f));
+        var cr = SnowArt.Find(art, "Crown");
+        if (cr != null)
+        {
+          // sway pivot at the trunk top, so SnowGame's localRotation sway keeps the Crown's import rotation
+          var pivot = new GameObject("crown sway").transform;
+          pivot.SetParent(cr.parent, false); pivot.position = cr.position; pivot.rotation = cr.parent.rotation;
+          cr.SetParent(pivot, true);
+          palms.Add(pivot);
+        }
+        return;
+      }
       float px = 0, py = 0, lean = 0.08f + v * 0.03f;
       for (int k = 0; k < 8; k++)
       {
@@ -239,6 +272,7 @@ namespace Snow
     void Fountain(Vector3 pos)
     {
       var g = new GameObject("fountain").transform; g.SetParent(root, false); g.localPosition = pos;
+      if (SnowArt.Spawn("Prop_Fountain", g, Vector3.zero) != null) { Collider(g, new Vector3(0, 1, 0), new Vector3(4.4f, 2, 4.4f)); return; }
       Shapes.Cyl(g, 2.3f, 0.8f, "#d8d2c4", new Vector3(0, 0.4f, 0));
       Shapes.Cyl(g, 1.9f, 0.1f, "#5fd0e0", new Vector3(0, 0.82f, 0));
       Shapes.Cyl(g, 0.35f, 1.6f, "#d8d2c4", new Vector3(0, 1.4f, 0));
@@ -250,6 +284,8 @@ namespace Snow
     void BeachHut(Vector3 pos)
     {
       var g = new GameObject("hut").transform; g.SetParent(root, false); g.localPosition = pos;
+      // front faces the town (-z), where players arrive from
+      if (SnowArt.Spawn("Prop_Hut", g, Vector3.zero, 180) != null) { Collider(g, new Vector3(0, 1.5f, 0), new Vector3(3.2f, 3, 2.6f)); return; }
       Shapes.RBox(g, 3.2f, 2.6f, 2.6f, 0.25f, "#ffe2a8", Vector3.zero);
       var roof = Shapes.Cone(g, 2.6f, 1.6f, "#ff8a5c", new Vector3(0, 2.5f, 0), 4);
       roof.transform.localRotation = Quaternion.Euler(0, 45, 0);
@@ -269,6 +305,9 @@ namespace Snow
     void Car(Vector3 pos, float rot, string color)
     {
       var g = new GameObject("car").transform; g.SetParent(root, false); g.localPosition = pos; g.localRotation = Quaternion.Euler(0, rot, 0);
+      // the model faces +Z, these cars face +X: 90 degrees of yaw; Body's SNX_shirt is the paint
+      var paint = new Dictionary<string, string>(); paint["shirt"] = color;
+      if (SnowArt.Spawn("Prop_Car", g, Vector3.zero, 90, 1, true, paint) != null) { Collider(g, new Vector3(0, 0.8f, 0), new Vector3(4.4f, 1.6f, 2.2f)); return; }
       Shapes.RBox(g, 4.2f, 1, 2, 0.45f, color, new Vector3(0, 0.45f, 0), 0.6f, 0.2f);
       Shapes.RBox(g, 2.4f, 0.9f, 1.8f, 0.4f, "#bfe7ff", new Vector3(-0.2f, 1.3f, 0), 0.9f);
       foreach (var w in new[] { new Vector2(-1.3f, 1), new Vector2(1.3f, 1), new Vector2(-1.3f, -1), new Vector2(1.3f, -1) })
@@ -281,6 +320,7 @@ namespace Snow
     void Lamp(Vector3 pos)
     {
       var g = new GameObject("lamp").transform; g.SetParent(root, false); g.localPosition = pos;
+      if (SnowArt.Spawn("Prop_Lamp", g, Vector3.zero) != null) { Collider(g, new Vector3(0, 2.5f, 0), new Vector3(0.4f, 5, 0.4f)); return; }
       Shapes.Cyl(g, 0.12f, 5, "#55606e", new Vector3(0, 2.5f, 0));
       Shapes.Sphere(g, 0.35f, "#fff6d0", new Vector3(0, 5.1f, 0));
       Collider(g, new Vector3(0, 2.5f, 0), new Vector3(0.4f, 5, 0.4f));
@@ -290,6 +330,8 @@ namespace Snow
     public static Transform VendingMachine(Transform parent)
     {
       var g = new GameObject("snowcap machine").transform; g.SetParent(parent, false);
+      // the primitive machine already stands on its base (y 0..2.2), as does the model: no offset needed
+      if (SnowArt.Spawn("Prop_VendingMachine", g, Vector3.zero) != null) { Collider(g, new Vector3(0, 1.1f, 0), new Vector3(1.3f, 2.2f, 0.9f)); return g; }
       Shapes.RBox(g, 1.3f, 2.2f, 0.9f, 0.18f, "#2f7fe0", Vector3.zero, 0.5f);
       Shapes.RBoxMat(g, 1, 1.2f, 0.1f, 0.05f, Shapes.Mat("#dff4ff", 0.8f, 0, "#4aa8ff", 0.6f), new Vector3(0, 0.85f, 0.45f));
       for (int k = 0; k < 3; k++) Shapes.Cyl(g, 0.12f, 0.3f, k == 1 ? "#ff6fa8" : "#cfe0ef", new Vector3(-0.3f + k * 0.3f, 1.55f, 0.52f));
@@ -302,6 +344,27 @@ namespace Snow
     public static Transform SixPack(Transform parent, int specials)
     {
       var g = new GameObject("six-pack").transform; g.SetParent(parent, false);
+      // the primitive pack already sits on y = 0 (carrier base), like the model: no offset needed
+      var art = SnowArt.Spawn("Prop_SixPack", g, Vector3.zero);
+      if (art != null)
+      {
+        if (specials > 0)
+        {
+          Color lid = Shapes.Hex("#d6dde6");
+          var pink = Shapes.Mat("#ff6fa8");
+          foreach (var r in art.GetComponentsInChildren<Renderer>(true))
+          {
+            int ci = CanIndex(r.transform, art);
+            if (ci < 0 || ci >= specials) continue;
+            var sm = r.sharedMaterials;
+            bool hit = false;
+            for (int k = 0; k < sm.Length; k++)
+              if (sm[k] != null && (sm[k].name.Contains("d6dde6") || Near(sm[k].color, lid))) { sm[k] = pink; hit = true; }
+            if (hit) r.sharedMaterials = sm;
+          }
+        }
+        return g;
+      }
       Shapes.RBox(g, 0.36f, 0.06f, 0.24f, 0.02f, "#1d559c", Vector3.zero);
       for (int i = 0; i < 6; i++)
       {
@@ -311,6 +374,43 @@ namespace Snow
       }
       Shapes.RBox(g, 0.36f, 0.05f, 0.03f, 0.01f, "#1d559c", new Vector3(0, 0.2f, 0));
       return g;
+    }
+
+    /// <summary>Index n of the nearest "Can&lt;n&gt;" (or "Can&lt;n&gt;_LOD1") ancestor of t below stop, or -1.</summary>
+    static int CanIndex(Transform t, Transform stop)
+    {
+      for (; t != null && t != stop; t = t.parent)
+        if (t.name.Length >= 4 && t.name.StartsWith("Can") && char.IsDigit(t.name[3])) return t.name[3] - '0';
+      return -1;
+    }
+
+    static bool Near(Color a, Color b) { return Mathf.Abs(a.r - b.r) < 0.02f && Mathf.Abs(a.g - b.g) < 0.02f && Mathf.Abs(a.b - b.b) < 0.02f; }
+
+    /// <summary>Benches and bins in the park, hydrants at a few street corners: art only, no colliders.</summary>
+    void StreetFurniture()
+    {
+      if (SnowArt.Has("Prop_Bench"))
+      {
+        float cx = park.center.x, cz = park.center.y, y = 0.35f;
+        SnowArt.Spawn("Prop_Bench", root, new Vector3(cx + 8, y, cz + 2.4f), 180);
+        SnowArt.Spawn("Prop_Bench", root, new Vector3(cx - 8, y, cz - 2.4f), 0);
+        SnowArt.Spawn("Prop_Bench", root, new Vector3(cx + 2.4f, y, cz - 8), -90);
+        SnowArt.Spawn("Prop_Bench", root, new Vector3(cx - 2.4f, y, cz + 8), 90);
+        if (SnowArt.Has("Prop_Trash"))
+        {
+          SnowArt.Spawn("Prop_Trash", root, new Vector3(cx + 10.5f, y, cz + 2.4f), 180, 1, false);
+          SnowArt.Spawn("Prop_Trash", root, new Vector3(cx - 10.5f, y, cz - 2.4f), 0, 1, false);
+        }
+      }
+      if (SnowArt.Has("Prop_Hydrant"))
+      {
+        // (+x, -z) of a crossing: clear of the lamps (+,+), vending spots and the dealer
+        float c = ROAD / 2 + 0.8f;
+        SnowArt.Spawn("Prop_Hydrant", root, new Vector3(RX[1] + c, 0.25f, RZ[1] - c), 45, 1, false);
+        SnowArt.Spawn("Prop_Hydrant", root, new Vector3(RX[2] + c, 0.25f, RZ[3] - c), 45, 1, false);
+        SnowArt.Spawn("Prop_Hydrant", root, new Vector3(RX[3] + c, 0.25f, RZ[2] - c), 45, 1, false);
+        SnowArt.Spawn("Prop_Hydrant", root, new Vector3(RX[0] + c, 0.25f, RZ[2] - c), 45, 1, false);
+      }
     }
   }
 }
