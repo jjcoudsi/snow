@@ -23,6 +23,7 @@ namespace Snow
       var go = new GameObject("person " + o.name);
       go.transform.SetParent(parent, false);
       var p = go.AddComponent<Person>();
+      if (MakeArt(p, o)) return p;
       var body = new GameObject("body").transform; body.SetParent(go.transform, false); p.body = body;
       p.legL = Limb(body, new Vector3(-0.16f, 0.8f, 0)); Shapes.Capsule(p.legL, 0.13f, 0.5f, o.pants, new Vector3(0, -0.4f, 0));
       p.legR = Limb(body, new Vector3(0.16f, 0.8f, 0)); Shapes.Capsule(p.legR, 0.13f, 0.5f, o.pants, new Vector3(0, -0.4f, 0));
@@ -82,6 +83,63 @@ namespace Snow
       if (o.badge) Shapes.Sphere(body, 0.06f, "#ffd34d", new Vector3(-0.18f, 1.25f, 0.3f), 0.9f);
       if (o.gun) Shapes.RBox(p.armR, 0.1f, 0.12f, 0.35f, 0.03f, "#2b2b2b", new Vector3(0, -0.68f, 0.15f));
       return p;
+    }
+
+    /// <summary>Builds the person from the Blender models (Char_Base/Char_Big, Hat_*, Char_Gear). False if missing.</summary>
+    static bool MakeArt(Person p, PersonLook o)
+    {
+      string bodyName = o.big ? "Char_Big" : "Char_Base";
+      if (!SnowArt.Has(bodyName)) return false;
+      var colors = new System.Collections.Generic.Dictionary<string, string>();
+      colors["shirt"] = o.shirt; colors["pants"] = o.pants; colors["skin"] = o.skin;
+      colors["hat"] = o.hatColor ?? (o.hat == "police" ? "#1f2d50" : o.hat == "wide" ? "#d9b56a" : o.hat == "beanie" ? "#3a7bd5" : "#e04848");
+      colors["hair"] = o.hat == "bun" ? "#5a3a22" : "#2a1d14";
+      var t = p.transform;
+      var body = new GameObject("body").transform; body.SetParent(t, false); p.body = body;
+      float ax = 0.42f + (o.big ? 0.06f : 0);
+      p.legL = Limb(body, new Vector3(-0.16f * (o.big ? 1.18f : 1f), 0.8f, 0)); p.legR = Limb(body, new Vector3(0.16f * (o.big ? 1.18f : 1f), 0.8f, 0));
+      p.armL = Limb(body, new Vector3(-ax, 1.3f, 0)); p.armR = Limb(body, new Vector3(ax, 1.3f, 0));
+      var head = new GameObject("head").transform; head.SetParent(body, false); head.localPosition = new Vector3(0, 1.85f, 0); p.head = head;
+      var art = SnowArt.Spawn(bodyName, t, Vector3.zero, 0, 1, true, colors);
+      Attach(art, "Torso", body); Attach(art, "Head", head);
+      Attach(art, "LegL", p.legL); Attach(art, "LegR", p.legR); Attach(art, "ArmL", p.armL); Attach(art, "ArmR", p.armR);
+      string hat = o.hat == "cap" || o.hat == "police" || o.hat == "beanie" || o.hat == "wide" || o.hat == "bun" || o.hat == "shades" ? o.hat : "none";
+      var h = SnowArt.Spawn("Hat_" + hat, t, Vector3.zero, 0, 1, true, colors);
+      if (h != null) { Attach(h, "Hat", head); }
+      if (o.backpack || o.badge || o.gun)
+      {
+        var g = SnowArt.Spawn("Char_Gear", t, Vector3.zero, 0, 1, true, colors);
+        if (g != null)
+        {
+          if (o.backpack) Attach(g, "Backpack", body);
+          if (o.badge) { var b = Attach(g, "Badge", body); if (b != null) b.localPosition = new Vector3(-0.17f, 1.22f, 0.27f); }
+          if (o.gun)
+          {
+            var gun = Attach(g, "CopGun", p.armR);
+            if (gun != null) { gun.localPosition = new Vector3(0, -0.66f, 0.06f); gun.localRotation = Quaternion.Euler(90, 0, 0); }
+          }
+          // unused gear stays hidden
+          foreach (var n in new[] { "Backpack", "Badge", "CopGun" })
+          {
+            var left = SnowArt.Find(g, n); if (left != null && left.parent != body && left.parent != p.armR) left.gameObject.SetActive(false);
+            var l1 = SnowArt.Find(g, n + "_LOD1"); if (l1 != null && l1.parent != body && l1.parent != p.armR) l1.gameObject.SetActive(false);
+          }
+        }
+      }
+      // small face parts don't need shadows
+      return true;
+    }
+
+    /// <summary>Moves art part (and its _LOD1 twin) under limb, keeping its pose. Returns the LOD0 part.</summary>
+    static Transform Attach(Transform art, string part, Transform limb)
+    {
+      if (art == null) return null;
+      var a = SnowArt.Find(art, part);
+      var b = SnowArt.Find(art, part + "_LOD1");
+      if (a != null) a.SetParent(limb, true);
+      if (b != null) b.SetParent(limb, true);
+      if (a != null && b != null) { b.localPosition = a.localPosition; b.localRotation = a.localRotation; b.localScale = a.localScale; }
+      return a;
     }
 
     static Transform Limb(Transform parent, Vector3 pivot)

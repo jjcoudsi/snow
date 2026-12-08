@@ -28,7 +28,7 @@ namespace Snow
   public class Cop
   {
     public Vector3 pos, target, raidTo; public float yaw, hp, fireT, downT, flank, lost; public string mode = "patrol";
-    public Person model; public float fall, flinch; public bool tumbling;
+    public Person model; public float fall, flinch, flinchYaw; public bool tumbling;
   }
 
   public class Raid { public string stash; public float at; public List<Cop> squad = new List<Cop>(); }
@@ -41,5 +41,9 @@ namespace Snow
 
   public class DayStats { public int sold, earned, laundered, spent, seized, dealer; }
 
-  public class Effect { public GameObject go; public float t; public Vector3 vel; public bool physics; }
+  public class Effect
+  {
+    public GameObject go; public float t; public Vector3 vel; public bool physics;
+    public LineRenderer line; public Vector3 from, to; public float travelled;  // a moving tracer streak when line is set
+  }
 }

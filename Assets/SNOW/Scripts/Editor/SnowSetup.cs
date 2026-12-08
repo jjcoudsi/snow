@@ -26,7 +26,13 @@ namespace Snow.EditorTools
     {
       // SNOW builds its world at runtime, so a script reload mid-Play leaves it half-empty and spams errors.
       // Switch Unity's default "Recompile And Continue Playing" (0) to "Stop Playing And Recompile" (2).
-      if (EditorPrefs.GetInt("ScriptCompilationDuringPlay", 0) == 0) EditorPrefs.SetInt("ScriptCompilationDuringPlay", 2);
+      if (Application.isBatchMode) return; // CI builds: don't create assets or open scenes
+      // Only once per machine, so a later deliberate choice in Preferences sticks.
+      if (!EditorPrefs.GetBool("snow.compilePrefSet", false))
+      {
+        EditorPrefs.SetBool("snow.compilePrefSet", true);
+        if (EditorPrefs.GetInt("ScriptCompilationDuringPlay", 0) == 0) EditorPrefs.SetInt("ScriptCompilationDuringPlay", 2);
+      }
       EditorApplication.delayCall += () => { if (!SessionState.GetBool("snow.setup", false)) { SessionState.SetBool("snow.setup", true); Run(false); } };
     }
 
@@ -94,6 +100,14 @@ namespace Snow.EditorTools
       bool urp = GraphicsSettings.defaultRenderPipeline != null;
       Keep(RESOURCES + "/SnowBaseLit.mat", urp ? "Universal Render Pipeline/Lit" : "Standard");
       Keep(RESOURCES + "/SnowBaseUnlit.mat", urp ? "Universal Render Pipeline/Unlit" : "Unlit/Color");
+      // keeps the emissive Lit variant in player builds (glowing sights, signs)
+      Keep(RESOURCES + "/SnowBaseLitEmissive.mat", urp ? "Universal Render Pipeline/Lit" : "Standard");
+      var em = AssetDatabase.LoadAssetAtPath<Material>(RESOURCES + "/SnowBaseLitEmissive.mat");
+      if (em != null && !em.IsKeywordEnabled("_EMISSION"))
+      {
+        em.EnableKeyword("_EMISSION"); em.SetColor("_EmissionColor", Color.white);
+        em.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; EditorUtility.SetDirty(em); AssetDatabase.SaveAssets();
+      }
     }
 
     static void Keep(string path, string shaderName)

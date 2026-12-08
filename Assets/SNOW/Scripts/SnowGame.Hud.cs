@@ -104,22 +104,35 @@ namespace Snow
       if (Cursor.lockState != CursorLockMode.Locked && !phoneOpen) Label("Click to look around with the mouse", VW / 2, VH - 112, 13, new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
     }
 
+    // hit marker timing (seconds): body and head hold then fade; a kill pops from a larger scale and lasts longer
+    const float HIT_HOLD = 0.15f, HIT_FADE = 0.10f, KILL_TOTAL = 0.35f, KILL_POP = 0.08f, KILL_POP_SCALE = 1.4f;
+    static readonly Color HIT_BODY = new Color(1f, 1f, 1f), HIT_HEAD = new Color(1f, 0.86f, 0.2f), HIT_KILL = new Color(1f, 0.25f, 0.25f);
+
     void DrawCrosshair()
     {
-      float spread = 6 + new Vector2(vel.x, vel.z).magnitude * 1.6f + kick * 120;
-      Color c = hitMark > 0 ? new Color(1, 0.3f, 0.3f) : new Color(1, 1, 1, 0.9f);
+      Color c = new Color(1, 1, 1, 0.9f);
       if (slot == 0 && aim < 0.5f)
       {
-        Fill(new Rect(VW / 2 + spread, VH / 2 - 1, 8, 2), c); Fill(new Rect(VW / 2 - spread - 8, VH / 2 - 1, 8, 2), c);
-        Fill(new Rect(VW / 2 - 1, VH / 2 + spread, 2, 8), c); Fill(new Rect(VW / 2 - 1, VH / 2 - spread - 8, 2, 8), c);
+        // the gap is the real spread cone projected to the screen: tan(spread) / tan(vfov / 2) * half the screen height,
+        // converted back to the virtual canvas (the canvas is scaled by s)
+        float s = Mathf.Min(Screen.width / VW, Screen.height / VH);
+        float half = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+        float gap = 3f + Mathf.Tan(CurrentSpread()) / half * (Screen.height * 0.5f) / Mathf.Max(s, 0.0001f);
+        Fill(new Rect(VW / 2 + gap, VH / 2 - 1, 8, 2), c); Fill(new Rect(VW / 2 - gap - 8, VH / 2 - 1, 8, 2), c);
+        Fill(new Rect(VW / 2 - 1, VH / 2 + gap, 2, 8), c); Fill(new Rect(VW / 2 - 1, VH / 2 - gap - 8, 2, 8), c);
       }
       RR(new Rect(VW / 2 - 2.2f, VH / 2 - 2.2f, 4.4f, 4.4f), 2.2f, new Color(1, 1, 1, 0.95f));
-      if (hitMark > 0)
+      float total = hitKind == 2 ? KILL_TOTAL : HIT_HOLD + HIT_FADE;
+      if (hitT < total)
       {
+        float alpha = Mathf.Clamp01((total - hitT) / HIT_FADE);
+        float sc = hitKind == 2 ? Mathf.Lerp(KILL_POP_SCALE, 1f, Mathf.Clamp01(hitT / KILL_POP)) : 1f;
+        Color baseC = hitKind == 2 ? HIT_KILL : hitKind == 1 ? HIT_HEAD : HIT_BODY;
+        Color hc = new Color(baseC.r, baseC.g, baseC.b, alpha);
+        float inner = 8f * sc, len = 8f * sc, w = 2f * (hitKind == 2 ? 1.25f : 1f);
         var m = GUI.matrix; GUIUtility.RotateAroundPivot(45, new Vector2(VW / 2, VH / 2));
-        Color hc = new Color(1, 0.3f, 0.3f, hitMark);
-        Fill(new Rect(VW / 2 + 8, VH / 2 - 1, 8, 2), hc); Fill(new Rect(VW / 2 - 16, VH / 2 - 1, 8, 2), hc);
-        Fill(new Rect(VW / 2 - 1, VH / 2 + 8, 2, 8), hc); Fill(new Rect(VW / 2 - 1, VH / 2 - 16, 2, 8), hc);
+        Fill(new Rect(VW / 2 + inner, VH / 2 - w / 2, len, w), hc); Fill(new Rect(VW / 2 - inner - len, VH / 2 - w / 2, len, w), hc);
+        Fill(new Rect(VW / 2 - w / 2, VH / 2 + inner, w, len), hc); Fill(new Rect(VW / 2 - w / 2, VH / 2 - inner - len, w, len), hc);
         GUI.matrix = m;
       }
     }

@@ -39,6 +39,8 @@ def _finish(o, m, bevel, segs, subsurf, smooth_shade=True):
     if bevel > 0:
         md = o.modifiers.new("bevel", "BEVEL"); md.width = bevel; md.segments = segs
         md.limit_method = "ANGLE"; md.harden_normals = False
+        # flat faces stay flat, bevels carry the curvature (art bible 3: harden off, smooth shading)
+        wn = o.modifiers.new("wnormal", "WEIGHTED_NORMAL"); wn.mode = "FACE_AREA"; wn.weight = 50; wn.keep_sharp = False
     if subsurf:
         md = o.modifiers.new("sub", "SUBSURF"); md.levels = subsurf; md.render_levels = subsurf
     if smooth_shade:
@@ -71,7 +73,11 @@ def cyl(name, r, h, loc=(0, 0, 0), m=None, axis="Z", verts=24, bevel=0.01, segs=
     _link(o, parent)
     return _finish(o, m or mat("#cccccc"), min(bevel, r * 0.45, h * 0.45), segs, 0)
 
-def sphere(name, r, loc=(0, 0, 0), m=None, scale=(1, 1, 1), parent=None, segs=24, rings=14):
+def sphere(name, r, loc=(0, 0, 0), m=None, scale=(1, 1, 1), parent=None, segs=None, rings=None):
+    """UV sphere. Default resolution follows art bible 6 by the largest scaled radius."""
+    if segs is None:
+        rr = r * max(scale)
+        segs, rings = (24, 14) if rr >= 0.05 else (12, 8) if rr >= 0.01 else (8, 5)
     me = bpy.data.meshes.new(name); bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=r)
     bm.to_mesh(me); bm.free()
@@ -98,10 +104,12 @@ def empty(name, loc=(0, 0, 0), parent=None):
 def join(objs, name):
     """Apply modifiers and join meshes into one object (keeps materials)."""
     objs = [o for o in objs if o.type == "MESH"]
+    bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     parts = []
     for o in objs:
         ev = o.evaluated_get(dg); me = bpy.data.meshes.new_from_object(ev)
+        _freeze_normals(me)  # every part carries custom normals, or bmesh drops the layer for all
         me.transform(o.matrix_world); parts.append(me)
     bm = bmesh.new(); mats = []
     for me in parts:
@@ -120,6 +128,55 @@ def join(objs, name):
     for x in objs: bpy.data.objects.remove(x)
     return o
 
+def _freeze_normals(me):
+    """Stores the mesh's current shading as custom normals (no-op if it already has them)."""
+    if not me.has_custom_normals and len(me.polygons):
+        me.normals_split_custom_set([c.vector.copy() for c in me.corner_normals])
+
+def bake(o):
+    """Applies o's modifiers into its mesh data (keeps custom normals)."""
+    if o.type != "MESH" or not o.modifiers: return o
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); old = o.data
+    o.modifiers.clear(); o.data = me
+    if old.users == 0: bpy.data.meshes.remove(old)
+    return o
+
+def _reduce(o, ratio, src=None):
+    """Collapse-decimates o by ratio, then transfers custom normals from src (default: a dense copy of o)
+    so the low mesh still shades like the dense one."""
+    tmp = None
+    if src is None:
+        tmp = bpy.data.objects.new(o.name + "_src", o.data.copy()); bpy.context.collection.objects.link(tmp)
+        tmp.matrix_world = o.matrix_world.copy(); src = tmp
+    d = o.modifiers.new("dec", "DECIMATE"); d.ratio = max(0.01, min(1.0, ratio))
+    dt = o.modifiers.new("nrm", "DATA_TRANSFER"); dt.object = src; dt.use_loop_data = True
+    dt.data_types_loops = {"CUSTOM_NORMAL"}; dt.loop_mapping = "POLYINTERP_NEAREST"
+    dt.use_object_transform = True
+    bake(o)
+    if tmp is not None:
+        me = tmp.data; bpy.data.objects.remove(tmp); bpy.data.meshes.remove(me)
+    return o
+
+def budget(o, target):
+    """Decimates mesh object o (normals transferred from its dense self) until it has <= target tris."""
+    bake(o)
+    n = tris([o])
+    if n > target: _reduce(o, target / n * 0.98)
+    return o
+
+def lod1(root, ratio, suffix="_LOD1"):
+    """For every mesh child of root, adds a sibling <name>_LOD1 decimated by ratio (same pivot,
+    normals transferred from LOD0). SnowArt.cs builds a LODGroup from the suffix."""
+    out = []
+    for o in [c for c in root.children if c.type == "MESH" and not c.name.endswith(suffix)]:
+        bake(o)
+        lo = bpy.data.objects.new(o.name + suffix, o.data.copy()); bpy.context.collection.objects.link(lo)
+        lo.parent = o.parent; lo.matrix_world = o.matrix_world.copy()
+        _reduce(lo, ratio, src=o); out.append(lo)
+    return out
+
 def recenter(o, pivot):
     """Move o's origin to world point pivot without moving the mesh."""
     o.data.transform(Matrix.Translation(-Vector(pivot))); o.location = Vector(pivot)
@@ -133,18 +190,24 @@ def tris(objs=None):
     return n
 
 def export(name):
-    """Exports every object. Root-level objects get _fwd/_up marker empties so SnowArt.cs can
-    verify and fix the axis conversion and scale on import."""
+    """Exports every object. Root-level objects get _fwd/_up/_rt marker empties (0.1 m toward the model's
+    front -Y, up +Z and right -X) so SnowArt.cs can fix the axis conversion and scale on import and
+    detect a mirrored (wrong-handed) import."""
     os.makedirs(OUT, exist_ok=True)
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o.matrix_world.determinant() < 0:
+            print("ERROR: %s has a negative-scale (mirrored) transform; it will import inside out" % o.name)
     for r in [o for o in bpy.data.objects if o.parent is None and o.type in ("EMPTY", "MESH")]:
-        empty("_fwd", (0, -0.1, 0), r).location = r.matrix_world.inverted() @ (r.matrix_world.translation + Vector((0, -0.1, 0)))
-        empty("_up", (0, 0, 0.1), r).location = r.matrix_world.inverted() @ (r.matrix_world.translation + Vector((0, 0, 0.1)))
+        for mk, d in (("_fwd", (0, -0.1, 0)), ("_up", (0, 0, 0.1)), ("_rt", (-0.1, 0, 0))):
+            empty(mk, d, r).location = r.matrix_world.inverted() @ (r.matrix_world.translation + Vector(d))
     p = os.path.join(OUT, name + ".fbx")
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.fbx(filepath=p, use_selection=False, apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS",
                              axis_forward="-Z", axis_up="Y", bake_space_transform=True, use_mesh_modifiers=True,
                              mesh_smooth_type="FACE", add_leaf_bones=False, object_types={"MESH", "EMPTY"})
-    print("exported", p, "tris", tris())
+    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    lo = [o for o in meshes if o.name.endswith("_LOD1")]
+    print("exported %s  LOD0 tris %d  LOD1 tris %d" % (p, tris([o for o in meshes if o not in lo]), tris(lo) if lo else 0))
     return p
 
 def render(path, cam_loc, target=(0, 0, 0), lens=50, size=(900, 700), samples=24, bg="#9fc4e8"):
@@ -167,7 +230,7 @@ def render(path, cam_loc, target=(0, 0, 0), lens=50, size=(900, 700), samples=24
     sc.render.filepath = path; bpy.ops.render.render(write_still=True)
     for o in (cam, lo, ro): bpy.data.objects.remove(o)
 
-def blob(name, elems, m, res=0.006, thresh=0.6, parent=None, keep=0.2):
+def blob(name, elems, m, res=0.006, thresh=0.6, parent=None, keep=0.2, target_tris=None, voxel=None):
     """Organic merged shape from metaball elements -> mesh. elems: list of
     ("ball", (x,y,z), r) or  [r = surface radius] ("capsule", (x,y,z), r, length, (rx,ry,rz)) or ("ellipsoid", (x,y,z), r, (sx,sy,sz), (rx,ry,rz))."""
     mb = bpy.data.metaballs.new(name + "_mb"); mb.resolution = res; mb.render_resolution = res; mb.threshold = thresh
@@ -185,12 +248,22 @@ def blob(name, elems, m, res=0.006, thresh=0.6, parent=None, keep=0.2):
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
-    bpy.data.objects.remove(o)
-    out = bpy.data.objects.new(name, me); _link(out, parent)
+    bpy.data.objects.remove(o); bpy.data.metaballs.remove(mb)
     me.materials.clear(); me.materials.append(m)
     for p in me.polygons: p.use_smooth = True
-    if keep < 1:  # metaballs are very dense; collapse to a game budget, shading stays smooth
-        md = out.modifiers.new("dec", "DECIMATE"); md.ratio = keep
+    out = bpy.data.objects.new(name, me); _link(out, parent)
+    if keep >= 1 and target_tris is None: return out
+    # Metaball output is dense and full of slivers: voxel-remesh it to even topology, decimate that to the
+    # budget (target_tris, else keep x the remeshed count), then transfer the dense blob's normals so shading
+    # stays smooth (art bible 6).
+    dense = bpy.data.objects.new(name + "_dense", me.copy()); bpy.context.collection.objects.link(dense)
+    rm = out.modifiers.new("remesh", "REMESH"); rm.mode = "VOXEL"; rm.voxel_size = voxel or res
+    rm.use_smooth_shade = True
+    bake(out)
+    n = tris([out]); target = target_tris if target_tris else int(n * keep)
+    _reduce(out, target / max(1, n), src=dense)
+    for p in out.data.polygons: p.use_smooth = True
+    dm = dense.data; bpy.data.objects.remove(dense); bpy.data.meshes.remove(dm)
     return out
 
 def slot(role):
@@ -203,12 +276,12 @@ def slot(role):
     return m
 
 def mirror_x_all():
-    """Mirror the whole scene across X. Blender's -X is the model's right (front faces -Y)."""
+    """Mirror the whole scene across X (for models designed with their right side on +X; Blender's -X is
+    the model's right when it faces -Y). Each local transform T*R*S becomes M*T*R*S*M with M = scale(-1,1,1):
+    location.x and the Y/Z Euler angles flip sign, mesh data is mirrored and its winding restored."""
     for o in bpy.data.objects:
-        if o.parent is None:
-            o.location.x = -o.location.x
-        else:
-            o.location.x = -o.location.x
+        o.location.x = -o.location.x
+        e = o.rotation_euler; o.rotation_euler = Euler((e.x, -e.y, -e.z), e.order)
         if o.type == "MESH":
             o.data.transform(Matrix.Scale(-1, 4, (1, 0, 0)))
             o.data.flip_normals()

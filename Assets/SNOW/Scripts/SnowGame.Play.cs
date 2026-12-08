@@ -12,7 +12,7 @@ namespace Snow
     CharacterController cc;
     Vector3 pos, vel; float yaw, pitch, crouch, bob, health, hurtT = 99, fov;
     bool onGround = true;
-    int slot; int ammo; float reloadT, fireT, kick, flashT, punchT;
+    int slot; int ammo; float reloadT, fireT, flashT, punchT;
     Transform pistol, fists, fistR, handPack, phoneModel, brickModel, cashModel, muzzle;
     Light muzzleLight;
     Transform[] slotModels;
@@ -32,6 +32,7 @@ namespace Snow
     {
       var md = town.buildings["motel"].door;
       pos = md + new Vector3(0, 0, 3); vel = Vector3.zero; yaw = 0; pitch = 0; crouch = 0; fov = C.fov;
+      ResetFeel();
       cc.enabled = false; cc.transform.position = pos; cc.enabled = true;
     }
 
@@ -52,7 +53,7 @@ namespace Snow
       muzzle.GetComponent<MeshRenderer>().sharedMaterial = Shapes.Unlit("#ffe08a");
       }
       var ml = new GameObject("muzzle light"); ml.transform.SetParent(pistol, false); ml.transform.localPosition = new Vector3(0, 0.05f, 0.4f);
-      muzzleLight = ml.AddComponent<Light>(); muzzleLight.type = LightType.Point; muzzleLight.range = 6; muzzleLight.color = Shapes.Hex("#ffcc66"); muzzleLight.intensity = 0;
+      muzzleLight = ml.AddComponent<Light>(); muzzleLight.type = LightType.Point; muzzleLight.range = 6; muzzleLight.color = Shapes.Hex("#ffcc66"); muzzleLight.intensity = 8; muzzleLight.enabled = false;
       fists = Group("fists");
       Shapes.Sphere(fists, 0.075f, "#f2c49b", new Vector3(-0.18f, -0.02f, 0));
       fistR = Shapes.Sphere(fists, 0.075f, "#f2c49b", new Vector3(0.16f, 0, 0)).transform;
@@ -62,6 +63,7 @@ namespace Snow
       cashModel = Group("cash"); Shapes.RBox(cashModel, 0.18f, 0.06f, 0.09f, 0.02f, "#6fcf6f", Vector3.zero);
       slotModels = new[] { pistol, fists, brickModel, handPack, cashModel };
       BuildFlash();
+      muzzle.gameObject.SetActive(false);  // only a marker; the flash is the visible part
       foreach (Transform t2 in viewRoot)
         foreach (var r in t2.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
@@ -97,7 +99,8 @@ namespace Snow
     {
       t += dt;
       for (int i = notes.Count - 1; i >= 0; i--) { notes[i].t -= dt; if (notes[i].t <= 0) notes.RemoveAt(i); }
-      damageFlash = Mathf.Max(0, damageFlash - dt * 2); hitMark = Mathf.Max(0, hitMark - dt * 4);
+      damageFlash = Mathf.Max(0, damageFlash - dt * 2); hitT += dt;
+      lastMouse = Vector2.zero;
       UpdateEffects(dt);
 
       if (searchCop != null) { searchT -= dt; if (searchT <= 0) ResolveSearch(); UpdateCops(dt); return; }
@@ -109,7 +112,7 @@ namespace Snow
 
       // phone
       if (SnowInput.Pressed(K.Tab)) { phoneOpen = !phoneOpen; if (phoneOpen) { unread = 0; sfx.Play("click"); } }
-      phoneRaise += ((phoneOpen ? 1 : 0) - phoneRaise) * Mathf.Min(1, dt * 12);
+      phoneRaise += ((phoneOpen ? 1 : 0) - phoneRaise) * (1f - Mathf.Exp(-12f * dt));
       float wheel = SnowInput.Scroll();
       if (phoneOpen)
       {
@@ -118,22 +121,27 @@ namespace Snow
         var J = Jobs();
         if (SnowInput.Pressed(K.Up) || wheel > 0) { phoneSel = Mathf.Max(0, phoneSel - 1); sfx.Play("click"); }
         if (SnowInput.Pressed(K.Down) || wheel < 0) { phoneSel = Mathf.Min(Mathf.Max(0, J.Count - 1), phoneSel + 1); sfx.Play("click"); }
-        if (phoneApp == 1 && (SnowInput.Pressed(K.Enter) || SnowInput.FirePressed()) && phoneSel < J.Count && J[phoneSel].hasTarget)
+        if (phoneApp == 1 && (SnowInput.Pressed(K.Enter) || FireClick()) && phoneSel < J.Count && J[phoneSel].hasTarget)
         { activeJob = J[phoneSel].id; AddNote("Job set: " + J[phoneSel].title, GOLD); sfx.Play("pop"); }
       }
       else
       {
-        K[] digits = { K.D1, K.D2, K.D3, K.D4, K.D5, K.D6 };
-        for (int k = 0; k < 6; k++) if (SnowInput.Pressed(digits[k])) { if (k == 5) { phoneOpen = true; unread = 0; } else slot = k; sfx.Play("click"); }
+        for (int k = 0; k < 6; k++) if (SnowInput.Pressed(DIGITS[k])) { if (k == 5) { phoneOpen = true; unread = 0; } else slot = k; sfx.Play("click"); }
         if (wheel != 0) slot = (slot + (wheel < 0 ? 1 : 4)) % 5;
       }
 
-      // look
+      // look. Aim punch (recoilP/recoilY) recovers on its own; pulling the mouse down eats it before moving the view.
+      float recover = Mathf.Exp(-C.recoilRecover * dt);
+      recoilP *= recover; recoilY *= recover;
       if (Cursor.lockState == CursorLockMode.Locked)
       {
         Vector2 md = SnowInput.MouseDelta();
-        float sens = C.mouseSens * Mathf.Lerp(1f, 0.6f, aim);
-        yaw += md.x * sens; pitch += md.y * sens; lastMouse = md;
+        // ADS keeps the same feel per degree on screen: scale by the ratio of the half-FOV tangents
+        float hipFov = fov, curFov = fov - C.adsFovDelta * Smooth(aim);
+        float sens = C.mouseSens * Mathf.Tan(curFov * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(hipFov * 0.5f * Mathf.Deg2Rad);
+        float dy = md.y * sens;
+        if (dy < 0 && recoilP > 0) { float eat = Mathf.Min(recoilP, -dy); recoilP -= eat; dy += eat; }
+        yaw += md.x * sens; pitch += dy; lastMouse = md;
       }
       if (!phoneOpen)
       {
@@ -143,6 +151,11 @@ namespace Snow
         if (SnowInput.Held(K.Down)) pitch -= C.keyTurn * 0.6f * dt;
       }
       pitch = Mathf.Clamp(pitch, -1.45f, 1.45f);
+      recoilP = Mathf.Min(recoilP, 1.55f - pitch);
+
+      // fire input: semi-auto with a short buffer; the click that captured the cursor never counts
+      fireBuf -= dt;
+      if (!phoneOpen && Cursor.lockState == CursorLockMode.Locked && FireClick()) fireBuf = C.fireBuffer;
 
       // movement with momentum
       var target = LookTarget();
@@ -151,9 +164,11 @@ namespace Snow
       if (SnowInput.Held(K.W)) iz += 1; if (SnowInput.Held(K.S)) iz -= 1;
       if (SnowInput.Held(K.A)) ix -= 1; if (SnowInput.Held(K.D)) ix += 1;
       bool crouching = SnowInput.Held(K.C) || SnowInput.Held(K.Ctrl);
-      crouch += ((crouching ? 1 : 0) - crouch) * Mathf.Min(1, dt * 10);
+      crouch += ((crouching ? 1 : 0) - crouch) * (1f - Mathf.Exp(-10f * dt));
       bool sprinting = SnowInput.Held(K.Shift) && iz > 0 && !crouching && !packing;
-      if (aim > 0.3f) sprinting = false;
+      // aiming or trying to fire cancels the sprint
+      if ((SnowInput.AimHeld() && slot == 0) || SnowInput.FireHeld() || fireBuf > 0) sprinting = false;
+      sprintBlend = Mathf.MoveTowards(sprintBlend, sprinting ? 1 : 0, dt * C.sprintBlendSpeed);
       float maxSp = (packing ? 0 : crouching ? C.crouchSpeed : sprinting ? C.sprintSpeed : C.walkSpeed) * Mathf.Lerp(1f, 0.6f, aim);
       float il = Mathf.Sqrt(ix * ix + iz * iz);
       Vector3 wish = Vector3.zero;
@@ -179,16 +194,14 @@ namespace Snow
       vel.y -= C.gravity * dt;
       vel = new Vector3(hv.x, vel.y, hv.z);
       cc.height = Mathf.Lerp(1.8f, 1.2f, crouch); cc.center = new Vector3(0, cc.height / 2, 0);
-      float fallSpeed = vel.y;
       var flags = cc.Move(vel * dt);
-      bool wasGround = onGround;
       onGround = (flags & CollisionFlags.Below) != 0;
-      if (onGround) { if (!wasGround && fallSpeed < -6) kick += 0.02f; vel.y = -1f; }
+      if (onGround) vel.y = -1f;
       if ((flags & CollisionFlags.Sides) != 0) { var actual = cc.velocity; vel.x = actual.x; vel.z = actual.z; }
       pos = cc.transform.position;
       float speed = new Vector2(vel.x, vel.z).magnitude;
       if (onGround && speed > 0.5f) { float before = Mathf.Sin(bob); bob += dt * speed * 1.9f; if (before < 0 && Mathf.Sin(bob) >= 0) sfx.Play("step"); }
-      fov += ((C.fov + (sprinting && speed > C.walkSpeed ? C.sprintFov : 0)) - fov) * Mathf.Min(1, dt * 6);
+      fov += ((C.fov + (sprinting && speed > C.walkSpeed ? C.sprintFov : 0)) - fov) * (1f - Mathf.Exp(-6f * dt));
 
       // mix and packing at a bench
       if (SnowInput.Pressed(K.Z)) { mix = Mathf.Max(0, mix - 1); sfx.Play("click"); }
@@ -216,19 +229,34 @@ namespace Snow
       if (!phoneOpen && SnowInput.Pressed(K.E) && target != null) Interact(target);
 
       // weapons
-      fireT -= dt; kick = Mathf.Max(0, kick - dt * 0.25f); flashT -= dt; punchT = Mathf.Max(0, punchT - dt);
-      if (reloadT > 0) { reloadT -= dt; if (reloadT <= 0) ammo = C.pistolMag; }
-      if (SnowInput.Pressed(K.R) && slot == 0 && ammo < C.pistolMag && reloadT <= 0) { reloadT = C.reloadSecs; magDropped = false; sfx.Play("reload"); }
-      if (!phoneOpen && Cursor.lockState == CursorLockMode.Locked && SnowInput.FireHeld() && fireT <= 0)
+      fireT -= dt; flashT -= dt; punchT = Mathf.Max(0, punchT - dt);
+      sinceShot += dt;
+      if (sinceShot > C.bloomDelay) bloom = Mathf.Max(0, bloom - C.bloomRecover * dt);
+      if (reloadT > 0)
       {
-        if (slot == 0)
+        // until the mag seats, sprinting, swapping or firing (with rounds left) abandons the reload
+        bool cancel = !reloadGranted && (sprinting || slot != 0 || (fireBuf > 0 && ammo > 0));
+        if (cancel) reloadT = 0;
+        else
         {
-          if (reloadT > 0) { }
-          else if (ammo <= 0) { if (SnowInput.FirePressed()) { sfx.Play("click"); reloadT = C.reloadSecs; magDropped = false; sfx.Play("reload"); } }
-          else { Fire(); fireT = C.pistolRate; }
+          reloadT -= dt;
+          if (!reloadGranted && 1 - reloadT / C.reloadSecs >= C.reloadGrantAt) { ammo = C.pistolMag; reloadGranted = true; }
+          if (reloadT < 0) reloadT = 0;
         }
-        else if (slot == 1) { Punch(); fireT = C.punchRate; }
       }
+      if (SnowInput.Pressed(K.R)) StartReload(sprinting);
+      bool ready = !phoneOpen && Cursor.lockState == CursorLockMode.Locked && fireT <= 0 && sprintBlend < C.sprintFireBlock;
+      if (slot == 0)
+      {
+        if (ready && fireBuf > 0 && reloadT <= 0)
+        {
+          fireBuf = 0;
+          if (ammo <= 0) { sfx.Play("click"); StartReload(false); }
+          else Fire();
+          fireT = Mathf.Max(fireT, -dt) + C.pistolRate;
+        }
+      }
+      else if (slot == 1 && ready && (SnowInput.FireHeld() || fireBuf > 0)) { fireBuf = 0; Punch(); fireT = Mathf.Max(fireT, -dt) + C.punchRate; }
 
       // orders
       nextOrder -= dt;
@@ -237,7 +265,7 @@ namespace Snow
         if (orders.Count < C.maxOrders && hour < 20.5f) MakeOrder();
         nextOrder = (C.orderGapMin + Rng() * (C.orderGapMax - C.orderGapMin)) * Mathf.Max(0.5f, 1 - rep * 0.03f);
       }
-      foreach (var o in new List<Order>(orders)) if (hour >= o.due) { RemoveOrder(o); rep = Mathf.Max(0, rep - 1); Say(o.cust.name, "Forget it. Found someone else."); }
+      for (int i = orders.Count - 1; i >= 0; i--) { var o = orders[i]; if (hour >= o.due) { RemoveOrder(o); rep = Mathf.Max(0, rep - 1); Say(o.cust.name, "Forget it. Found someone else."); } }
 
       // dealer
       var ds = SpotById("dex");
@@ -360,35 +388,55 @@ namespace Snow
       float eye = Mathf.Lerp(C.eyeHeight, C.crouchHeight, crouch);
       float speed = new Vector2(vel.x, vel.z).magnitude, bobAmp = C.headBob * Mathf.Min(1, speed / C.sprintSpeed) * (onGround ? 1 : 0) * Mathf.Lerp(1f, 0.3f, aim);
       cam.transform.position = pos + Vector3.up * (eye + Mathf.Abs(Mathf.Sin(bob)) * bobAmp * 2 - bobAmp);
-      cam.transform.rotation = Quaternion.Euler(-pitch * Mathf.Rad2Deg + feel.x, yaw * Mathf.Rad2Deg + feel.y, Mathf.Sin(bob * 0.5f) * bobAmp * 0.4f * Mathf.Rad2Deg + feel.z);
-      cam.fieldOfView = fov - 18f * Smooth(aim);
-      viewRoot.gameObject.SetActive(true);
-      foreach (var m in slotModels) m.gameObject.SetActive(false);
-      phoneModel.gameObject.SetActive(false);
-      if (phoneRaise <= 0.05f)
+      // the camera looks along the aim (view + aim punch) so the crosshair is where the bullet goes; feel is the small visual kick
+      cam.transform.rotation = Quaternion.Euler(-(pitch + recoilP) * Mathf.Rad2Deg + feel.x, (yaw + recoilY) * Mathf.Rad2Deg + feel.y, Mathf.Sin(bob * 0.5f) * bobAmp * 0.4f * Mathf.Rad2Deg + feel.z);
+      cam.fieldOfView = fov - C.adsFovDelta * Smooth(aim) + fovKick.value.x;
+      if (!viewRoot.gameObject.activeSelf) { viewRoot.gameObject.SetActive(true); shownModel = -2; }
+      int show = phoneRaise <= 0.05f ? slot : -1;
+      if (show != shownModel)
+      {
+        foreach (var m in slotModels) m.gameObject.SetActive(false);
+        if (show >= 0) slotModels[show].gameObject.SetActive(true);
+        shownModel = show;
+      }
+      if (show >= 0)
       {
         var active = slotModels[slot];
-        active.gameObject.SetActive(true);
-        PoseWeapon(active, speed);
+        PoseWeapon(active, speed, dt);
         if (active == fists) { active.localPosition = new Vector3(0, -0.2f, 0.4f) + gunPos.value; fistR.localPosition = new Vector3(0.16f, 0, punchT * 1.6f); }
         if (active == handPack || active == brickModel || active == cashModel) active.localRotation = Quaternion.Euler(-23 + swayY, 23 + swayX, 0);
       }
-      bool flashing = flashT > 0 && slot == 0;
-      muzzle.gameObject.SetActive(false);
-      if (flash != null) flash.gameObject.SetActive(flashing);
-      muzzleLight.intensity = flashing ? 8 : 0;
+      bool flashing = flashT > 0 && show == 0;
+      if (flash != null && flash.gameObject.activeSelf != flashing) flash.gameObject.SetActive(flashing);
+      if (muzzleLight.enabled != flashing) muzzleLight.enabled = flashing;
     }
 
     // ---- weapons ----
 
+    /// <summary>Starts a reload if the pistol is out, not full, not already reloading and not sprinting.</summary>
+    void StartReload(bool sprinting)
+    {
+      if (slot != 0 || ammo >= C.pistolMag || reloadT > 0 || sprinting) return;
+      reloadT = C.reloadSecs; reloadGranted = false; magDropped = false; sfx.Play("reload");
+    }
+
+    /// <summary>A fire click this frame that wasn't the click that captured the cursor.</summary>
+    bool FireClick() { return !lockClick && SnowInput.FirePressed(); }
+
+    static readonly K[] DIGITS = { K.D1, K.D2, K.D3, K.D4, K.D5, K.D6 };
+
     void Fire()
     {
-      ammo--; kick += C.recoil; flashT = 0.04f; sfx.Play("shot");
+      ammo--; flashT = 0.04f; sfx.Play("shot");
+      // the shot leaves along view + current aim punch, sampled uniformly inside the spread cone; recoil is added after
+      float spread = CurrentSpread(), r = spread * Mathf.Sqrt(Rng()), th = Rng() * Mathf.PI * 2f;
+      float ap = pitch + recoilP + r * Mathf.Sin(th);
+      float ay = yaw + recoilY + r * Mathf.Cos(th) / Mathf.Max(0.2f, Mathf.Cos(ap));
+      Vector3 dir = Quaternion.Euler(-ap * Mathf.Rad2Deg, ay * Mathf.Rad2Deg, 0) * Vector3.forward;
       float climb = Mathf.Lerp(1f, 0.5f, aim);
-      pitch += C.recoil * 0.6f * climb; yaw += (Rng() - 0.5f) * C.recoil * 0.4f * climb;
+      recoilP += C.recoil * 0.6f * climb; recoilY += (Rng() - 0.5f) * C.recoil * 0.4f * climb;
+      bloom = Mathf.Min(C.bloomMax, bloom + C.bloomPerShot); sinceShot = 0;
       FeelOnFire();
-      float spread = (C.pistolSpread + new Vector2(vel.x, vel.z).magnitude * 0.006f + (onGround ? 0 : 0.03f)) * Mathf.Lerp(1f, 0.3f, aim);
-      Vector3 dir = Quaternion.Euler(-(pitch + (Rng() - 0.5f) * spread) * Mathf.Rad2Deg, (yaw + (Rng() - 0.5f) * spread) * Mathf.Rad2Deg, 0) * Vector3.forward;
       Vector3 o = cam.transform.position;
       float best = 80; Cop hitCop = null; bool head = false;
       RaycastHit hit; bool hitWorld = false;
@@ -396,15 +444,28 @@ namespace Snow
       foreach (var c in cops)
       {
         if (c.mode == "down") continue;
-        float tt = RayBox(o, dir, new Bounds(c.pos + Vector3.up * 1.15f, new Vector3(0.9f, 2.3f, 0.9f)));
-        if (tt < best) { best = tt; hitCop = c; head = o.y + dir.y * tt > c.pos.y + 1.5f; }
+        float th2 = RaySphere(o, dir, c.pos + Vector3.up * C.headHeight, C.headRadius);
+        float tb = RayBox(o, dir, new Bounds(c.pos + Vector3.up * 1.15f, new Vector3(0.9f, 2.3f, 0.9f)));
+        float tt = Mathf.Min(th2, tb);
+        if (tt < best) { best = tt; hitCop = c; head = th2 < float.PositiveInfinity; }
       }
       Vector3 hp = o + dir * best;
       Tracer(flash != null ? flash.position : o, hp, "#ffe08a");
-      if (hitCop != null) { HurtCop(hitCop, C.pistolDamage * (head ? 2 : 1), hp); FeelOnHitCop(hitCop, head, hitCop.mode == "down", dir); }
+      if (hitCop != null) { HurtCop(hitCop, C.pistolDamage * (head ? 2 : 1), hp); FeelOnHitCop(hitCop, head, hitCop.mode == "down", dir, hp); }
       else if (hitWorld) FeelOnHitWorld(hit);
       bool nearCop = false; foreach (var c in cops) if (c.mode != "down" && Vector3.Distance(c.pos, pos) < 30) nearCop = true;
       if (AnyCopSees() || nearCop) GoHostile();
+    }
+
+    /// <summary>Distance along a normalised ray to a sphere, or infinity.</summary>
+    static float RaySphere(Vector3 o, Vector3 d, Vector3 centre, float radius)
+    {
+      Vector3 m = o - centre;
+      float b = Vector3.Dot(m, d), c = Vector3.Dot(m, m) - radius * radius;
+      if (c > 0 && b > 0) return float.PositiveInfinity;
+      float disc = b * b - c;
+      if (disc < 0) return float.PositiveInfinity;
+      return Mathf.Max(0, -b - Mathf.Sqrt(disc));
     }
 
     static float RayBox(Vector3 o, Vector3 d, Bounds b)
@@ -415,30 +476,32 @@ namespace Snow
 
     void Punch()
     {
-      kick += 0.02f; punchT = 0.25f; sfx.Play("punch"); camKick.velocity += new Vector3(-6f, 4f, 8f); trauma = Mathf.Min(1, trauma + 0.1f);
+      punchT = 0.25f; sfx.Play("punch"); camKick.velocity += new Vector3(-6f, 4f, 8f); trauma = Mathf.Min(1, trauma + 0.1f);
       Vector3 f = new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw));
       foreach (var c in cops)
       {
         if (c.mode == "down") continue;
         Vector3 d = c.pos - pos; d.y = 0; float dist = d.magnitude;
-        if (dist < 2 && Vector3.Dot(d / dist, f) > 0.6f) { HurtCop(c, C.punchDamage, c.pos + Vector3.up * 1.6f); FeelOnHitCop(c, false, c.mode == "down", f); GoHostile(); break; }
+        if (dist < 2 && Vector3.Dot(d / dist, f) > 0.6f) { Vector3 at = c.pos + Vector3.up * 1.6f; HurtCop(c, C.punchDamage, at); FeelOnHitCop(c, false, c.mode == "down", f, at); GoHostile(); break; }
       }
     }
 
     void HurtCop(Cop c, float dmg, Vector3 at)
     {
-      c.hp -= dmg; hitMark = 1; Puff(at, "#ff5d5d", 8, 0.07f); GoHostile();
+      c.hp -= dmg; Puff(at, "#ff5d5d", 8, 0.07f); GoHostile();
       if (c.hp <= 0) { c.mode = "down"; c.downT = 0; AddNote("Officer down. More are coming.", ALERT); backupT = Mathf.Min(backupT, 1.5f); }
     }
 
+    /// <summary>A short streak that flies from a to b at tracerSpeed (a hitscan shot, drawn like a bullet).</summary>
     void Tracer(Vector3 a, Vector3 b, string hex)
     {
       var go = new GameObject("tracer");
       var lr = go.AddComponent<LineRenderer>();
-      lr.positionCount = 2; lr.SetPosition(0, a); lr.SetPosition(1, b);
-      lr.startWidth = 0.025f; lr.endWidth = 0.015f; lr.sharedMaterial = Shapes.Unlit(hex);
+      lr.positionCount = 2; lr.SetPosition(0, a); lr.SetPosition(1, a);
+      lr.startWidth = 0.008f; lr.endWidth = 0.022f; lr.sharedMaterial = Shapes.Unlit(hex);
       lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-      effects.Add(new Effect { go = go, t = 0.08f });
+      float dist = Vector3.Distance(a, b);
+      effects.Add(new Effect { go = go, t = (dist + C.tracerLength) / C.tracerSpeed + 0.05f, line = lr, from = a, to = b });
     }
 
     void Puff(Vector3 at, string hex, int n, float size)
@@ -446,7 +509,8 @@ namespace Snow
       for (int k = 0; k < n; k++)
       {
         var s = Shapes.Sphere(null, size, hex, at);
-        s.GetComponent<MeshRenderer>().sharedMaterial = Shapes.Unlit(hex);
+        var mr = s.GetComponent<MeshRenderer>();
+        mr.sharedMaterial = Shapes.Unlit(hex); mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
         effects.Add(new Effect { go = s, t = 0.35f, physics = true, vel = new Vector3((Rng() - 0.5f) * 4, Rng() * 3, (Rng() - 0.5f) * 4) });
       }
     }
@@ -456,7 +520,15 @@ namespace Snow
       for (int i = effects.Count - 1; i >= 0; i--)
       {
         var e = effects[i]; e.t -= dt;
-        if (e.physics && e.go != null) { e.go.transform.position += e.vel * dt; e.vel.y -= 9 * dt; e.go.transform.localScale *= 0.94f; }
+        if (e.physics && e.go != null) { e.go.transform.position += e.vel * dt; e.vel.y -= 9 * dt; e.go.transform.localScale *= Mathf.Pow(0.94f, dt * 60f); }
+        if (e.line != null)
+        {
+          e.travelled += C.tracerSpeed * dt;
+          float len = Vector3.Distance(e.from, e.to);
+          float headD = Mathf.Min(e.travelled, len), tailD = Mathf.Min(Mathf.Max(0, e.travelled - C.tracerLength), len);
+          if (tailD >= len) e.t = 0;
+          else { Vector3 d = (e.to - e.from) / Mathf.Max(len, 0.0001f); e.line.SetPosition(0, e.from + d * tailD); e.line.SetPosition(1, e.from + d * headD); }
+        }
         if (e.t <= 0) { if (e.go != null) Destroy(e.go); effects.RemoveAt(i); }
       }
     }
@@ -509,14 +581,14 @@ namespace Snow
 
     void UpdateCops(float dt)
     {
-      foreach (var c in new List<Cop>(cops))
+      for (int i = cops.Count - 1; i >= 0; i--)
       {
-        var m = c.model; float sp = 0;
+        var c = cops[i]; var m = c.model; float sp = 0;
         if (c.mode == "down")
         {
           c.downT += dt;
           if (!c.tumbling) { c.fall = Mathf.Min(90, c.fall + dt * 340); m.transform.position = c.pos + Vector3.up * 0.25f; m.transform.rotation = Quaternion.Euler(-c.fall, c.yaw * Mathf.Rad2Deg, 0); }
-          if (c.downT > 10) { Destroy(m.gameObject); cops.Remove(c); }
+          if (c.downT > 10) { Destroy(m.gameObject); cops.RemoveAt(i); }
           continue;
         }
         Vector3 tgt = c.pos; float speed = C.copWalk; bool move = true;
@@ -548,7 +620,8 @@ namespace Snow
           }
         }
         c.flinch = Mathf.Max(0, c.flinch - dt * 4f);
-        m.transform.position = c.pos + Vector3.up * 0.25f; m.transform.rotation = Quaternion.Euler(-c.flinch * 22f, c.yaw * Mathf.Rad2Deg, c.flinch * 8f);
+        float fl = Mathf.Min(1f, c.flinch);
+        m.transform.position = c.pos + Vector3.up * 0.25f; m.transform.rotation = Quaternion.Euler(-fl * C.copFlinchPitch, c.yaw * Mathf.Rad2Deg + fl * c.flinchYaw, fl * 8f);
         m.Animate(sp * (c.flinch > 0.3f ? 0.3f : 1f), dt);
       }
       foreach (var o in orders) { Face(o.model.transform); o.model.Bounce(t + o.id); }
@@ -562,9 +635,10 @@ namespace Snow
     {
       float moving = new Vector2(vel.x, vel.z).magnitude;
       float chance = Mathf.Max(0.08f, C.copAccuracy - d * 0.012f - (moving > 5 ? 0.22f : moving > 2 ? 0.1f : 0) - crouch * 0.1f);
-      sfx.Play("copShot");
+      sfx.PlayAt("copShot", c.pos + Vector3.up * 1.4f);
       Tracer(c.pos + Vector3.up * 1.4f, pos + new Vector3((Rng() - 0.5f) * 1.5f, 1.2f, (Rng() - 0.5f) * 1.5f), "#ffe08a");
-      if (Rng() < chance) { health -= C.copDamage; hurtT = 0; damageFlash = 1; sfx.Play("hurt"); kick += 0.015f; }
+      if (Rng() < chance) { health -= C.copDamage; hurtT = 0; damageFlash = 1; sfx.Play("hurt"); }
+      else if (Rng() < 0.6f) sfx.PlayAt("nearMiss", cam.transform.position + cam.transform.right * (Rng() - 0.5f) * 2f);
     }
 
     void ResolveSearch()

@@ -39,7 +39,7 @@ namespace Snow
     bool phoneOpen; int phoneApp, phoneSel; float phoneRaise; string activeJob;
     DayStats stats = new DayStats(); DayStats summaryStats; int summaryDay; float summaryDue;
     List<Effect> effects = new List<Effect>();
-    float intensity, beat, damageFlash, hitMark;
+    float intensity, beat, damageFlash;
     string endText = ""; int score;
     List<Spot> spots = new List<Spot>(); List<Drop> drops = new List<Drop>();
 
@@ -82,7 +82,10 @@ namespace Snow
       BuildPlayer();
       ResetRun();
       scene = Scene.Title;
+      Time.timeScale = 0f;  // physics (shells, mags, bodies) only runs in Play
     }
+
+    void OnDisable() { Time.timeScale = 1f; }
 
     void SetupLighting()
     {
@@ -117,10 +120,10 @@ namespace Snow
       invCans = 0; mix = 3; packT = 0; nextOrder = 4; orderId = 1; firstOrder = false; unread = 0;
       susp = 0; wanted = false; lostT = 0; backupT = 0; searchCop = null; searchT = 0; raid = null;
       dealer = new Dealer(); bribed = false; phoneOpen = false; phoneApp = 0; phoneSel = 0; phoneRaise = 0; activeJob = null;
-      stats = new DayStats(); intensity = 0; damageFlash = 0; hitMark = 0; endText = ""; score = 0;
+      stats = new DayStats(); intensity = 0; damageFlash = 0; endText = ""; score = 0;
       stash.Clear(); stash["motel"] = new Stash { owned = true }; stash["garage"] = new Stash();
       vendUsed.Clear(); vendUsed["v1"] = 0; vendUsed["v2"] = 0; vendUsed["v3"] = 0;
-      slot = 0; ammo = C.pistolMag; reloadT = 0; fireT = 0; kick = 0;
+      slot = 0; ammo = C.pistolMag; reloadT = 0; fireT = 0; shownModel = -2;
       MakeSpots(); MakeDrops();
       PlacePlayerAtMotel();
       health = C.health;
@@ -420,13 +423,16 @@ namespace Snow
       bool locked = s == Scene.Play;
       Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
       Cursor.visible = !locked;
+      Time.timeScale = locked ? 1f : 0f;
     }
 
     // ---- frame ----------------------------------------------------------------------------
 
     void Update()
     {
-      float dt = Mathf.Min(Time.deltaTime, 0.05f);
+      // unscaled so the title and summary cameras keep moving while timeScale is 0; clamped against hitches
+      float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+      lockClick = false;
       if (SnowInput.Pressed(K.M)) sfx.muted = !sfx.muted;
       switch (scene)
       {
@@ -436,7 +442,8 @@ namespace Snow
           break;
         case Scene.Play:
           if (SnowInput.Pressed(K.P) || SnowInput.Pressed(K.Escape)) { GoTo(Scene.Pause); break; }
-          if (Cursor.lockState != CursorLockMode.Locked && SnowInput.FirePressed()) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
+          // the click that captures the cursor is swallowed so it doesn't fire
+          if (Cursor.lockState != CursorLockMode.Locked && SnowInput.FirePressed()) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; lockClick = true; }
           UpdatePlay(dt);
           UpdateCamera(dt);
           break;
