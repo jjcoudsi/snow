@@ -199,7 +199,7 @@ namespace Snow.Game
     /// <summary>Marker, palms, sea, sky and sun, bench stock. active = the compass job (play only).</summary>
     public void Tick(Job active, bool play)
     {
-      float t = _x.T; var town = _x.Town; var cam = _x.Cam;
+      float t = _x.T; var town = _x.Town;
       Vector3 tp = Vector3.zero; float ty = 0;
       bool show = play && TargetPos(active, out tp, out ty);
       _marker.gameObject.SetActive(show);
@@ -207,20 +207,9 @@ namespace Snow.Game
       int k = 0;
       foreach (var c in town.palms) { float ph = k++ * 0.7f; c.localRotation = Quaternion.Euler(Mathf.Cos(t * 1.1f + ph) * 3, 0, Mathf.Sin(t * 1.3f + ph) * 3.5f); }
       town.water.position = new Vector3(town.water.position.x, 0.05f + Mathf.Sin(t * 0.8f) * 0.05f, town.water.position.z);
-      // the day goes by: sun lowers and warms, sky dims after 17:00
+      // sun angle by hour; its colour, ambient, fog and sky belong to MoodDirector (M1-21)
       float hour = _x.Sim.HourOfDay;
-      float dusk = Mathf.Clamp01((hour - 17) / 5f);
-      Color sky = new Color(0.56f - 0.2f * dusk, 0.83f - 0.4f * dusk, 1f - 0.45f * dusk);
-      // the dark shift: fights and raids drain the colour out of the world
-      float I = Intensity;
-      Color grey = new Color(0.35f, 0.37f, 0.42f);
-      cam.backgroundColor = Color.Lerp(sky, grey, I * 0.7f);
-      RenderSettings.fogColor = cam.backgroundColor;
-      _sun.color = Color.Lerp(new Color(1, 0.95f - 0.25f * dusk, 0.84f - 0.4f * dusk), new Color(0.75f, 0.78f, 0.9f), I * 0.8f);
-      _sun.intensity = Mathf.Lerp(1.25f - 0.45f * dusk, 0.7f, I);
       _sun.transform.rotation = Quaternion.Euler(Mathf.Lerp(55, 20, Mathf.Clamp01((hour - 8) / 14f)), -30 + (hour - 8) * 6, 0);
-      RenderSettings.ambientSkyColor = Color.Lerp(Shapes.Hex("#cfe9ff"), grey, I * 0.6f);
-      RenderSettings.ambientEquatorColor = Color.Lerp(Shapes.Hex("#e8dcc4"), grey, I * 0.6f);
       int key = BenchKey();
       if (key != _benchKey) { _benchKey = key; UpdateBenches(); }
     }

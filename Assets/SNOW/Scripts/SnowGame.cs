@@ -20,7 +20,7 @@ namespace Snow
     [Tooltip("Tuning values. Leave empty to use the defaults in SnowConfig.cs.")]
     public SnowConfig config;
 
-    [Tooltip("Key and mouse bindings (Assets/SNOW/Input/Snow.inputactions). Empty = load that path in the editor.")]
+    [Tooltip("Key and mouse bindings. Empty = Resources/Input/Snow.inputactions (editor and builds).")]
     public UnityEngine.InputSystem.InputActionAsset input;
 
     public enum Scene { Title, Play, Pause, Summary, Over, Results }
@@ -59,6 +59,7 @@ namespace Snow
       _x.Cam.clearFlags = CameraClearFlags.SolidColor;
       camGo.AddComponent<AudioListener>();
       camGo.tag = "MainCamera";
+      gameObject.AddComponent<MoodDirector>().Init(_x);  // M1-21: sun, ambient, fog, sky, volumes
       _x.Feel.Init(_x);  // view models hang off the camera
       _x.Sfx = new Sfx(gameObject, C.volume);
       _x.Fx.Init(_x); _x.Look.Init(_x); _x.Combat.Init(_x); _x.Cops.Init(_x); _x.Interact.Init(_x); _x.Hud.Init(_x);
