@@ -1,9 +1,9 @@
 # Strings index (M1-05, writer)
 
-File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 654 ids. Beat numbers are GAME_PLAN §4.3.
+File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 652 ids. Beat numbers are GAME_PLAN §4.3.
 
 ## Placeholders
-- `{name}`, `{name2}`, `{product}`, `{place}`, `{tier}`, `{action}`: plain text the caller passes in, usually from a `name.*`, `product.*.name`, `place.*`, `tier.*` or `action.*` id.
+- `{name}`, `{name2}`, `{product}`, `{place}`, `{tier}`, `{action}`: plain text the caller passes in, usually from a `name.*`, `product.<snake_id>`, `place.*`, `tier.*` or `action.*` id.
 - `{amount:money}`, `{owed:money}`, `{cut:money}`, `{clean:money}`, `{low:money}`, `{high:money}`: whole dollars, formatted by `Loc` (`fmt.money` = `${n}`).
 - `{time:clock}`, `{from:clock}`, `{to:clock}`: in-game clock, 24h (`22:00`).
 - `{count:int}`, `{day:int}`, `{mix:int}`, `{min:int}`, `{hours:int}`, `{max:int}`, `{loose:int}`, `{maxLoose:int}`, `{reserve:int}`: whole numbers.
@@ -18,7 +18,7 @@ File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` ma
 | `fmt.*` | `Loc` | money/number/clock format settings (flat stand-in for `_meta.fmt`) |
 | `name.*` | text threads, speaker labels, contacts | speaker ids, never colour by display name (L2) |
 | `place.*`, `place.zone.*` | order texts, map, compass, events | world places and the 4 M1 zones + Pier |
-| `product.*` | Dex shop, sale panel, stash, tooltips | Street Cut, Beach Powder; `product.unit.*` plurals; `product.pinkPeak` flavour |
+| `product.<snake_id>.blurb`, `product.unit.*`, `product.mix`, `product.can.hint`, `product.pink_peak` | Dex shop, sale panel, stash, tooltips | blurbs for street_cut and beach_powder (names are the data keys `product.<snake_id>`, one style: snake_case like the data); plurals; Pink Peak flavour |
 | `prop.funeralCard.*` | look-at prop in Room 7 | beat 0 |
 | `vince.open.*` | inbox | beat 1 (Vince's 2 texts) |
 | `vince.diner.look` | caption/look-at | beat 14 cameo (no talk) |
@@ -77,7 +77,7 @@ File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` ma
 | `action.*` | rebinding labels (Input System actions) | §11.2, D11 |
 | `event.hotTip.*`, `event.lunch.*` + `cop.lunch.*`, `event.jackpot.*`, `event.frisk.*` + `cop.frisk.*`, `event.gull.*` + `note.gull.*` | the 5 M1 street events (title, body, barks, end) | §11.1 |
 | `hint.*` | one-time hints | various |
-| `product.<snake_id>`, `customer.*`, `weapon.*`, `gear.*`, `event.<snake_id>` | `nameKey` fields in `products/customers/weapons/events.json` (systems-designer data); display names only. Includes M2+ items (Rock, Fishscale, Glacier, Blue Peak, the 5 M2 regulars, SMG/shotgun/rifle, armor, 9 later events) so every data ref resolves | data defs |
+| `product.<snake_id>`, `customer.*`, `weapon.*`, `gear.*`, `event.<snake_id>` | `nameKey` fields in `products/customers/weapons/events.json` (systems-designer data); display names only. Includes M2+ items (Rock, Fishscale, Glacier, Blue Peak, the 5 M2 regulars, SMG/shotgun/rifle, armor, 8 later events) so every data ref resolves | data defs |
 | `marco.closed`, `scanner.raid.empty` | **reserved**, kept from old code; Marco is M2, raids are off in M1 | — |
 
 ## Kept lines from the old code (9)
