@@ -16,10 +16,10 @@ Checks available without opening Unity: `tests/run.cmd` (Sim unit tests) and `te
 | W2-03 Sim core (W2-04..08 ports follow) | lead-programmer | technical-director | done (engine-programmer PASS, R1 fixed) | a8513dc |
 | W2-04 economy + product port | lead-programmer | gameplay-programmer | done (gameplay-programmer PASS) | 718d5c3 |
 | W2-07 police port (LOS for instant wanted) | lead-programmer (2nd) | ai-programmer | done (ai-programmer review fixes in) | 10c1517 |
-| W2-05/06/08 customers, raids, day flow ports | lead-programmer | qa-tester / gameplay-programmer | W2-05 done; W2-06 review (qa-lead); W2-08 review (qa-tester) 0b27a68 | |
-| M1-08 police perception | ai-programmer | qa-lead | review (qa-lead) | bde890c |
+| W2-05/06/08 customers, raids, day flow ports | lead-programmer | qa-tester / gameplay-programmer | W2-05, W2-06 done (qa PASS; F1 before raids on); W2-08 review (qa-tester) | |
+| M1-08 police perception | ai-programmer | qa-lead | fixes F1-F3 working | bde890c |
 | M1-02 economy rules (M1) | gameplay-programmer | economy-designer | review (economy-designer) | 6defdaf |
-| M1-06 street deals | ai-programmer | systems-designer | working | |
+| M1-06 street deals | ai-programmer | systems-designer | review (systems-designer) | 398f64c |
 | M1-07 regulars | gameplay-programmer | qa-tester | working | |
 | M1-14 EscapeLab (headless) | prototyper | systems-designer | working | |
 | W2-09 split SnowGame into controllers | unity-specialist | lead-programmer | working | |

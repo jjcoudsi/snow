@@ -28,3 +28,8 @@ All Sim modules run in legacy mode for W2-09: play must feel unchanged. M1 modes
 
 ## Art (M1-20)
 - `SnowArt.DefaultSlot` add `sleeve` #e0802b, `cuff` #b85f18, `product`. `Town.SixPack` spawns `Prop_SixPack_<Product>` variants. FP_Fists at camera-local (0, -0.2, 0.4); punch by moving `HandR`; `KnuckleR` is the hit point. Interior child names are listed at the top of Tools/Blender/interiors.py.
+
+## From the W2-08 review
+- Stop calling un.Tick during a stop-and-search (today's clock froze then).
+- Pass game.Story into LegacyRun so story state is saved.
+
