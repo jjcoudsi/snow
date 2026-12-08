@@ -22,12 +22,15 @@ namespace Snow.Sim
     public int MinMix;
     /// <summary>Absolute game seconds (GameClock.TotalSeconds).</summary>
     public long PlacedAt, DueAt, ExpiresAt;
-    /// <summary>M1: product asked for (null = any, today's orders).</summary>
+    /// <summary>M1: product asked for (null = any, today's orders). A regular's order (product set) is still
+    /// deliverable AT ExpiresAt ("late ≤ 1 game hour") and expires one second later; today's are gone at
+    /// ExpiresAt. Derived, not saved, so the save format is unchanged.</summary>
     public string ProductId;
     /// <summary>M1: hand-over possible from this game second (Walt's window opens next morning); 0 = at once.</summary>
     public long OpenAt;
     /// <summary>M1: a hand-over was refused once already (the trust loss is not taken twice).</summary>
     public bool Refused;
+
   }
 
   public enum DealOutcome
@@ -44,7 +47,7 @@ namespace Snow.Sim
   {
     IReadOnlyList<Order> Open { get; }
     void Tick(float dt, GameClock clock);
-    DealResult Deliver(int orderId, IInventory bag, IWallet wallet);
+    DealResult Deliver(int orderId, IInventory bag, IWallet wallet, bool copSaw = false);
     int TrustOf(string customerId);
   }
 
@@ -105,9 +108,9 @@ namespace Snow.Sim
 
     void ICustomerService.Tick(float dt, GameClock clock) => Tick(dt, clock);
 
-    DealResult ICustomerService.Deliver(int orderId, IInventory bag, IWallet wallet) =>
+    DealResult ICustomerService.Deliver(int orderId, IInventory bag, IWallet wallet, bool copSaw) =>
       bag is Inventory inv && wallet is Wallet w && Econ != null
-        ? Deliver(orderId, inv, w, Econ, _lastNow)
+        ? Deliver(orderId, inv, w, Econ, _lastNow, copSaw)
         : new DealResult(DealOutcome.Invalid, orderId, null, 0, 0);
 
     public IReadOnlyList<Order> Open => State.Orders;
@@ -122,7 +125,8 @@ namespace Snow.Sim
     /// <summary>A2: an order is deliverable while now &lt; ExpiresAt, the same test Deliver uses. Lists shown to
     /// the player (phone, compass, drop prompt) filter with this so they never offer an order Deliver refuses;
     /// the next Tick removes it with the miss penalty.</summary>
-    public static bool IsLive(Order o, long now) => o != null && now < o.ExpiresAt;
+    public static bool IsLive(Order o, long now) =>
+      o != null && (now < o.ExpiresAt || (o.ProductId != null && now == o.ExpiresAt));
 
     /// <summary>The order if it is listed and still deliverable at <paramref name="now"/>, else null.</summary>
     public Order FindLive(int orderId, long now)
@@ -204,7 +208,7 @@ namespace Snow.Sim
       for (int i = State.Orders.Count - 1; i >= 0; i--)
       {
         Order o = State.Orders[i];
-        if (now < o.ExpiresAt) continue;
+        if (IsLive(o, now)) continue;
         State.Orders.RemoveAt(i);
         State.Rep = Math.Max(0, State.Rep - Rules.RepPerMiss);
         events?.Push(new SimEvent(SimEventKind.OrderClosed, -1, o.CustomerId, cue: CueMissed, value: o.Id));

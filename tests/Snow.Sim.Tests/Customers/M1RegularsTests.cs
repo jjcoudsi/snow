@@ -299,7 +299,7 @@ namespace Snow.Sim.Tests.Customers
       Assert.That((svc.TrustOf(Reg.Jo), svc.TrustOf("nobody")), Is.EqualTo((20, -1)));
       g.Give(Reg.SC, 2);
       DealResult r = svc.Deliver(svc.Open[0].Id, g.Bag, g.Wallet, copSaw: true);
-      Assert.That((r.Ok, r.TrustDelta), Is.EqualTo((true, 7 - 5)));
+      Assert.That((r.Ok, r.TrustDelta), Is.EqualTo((true, 9 - 5))); // mix 2 vs min 1: 7 + 2 extra, then cop −5
     }
   }
 

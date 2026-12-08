@@ -160,7 +160,7 @@ namespace Snow.Sim.Tests.Customers
       g.Tick(AtAbs(Abs(1, 13)));
       g.Deliver(Reg.Jo, AtAbs(Abs(1, 13, 1))); // empty bag
       Assert.That(g.S(Reg.Jo).Trust, Is.EqualTo(14));
-      g.Tick(AtAbs(Abs(1, 17))); // due 16:00, expires 17:00
+      g.Tick(AtAbs(Abs(1, 17) + 1)); // due 16:00; deliverable through 17:00, missed one second later
       Assert.That(g.S(Reg.Jo).Trust, Is.EqualTo(0));
       Assert.That(g.S(Reg.Jo).Left, Is.True);
       Assert.That(g.Board.Open, Is.Empty);
