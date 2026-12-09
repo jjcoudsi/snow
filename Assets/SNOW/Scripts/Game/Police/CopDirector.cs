@@ -29,6 +29,15 @@ namespace Snow.Game
     public readonly List<Vector3> Path = new List<Vector3>(16);
     public int PathIdx; public Vector3 PathGoal; public bool PathOk;
     public CopMode Mode => Rec.Mode;
+
+    /// <summary>Back to a fresh agent for reuse (perf H3 review F5): every field a spawn would set.</summary>
+    public void ResetForSpawn()
+    {
+      Id = 0; Rec = null; Model = null; Pos = Target = RaidTo = default;
+      Yaw = FireT = DownT = Flank = Fall = Flinch = FlinchYaw = 0; Aiming = false; AimDist = 0; Tumbling = false;
+      LastMode = default; Intent = default; HasIntent = false;
+      Path.Clear(); PathIdx = 0; PathGoal = default; PathOk = false;
+    }
     public bool Down => Rec.Mode == CopMode.Down;
   }
 
@@ -45,17 +54,21 @@ namespace Snow.Game
 
     // ---- model pool (perf H3): built up to the cap once, reused; no Instantiate/Destroy mid-chase ---------
 
-    /// <summary>The most cops on screen at once (3 patrols + 6 backup at three stars).</summary>
-    public const int PoolCap = 9;
-    readonly Stack<Person> _free = new Stack<Person>(PoolCap);
-    readonly Dictionary<Person, int[]> _layers = new Dictionary<Person, int[]>(PoolCap);
+    /// <summary>Fallback for the most cops at once; the live cap is police.json force.copCap (CopBrain tuning).</summary>
+    const int DefaultCap = 9;
+    int PoolCap => Sim?.M1?.Brain != null ? Sim.M1.Brain.Tuning.CopCap : DefaultCap;
+    readonly Stack<Person> _free = new Stack<Person>(DefaultCap);
+    readonly Stack<CopAgent> _freeAgents = new Stack<CopAgent>(DefaultCap);
+    readonly Dictionary<Person, int[]> _layers = new Dictionary<Person, int[]>(DefaultCap);
     Transform _poolRoot;  // not under Dynamic: WorldView.ResetRun clears Dynamic
 
     /// <summary>Builds models until the pool holds the cap (live + free). Call at run start, not mid-chase.</summary>
     public void Prewarm()
     {
       if (_poolRoot == null) _poolRoot = new GameObject("Cop pool").transform;
-      while (_free.Count + Agents.Count < PoolCap) { var m = MakeModel(); m.gameObject.SetActive(false); _free.Push(m); }
+      int cap = PoolCap;
+      while (_free.Count + Agents.Count < cap) { var m = MakeModel(); m.gameObject.SetActive(false); _free.Push(m); }
+      while (_freeAgents.Count + Agents.Count < cap) _freeAgents.Push(new CopAgent());
     }
 
     Person MakeModel()
@@ -81,7 +94,11 @@ namespace Snow.Game
     {
       if (m == null) return;
       var rb = m.GetComponent<Rigidbody>();
-      if (rb != null) { if (!rb.isKinematic) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; } rb.isKinematic = true; }
+      if (rb != null)
+      {
+        if (!rb.isKinematic) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
+        rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.None; rb.detectCollisions = false;  // F3: transform writes win
+      }
       var col = m.GetComponent<CapsuleCollider>(); if (col != null) col.enabled = false;
       int[] layers;
       if (_layers.TryGetValue(m, out layers))
@@ -93,6 +110,14 @@ namespace Snow.Game
       m.transform.rotation = Quaternion.identity;
       m.gameObject.SetActive(false);
       _free.Push(m);
+    }
+
+    /// <summary>A cop leaves play: model and agent both go back to their pools.</summary>
+    void Retire(CopAgent c)
+    {
+      Release(c.Model);
+      c.ResetForSpawn();
+      _freeAgents.Push(c);
     }
 
     // same depth-first order as GetComponentsInChildren<Transform>, without allocating
@@ -108,7 +133,7 @@ namespace Snow.Game
     /// <summary>Removes every cop model (the Sim list is reset by the police rules / new game).</summary>
     public void Clear()
     {
-      foreach (var c in Agents) { Release(c.Model); if (Sim.Hits != null) Sim.Hits.Remove(c.Id); }
+      foreach (var c in Agents) { if (Sim.Hits != null) Sim.Hits.Remove(c.Id); Retire(c); }
       Agents.Clear();
     }
 
@@ -132,11 +157,10 @@ namespace Snow.Game
         if (id < 0) id = Sim.State.World.AllocateId();
         rec = Sim.Police.AddCop(id, GameContext.ToSim(p), mode);
       }
-      var c = new CopAgent
-      {
-        Id = id, Rec = rec, Pos = p, FireT = 1 + _x.Rng(), Flank = (_x.Rng() - 0.5f) * 8,
-        Model = TakeModel(), LastMode = rec.Mode,
-      };
+      var c = _freeAgents.Count > 0 ? _freeAgents.Pop() : new CopAgent();
+      c.ResetForSpawn();
+      c.Id = id; c.Rec = rec; c.Pos = p; c.FireT = 1 + _x.Rng(); c.Flank = (_x.Rng() - 0.5f) * 8;
+      c.Model = TakeModel(); c.LastMode = rec.Mode;
       c.Model.transform.position = p + Vector3.up * 0.25f;
       c.Target = NextNode(c);
       Sim.Hits.Add(id, TargetKind.Cop);
@@ -258,7 +282,7 @@ namespace Snow.Game
         {
           c.DownT += dt;
           if (!c.Tumbling) { c.Fall = Mathf.Min(90, c.Fall + dt * 340); m.transform.position = c.Pos + Vector3.up * 0.25f; m.transform.rotation = Quaternion.Euler(-c.Fall, c.Yaw * Mathf.Rad2Deg, 0); }
-          if (c.DownT > 10) { Release(m); Sim.Police.RemoveCop(c.Id); Sim.Hits.Remove(c.Id); Agents.RemoveAt(i); }
+          if (c.DownT > 10) { Sim.Police.RemoveCop(c.Id); Sim.Hits.Remove(c.Id); Agents.RemoveAt(i); Retire(c); }
           continue;
         }
         Vector3 tgt = c.Pos; float speed = C.copWalk; bool move = true;
@@ -348,8 +372,7 @@ namespace Snow.Game
         var c = Find(it.CopId); if (c == null) continue;
         if (it.Despawn)
         {
-          Release(c.Model);
-          Sim.Hits.Remove(c.Id); Agents.Remove(c);
+          Sim.Hits.Remove(c.Id); Agents.Remove(c); Retire(c);
           continue;
         }
         if (it.Teleport) { c.Pos = GameContext.ToUnity(it.TeleportTo); c.Path.Clear(); c.PathOk = false; }

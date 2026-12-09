@@ -253,7 +253,9 @@ namespace Snow.Game
       _x.Fx.Puff(hit.point + hit.normal * 0.02f, "#d9d2c0", 6, 0.05f);
       _x.Sfx.PlayAt(hit.rigidbody != null || hit.collider.name.Contains("car") ? "impactMetal" : "impactConcrete", hit.point);
       _x.Fx.Puff(hit.point + hit.normal * 0.02f, "#ffe08a", 2, 0.03f);
-      // only follow things that move; parenting to a scaled static box would stretch the decal
+      // only follow things that move; parenting to a scaled static box would stretch the decal. No holes in
+      // people: cop models are pooled and would wear them into their next life (H3 review F2)
+      if (hit.rigidbody != null && hit.rigidbody.GetComponent<Person>() != null) return;
       _x.Fx.Pool.Decal(hit.point + hit.normal * 0.006f, hit.normal, hit.rigidbody != null ? hit.rigidbody.transform : _x.Dynamic);
     }
 
@@ -289,7 +291,7 @@ namespace Snow.Game
       col.center = new Vector3(0, 1.05f, 0); col.height = 2.2f; col.radius = 0.4f;
       Physics.IgnoreCollision(col, _x.Motor.Controller);
       var rb = go.GetComponent<Rigidbody>(); if (rb == null) rb = go.AddComponent<Rigidbody>();
-      rb.isKinematic = false;
+      rb.isKinematic = false; rb.detectCollisions = true;
       rb.mass = 70; rb.interpolation = RigidbodyInterpolation.Interpolate;
       Vector3 push = new Vector3(dir.x, 0, dir.z).normalized * (head ? C.tumbleHead : C.tumbleBody) + Vector3.up * 2.5f;
       rb.AddForce(push, ForceMode.VelocityChange);
