@@ -33,8 +33,8 @@ namespace Snow.Sim.Tests.Story
     }
 
     /// <summary>Fresh rig; the opening front is given on Day 1 at 08:30 unless front is false.</summary>
-    /// <summary>Payment-mechanics rigs pay on Day 1; the M1-24 "no payback before Day 2 07:00" window has its
-    /// own tests (DexTests.PaybackWindow, M1RunTests.DexRefusesPaymentBeforeDayTwoSeven).</summary>
+    /// <summary>Payment-mechanics rigs pay on Day 1; the M1-24 "no payback before Day 2 13:00" window has its
+    /// own tests (DexTests.PaybackWindow*, M1RunTests.DexRefusesPaymentBeforePaybackTime).</summary>
     public static DexRules PayAnyTime(DexRules r) { r.PaybackFromDay = 0; r.PaybackFromMinute = 0; return r; }
 
     public static Rig Make(long dirty = 200, long clean = 0, bool front = true, DexRules rules = null)
@@ -156,15 +156,16 @@ namespace Snow.Sim.Tests.Story
     }
 
     [Test]
-    public void PaybackWindow_NothingBeforeDayTwoSeven_StreetCutBagsFromTheFront()
+    public void PaybackWindow_NothingBeforeDayTwoOnePm_StreetCutBagsFromTheFront()
     {
       var g = DexRig.Make(dirty: 600, rules: DexRules.FromDefs(DexRig.Defs()));
       Assert.That(g.Dex.Pay(g.Wallet, 50, DexRig.At(1, 14), g.World, g.Events).Result, Is.EqualTo(DexResult.TooEarly));
       Assert.That(g.Dex.Pay(g.Wallet, 50, DexRig.At(2, 6, 59), g.World, g.Events).Result, Is.EqualTo(DexResult.Away));
-      Assert.That(g.Dex.Pay(g.Wallet, 50, DexRig.At(2, 7), g.World, g.Events).Result, Is.EqualTo(DexResult.Ok));
+      Assert.That(g.Dex.Pay(g.Wallet, 50, DexRig.At(2, 12, 59), g.World, g.Events).Result, Is.EqualTo(DexResult.TooEarly));
+      Assert.That(g.Dex.Pay(g.Wallet, 50, DexRig.At(2, 13), g.World, g.Events).Result, Is.EqualTo(DexResult.Ok));
       g.EmptyBag();
-      Assert.That(g.Dex.BuyBag(DexRig.SC, g.Wallet, g.Bag, DexRig.At(2, 8)), Is.EqualTo(DexResult.Ok), "Street Cut: from the front");
-      Assert.That(g.Dex.BuyBag(DexRig.BP, g.Wallet, g.Bag, DexRig.At(2, 8)), Is.EqualTo(DexResult.ShopLocked));
+      Assert.That(g.Dex.BuyBag(DexRig.SC, g.Wallet, g.Bag, DexRig.At(2, 14)), Is.EqualTo(DexResult.Ok), "Street Cut: from the front");
+      Assert.That(g.Dex.BuyBag(DexRig.BP, g.Wallet, g.Bag, DexRig.At(2, 14)), Is.EqualTo(DexResult.ShopLocked));
     }
 
     [Test]

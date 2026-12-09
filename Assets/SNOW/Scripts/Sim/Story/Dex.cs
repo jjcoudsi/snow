@@ -72,7 +72,7 @@ namespace Snow.Sim.Story
     /// <summary>Shop: bags are not unlocked yet, or locked while late.</summary>
     ShopLocked,
     UnknownProduct,
-    /// <summary>Pay: Dex takes nothing before Day 2 07:00 (M1-24 ruling, dex.front.paybackFrom*).</summary>
+    /// <summary>Pay: Dex takes nothing before Day 2 13:00 (M1-24 ruling, dex.front.paybackFrom*).</summary>
     TooEarly,
   }
 
@@ -99,7 +99,7 @@ namespace Snow.Sim.Story
     public int Remind1Bp = 5000, Remind2Bp = 9000;
     public bool PartialPayments = true;
     /// <summary>M1-24 ruling: no payment (full or partial) before this game day and minute.</summary>
-    public int PaybackFromDay = 2, PaybackFromMinute = 7 * 60;
+    public int PaybackFromDay = 2, PaybackFromMinute = 13 * 60;
     /// <summary>M1-24 ruling (shop.streetCutOpensOn = front_received): this product's bags are on sale from the
     /// front on; every other product waits for the first repayment. Null = all wait.</summary>
     public string EarlyBagProduct = "street_cut";
@@ -248,7 +248,7 @@ namespace Snow.Sim.Story
     public bool SellsBag(string productId) =>
       ShopOpen && (State.FirstFrontRepaid || (EarlyBagsOpen && productId == Rules.EarlyBagProduct));
 
-    /// <summary>Dex takes payments from Day 2 07:00 (M1-24 ruling).</summary>
+    /// <summary>Dex takes payments from Day 2 13:00 (M1-24 ruling, data).</summary>
     public bool TakesPayment(GameClock clock) =>
       clock != null && clock.TotalSeconds >= GameClock.AbsoluteSeconds(Rules.PaybackFromDay, Rules.PaybackFromMinute);
 

@@ -223,7 +223,7 @@ Median net worth at minute 45: **$650-950** (p10 ≥ $250, p90 ≤ $2,000). Pist
 
 ### 7.4 Dex's front and the mercy front [M1] *(James to confirm)*
 - **Front:** 1 Street Cut bag (pre-packed as 4 packs at mix 3), **$150 owed**. Partial payments allowed at Dex.
-- **Payback opens Day 2, 07:00** (Dex: "Tomorrow. I don't take motel money."). Before that he still sells Street Cut bags at $130, so the $200 start buys a restock, not an instant payoff. *Why:* with $200 in hand the $150 tab was paid at 0:15 in every M1-24 run, which skipped beat 12, the debt objective and the reminders; this keeps "fists and $200" and lands payback at ~10-14 min.
+- **Payback opens Day 2, 13:00** (Dex: "Tomorrow. I don't take motel money."). Before that he still sells Street Cut bags at $130, so the $200 start buys a restock, not an instant payoff. *Why:* with $200 in hand the $150 tab was paid at 0:15 in every M1-24 run, which skipped beat 12, the debt objective and the reminders; this keeps "fists and $200" and lands payback at ~10-14 min. *M1-24 re-run:* 07:00 → 13:00 (data `dex.front.paybackFromTime`).
 - **Due:** Day 2, 22:00 ("tomorrow night"). Reminder texts at 50% and 90% of the time left. Soft deadline, never a game over:
 
 | When | Effect |

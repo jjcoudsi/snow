@@ -51,9 +51,9 @@ namespace Snow.Sim.Tests.Story
       return r;
     }
 
-    /// <summary>M1-24 ruling: Dex takes no payment (full or partial) before Day 2 07:00, and says so.</summary>
+    /// <summary>M1-24 ruling: Dex takes no payment (full or partial) before Day 2 13:00 (data), and says so.</summary>
     [Test]
-    public void DexRefusesPaymentBeforeDayTwoSeven()
+    public void DexRefusesPaymentBeforePaybackTime()
     {
       M1Run r = Fronted(out var q);
       r.Wallet.Earn(500);
@@ -69,10 +69,10 @@ namespace Snow.Sim.Tests.Story
       Assert.That(log.FindAll(e => e.Text == Dex.TooEarlyNoteId && e.From == "dex").Count, Is.EqualTo(2));
       Assert.That((r.Dex.State.Owed, r.Wallet.Dirty), Is.EqualTo((owed, dirty)), "nothing moved");
 
-      Assert.That(r.Clock.SkipToAbsolute(GameClock.AbsoluteSeconds(2, 6 * 60 + 59)), Is.True);
-      Assert.That(r.PayDex(10, q, out _).Result, Is.Not.EqualTo(DexResult.Ok), "06:59 Day 2 (Dex away or too early)");
-      Assert.That(r.Clock.SkipToAbsolute(GameClock.AbsoluteSeconds(2, 7 * 60)), Is.True);
-      Assert.That(r.PayDex(10, q, out _).Result, Is.EqualTo(DexResult.Ok), "partial at 07:00 Day 2");
+      Assert.That(r.Clock.SkipToAbsolute(GameClock.AbsoluteSeconds(2, r.Dex.Rules.PaybackFromMinute - 1)), Is.True);
+      Assert.That(r.PayDex(10, q, out _).Result, Is.EqualTo(DexResult.TooEarly), "a minute before, Day 2");
+      Assert.That(r.Clock.SkipToAbsolute(GameClock.AbsoluteSeconds(2, r.Dex.Rules.PaybackFromMinute)), Is.True);
+      Assert.That(r.PayDex(10, q, out _).Result, Is.EqualTo(DexResult.Ok), "partial at the payback time, Day 2");
       DexPayResult full = r.PayDex(r.Dex.State.Owed, q, out var payback);
       Assert.That(full.FirstRepaid, Is.True);
       Assert.That(payback, Is.SameAs(Conversation.Payback));
@@ -258,13 +258,31 @@ namespace Snow.Sim.Tests.Story
       Assert.That(loaded.Opening.State.GateChoice, Is.EqualTo(1));
     }
 
+    /// <summary>
+    /// M1-24 re-run (payback from Day 2 13:00): over seeds 1-20 the scripted bot never soft-locks, and at least
+    /// 16 of 20 (80%) reach the stage-2 gate inside 45 min. Why 80%: the 50-seed run (runner `m1`) gives 47/50
+    /// (94%) at 45 min and 49/50 at 60; the misses are slow runs (busts, mercy loops), not locks. 80% leaves room
+    /// for bot and tuning drift while a real regression (gate out of reach, pacing doubling) still fails.
+    /// </summary>
     [Test]
-    public void ScriptedBot_ReachesStageTwoGate_Inside45Minutes([Values(1UL, 2UL, 3UL, 4UL, 5UL)] ulong seed)
+    public void ScriptedBot_NoSoftLock_MostSeedsReachStageTwoGateInside45Minutes()
     {
-      M1BotReport rep = new M1Bot(Defs(), seed).Play(45 * 60);
-      Assert.That(rep.ReachedGate, Is.True, rep.ToString());
-      Assert.That(rep.FirstSaleSec, Is.InRange(0, 120), "first sale inside the opening minutes");
-      Assert.That(rep.BeatSec[(int)Beat.StageGate], Is.GreaterThan(0));
+      const int Seeds = 20, NeedGate = 16;
+      int gates = 0;
+      var misses = new System.Text.StringBuilder();
+      for (ulong seed = 1; seed <= Seeds; seed++)
+      {
+        M1BotReport rep = new M1Bot(Defs(), seed).Play(45 * 60);
+        Assert.That(rep.SoftLock, Is.Null, "soft lock: " + rep);
+        if (rep.ReachedGate)
+        {
+          gates++;
+          Assert.That(rep.BeatSec[(int)Beat.StageGate], Is.GreaterThan(0), rep.ToString());
+          Assert.That(rep.FirstSaleSec, Is.InRange(0, 120), "first sale inside the opening minutes: " + rep);
+        }
+        else misses.AppendLine(rep.ToString());
+      }
+      Assert.That(gates, Is.GreaterThanOrEqualTo(NeedGate), "gate inside 45 min; misses: " + System.Environment.NewLine + misses);
     }
   }
 }

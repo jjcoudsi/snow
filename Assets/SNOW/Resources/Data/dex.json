@@ -32,9 +32,9 @@
       0.9
     ],
     "partialPayments": true,
-    "_paybackFrom": "M1-24 ruling: Dex takes no payment (full or partial) before this game day/time; the deadline is unchanged",
+    "_paybackFrom": "M1-24 ruling: Dex takes no payment (full or partial) before this game day/time (13:00 after the M1-24 re-run); the deadline is unchanged",
     "paybackFromDay": 2,
-    "paybackFromTime": "07:00",
+    "paybackFromTime": "13:00",
     "autosaveOnReceive": true
   },
   "late": {

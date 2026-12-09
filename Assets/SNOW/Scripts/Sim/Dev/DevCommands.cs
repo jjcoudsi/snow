@@ -410,7 +410,7 @@ namespace Snow.Sim.Dev
       var dex = NewDex();
       if (!S.Dex.FirstFrontRepaid && S.Dex.Owed > 0)
       {
-        if (!dex.TakesPayment(S.Clock)) // M1-24: Dex takes payback from Day 2 07:00
+        if (!dex.TakesPayment(S.Clock)) // M1-24: Dex takes payback from Day 2 13:00 (dex.front.paybackFrom*)
         {
           SkipClockTo(GameClock.AbsoluteSeconds(_c.Dex.PaybackFromDay, _c.Dex.PaybackFromMinute));
           Note(log, "clock to " + S.Clock); // loc-ok: dev diagnostic
