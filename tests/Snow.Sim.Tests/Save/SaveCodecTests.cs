@@ -22,23 +22,23 @@ namespace Snow.Sim.Tests.Save
     /// <summary>A mid-game state touching every module, built only through sim rules and fields.</summary>
     internal static GameState BusyState()
     {
-      var econ = EconomyRules.Legacy();
+      var econ = EconomyRules.FromDefs(DefsLoader.Load(Snow.Sim.Tests.Core.TuningTests.ReadData));
       var s = GameState.NewGame(0x5A0E_2026UL, null, econ);
       s.Clock = GameClock.FromSave(GameClock.AbsoluteSeconds(2, 14 * 60 + 25) + 17, 3);
       s.PlaySeconds = 1834.25;
       PlayerState p = s.Player(0);
       var w = new Wallet(p.Wallet, econ);
       w.Earn(1234);
-      w.Launder("v2", s.Clock.Day, 300);
+      w.Launder("snowcap_v2", s.Clock.Day, 150);
       var bag = new Inventory(p.Inventory);
       bag.TryAddCans("street_cut", 7);
-      bag.TryAdd(new PackItem("street_cut", 3)); bag.TryAdd(new PackItem("street_cut", 3)); bag.TryAdd(new PackItem("street_cut", 0));
+      bag.TryAdd(new PackItem("street_cut", 3)); bag.TryAdd(new PackItem("street_cut", 3)); bag.TryAdd(new PackItem("street_cut", 2));
       p.PackMix = 4; p.PackProduct = "street_cut"; p.Health = 73;
       StashState motel = s.World.FindStash("motel");
       motel.Heat = 41.6; motel.LooseCans.Add(new CanStack { ProductId = "street_cut", Count = 5 });
       s.World.SetFlag("dex_repaid"); s.World.SetFlag("a_first");
 
-      var board = new OrderBoard(s.Customers, OrderRules.Legacy(), s.Rng.Street, s.World);
+      var board = new OrderBoard(s.Customers, new OrderRules(), s.Rng.Street, s.World);
       board.Reset(); board.NotifyPacked();
       board.TrySpawn(s.Clock); board.TrySpawn(s.Clock);
       s.Customers.Rep = 4;
@@ -97,7 +97,7 @@ namespace Snow.Sim.Tests.Save
       Assert.That(s.Rng.Combat.NextUInt(), Is.EqualTo(s0.Rng.Combat.NextUInt())); // same next roll: no save-scumming
       Assert.That(s.PlaySeconds, Is.EqualTo(1834.25));
       Assert.That((s.Player(0).Wallet.Dirty, s.Player(0).Wallet.Clean), Is.EqualTo((s0.Player(0).Wallet.Dirty, s0.Player(0).Wallet.Clean)));
-      Assert.That(s.Player(0).Wallet.LaunderedToday.Single().Amount, Is.EqualTo(300));
+      Assert.That(s.Player(0).Wallet.LaunderedToday.Single().Amount, Is.EqualTo(150));
       Assert.That(s.Player(0).Inventory.Packs.Count, Is.EqualTo(2));
       Assert.That(s.Player(0).PackProduct, Is.EqualTo("street_cut"));
       Assert.That(s.World.Flags, Is.EqualTo(new[] { "a_first", "dex_repaid" }));

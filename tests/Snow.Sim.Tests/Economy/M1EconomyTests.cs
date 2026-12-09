@@ -23,7 +23,6 @@ namespace Snow.Sim.Tests.Economy
     {
       Assert.That(M1.Defs.Errors, Is.Empty);
       var r = M1.R();
-      Assert.That(r.LegacyRules, Is.False);
       Assert.That((r.MixMin, r.MixMax, r.MixDefault), Is.EqualTo((1, 6, 3)));
       Assert.That(r.PackCost, Is.EqualTo(0));
       Assert.That(r.PackSeconds, Is.EqualTo(1.3));
@@ -56,17 +55,6 @@ namespace Snow.Sim.Tests.Economy
       Assert.That(r.GameSecondsPerRealMinute, Is.EqualTo(5760));
     }
 
-    [Test]
-    public void LegacyStaysReachableAndUnchanged()
-    {
-      var r = EconomyRules.Legacy();
-      Assert.That(r.LegacyRules, Is.True);
-      Assert.That(r.MixMin, Is.EqualTo(0));
-      Assert.That(r.PackCost, Is.EqualTo(3));
-      Assert.That(r.SaturationEnabled, Is.False);
-      Assert.That(Prices.PackValue(r, 3), Is.EqualTo(136));
-      Assert.That(Prices.PackPrice(r, "anything", 3, 600_000, 5000), Is.EqualTo(136));
-    }
   }
 
   public class M1PriceTests
@@ -121,7 +109,6 @@ namespace Snow.Sim.Tests.Economy
       Assert.That(Supply.BagCost(r, M1.SC), Is.EqualTo(130));
       Assert.That(Supply.BagCost(r, M1.BP), Is.EqualTo(300));
       Assert.That(Supply.BagCost(r, "fishscale"), Is.EqualTo(-1));
-      Assert.That(Supply.BagCost(EconomyRules.Legacy()), Is.EqualTo(180));
     }
 
     [Test]
@@ -184,7 +171,6 @@ namespace Snow.Sim.Tests.Economy
       Assert.That(r.LimitsDayAt(S(2, 5)), Is.EqualTo(1));
       Assert.That(r.LimitsDayAt(S(2, 6)), Is.EqualTo(2));
       Assert.That(r.LimitsDayAt(S(1, 0)), Is.EqualTo(0));
-      Assert.That(EconomyRules.Legacy().LimitsDayAt(S(2, 5)), Is.EqualTo(2));
 
       var w = M1.Wallet(2000, 0, r);
       Assert.That(w.LaunderAt("snowcap_v1", S(1, 23)).DirtyIn, Is.EqualTo(200));
@@ -323,7 +309,6 @@ namespace Snow.Sim.Tests.Economy
       var zero = new InventoryState { PackCapacity = 6, LooseCanCapacity = 24 };
       zero.Packs.Add(new PackStack { ProductId = M1.SC, Mix = 0, Count = 1 });
       Assert.That(Inventory.IsValid(zero, r), Is.False);
-      Assert.That(Inventory.IsValid(zero, EconomyRules.Legacy()), Is.True);
       var rock = new InventoryState { PackCapacity = 6, LooseCanCapacity = 24 };
       rock.LooseCans.Add(new CanStack { ProductId = "rock", Count = 1 });
       Assert.That(Inventory.IsValid(rock, r), Is.False);
@@ -409,12 +394,5 @@ namespace Snow.Sim.Tests.Economy
       Assert.That(a.State.Entries, Is.EqualTo(b.State.Entries));
     }
 
-    [Test]
-    public void LegacyHasNoSaturation()
-    {
-      var s = new Saturation(new SaturationState(), EconomyRules.Legacy());
-      Assert.That(s.RecordSale(Zone, "street_cut", 0), Is.EqualTo(1_000_000));
-      Assert.That(s.State.Entries, Is.Empty);
-    }
   }
 }

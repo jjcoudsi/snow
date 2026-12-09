@@ -14,7 +14,7 @@ namespace Snow.Sim.Tests.Story
   {
     public static DexRig.Rig LegacyWallet(DexRig.Rig g)
     {
-      g.Wallet = new Wallet(g.Wallet.State, EconomyRules.Legacy());
+      g.Wallet = new Wallet(g.Wallet.State, EconomyRules.FromDefs(null));
       return g;
     }
 

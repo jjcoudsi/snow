@@ -637,63 +637,6 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
       Assert.That(reactions.Count, Is.GreaterThan(32), "reaction delay should vary by seed");
     }
 
-    // ------------------------------------------------------------------ legacy unchanged
 
-    static string LegacyRun(PoliceRules r, bool noisyM1Inputs, bool callM1Hooks)
-    {
-      var s = new PoliceState();
-      var q = new EventQueue();
-      var rng = new SimRandom(3).Police;
-      var a = s.AddCop(1, new V3(6, 0, 0)); a.Sees = true; a.ClearLine = true;
-      var b = s.AddCop(2, new V3(40, 0, 0)); b.Sees = false; b.ClearLine = false;
-      var sb = new StringBuilder();
-      for (int f = 0; f < 800; f++)
-      {
-        var p = new PolicePlayerInput { Pos = V3.Zero, HasProduct = f < 400, ProductInHand = f < 150, GunInHand = f > 600, Sprinting = f % 50 < 5 };
-        if (noisyM1Inputs) { p.Crouched = true; p.LightsOut = true; p.Trespassing = true; p.Aiming = f > 600; p.AimDir = new V2(1, 0); }
-        if (callM1Hooks && f % 37 == 0)
-        {
-          Assert.That(r.ReportSound(s, SoundKind.Gunshot, V3.Zero, null), Is.EqualTo(0));
-          Assert.That(r.CallerInvestigate(s, V3.Zero, q), Is.EqualTo(-1));
-        }
-        if (f == 200) r.ReportDeal(s, p, q);
-        if (f == 650) r.ReportCrime(s, CrimeKind.Gunshot, p, q);
-        if (f == 700) { a.Sees = false; a.ClearLine = false; }
-        var res = r.Tick(s, Dt, p, q);
-        if (res.StopDue) sb.Append(r.ResolveStop(s, rng, 2, new[] { 3 }, p.Pos, q).Found ? "F" : "C");
-        if (res.SpawnBackup) sb.Append('B');
-        sb.Append($"{s.Suspicion:R}:{s.Wanted}:{s.StopCopId}:{s.LostT:R}:{s.StarLevel}:{(int)a.Mode}{(int)b.Mode}:{a.Awareness}{b.Awareness}|");
-      }
-      var ev = new List<SimEvent>(); q.Drain(ev);
-      foreach (var e in ev) sb.Append($"{e.Kind}/{e.Text}/{e.Value};");
-      return sb.ToString();
-    }
-
-    [Test]
-    public void LegacyIsDefault_AndIgnoresM1InputsAndHooks()
-    {
-      var plain = new PoliceRules(new PoliceTuning());
-      Assert.That(plain.LegacyRules, Is.True);
-      var withM1 = new PoliceRules(new PoliceTuning(), T, new SimRandom(9).Police);
-      Assert.That(withM1.LegacyRules, Is.True);
-
-      string baseline = LegacyRun(plain, false, false);
-      Assert.That(baseline, Does.Contain("StarsChanged"), "scenario should reach wanted");
-      Assert.That(LegacyRun(withM1, true, true), Is.EqualTo(baseline));
-      Assert.That(LegacyRun(new PoliceRules(new PoliceTuning()), true, false), Is.EqualTo(baseline));
-    }
-
-    [Test]
-    public void LegacyStarsStillTheSingleWantedLevel()
-    {
-      var r = new PoliceRules(new PoliceTuning());
-      var s = new PoliceState();
-      var c = s.AddCop(1, new V3(5, 0, 0)); c.Sees = true; c.ClearLine = true;
-      r.ReportCrime(s, CrimeKind.HitCop, new PolicePlayerInput(), Q, victimCopId: 1);
-      Assert.That(s.Wanted, Is.True);
-      Assert.That(s.StarLevel, Is.EqualTo(0));
-      Assert.That(s.Stars(r.Tuning), Is.EqualTo(r.Tuning.WantedStars));
-      Assert.That(c.Awareness, Is.EqualTo(0f));
-    }
   }
 }

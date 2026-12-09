@@ -706,7 +706,7 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
     public void SaveRoundTrip_MidSearch_ContinuesIdentically()
     {
       GameDefs defs = DefsLoader.Load(Snow.Sim.Tests.Core.TuningTests.ReadData);
-      var econ = EconomyRules.Legacy();
+      var econ = EconomyRules.FromDefs(null);
       var g1 = GameState.NewGame(77UL, null, econ);
       var r1 = PoliceRules.ForM1(defs, new SimRandom(Seed).Police);
       var r2 = PoliceRules.ForM1(defs, new SimRandom(Seed).Police);

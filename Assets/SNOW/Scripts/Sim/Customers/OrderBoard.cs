@@ -3,7 +3,7 @@
 // with ids (customer id, drop id, absolute game seconds); the Runtime owns the models at drops.
 // Fixes: OJ-01 (orders expire LateGraceMinutes after due, through the same miss penalty, also across
 // the night), G-08/OJ-02 (a customer with an open order is never picked again).
-// M1-07: with OrderRules.LegacyRules == false and a Regulars object, orders come from the three regulars
+// M1-07: with a Regulars object, orders come from the three regulars
 // (windows, trust, refusals, snitching; see Regulars.cs) instead of today's random spawner.
 using System;
 using System.Collections.Generic;
@@ -90,7 +90,7 @@ namespace Snow.Sim
 
     /// <param name="rng">The "street" stream (GameState.Rng.Street).</param>
     /// <param name="world">Hands out order ids; null uses a local counter in State.</param>
-    /// <param name="regulars">M1 regulars; used only when <see cref="OrderRules.LegacyRules"/> is false.</param>
+    /// <param name="regulars">M1 regulars (null = the W2-05 random spawner, kept for tests and the dev rig).</param>
     public OrderBoard(CustomersState state, OrderRules rules, Pcg32 rng, WorldState world = null, Regulars regulars = null)
     {
       State = state ?? throw new ArgumentNullException(nameof(state));
@@ -102,7 +102,7 @@ namespace Snow.Sim
     }
 
     /// <summary>M1 mode: regulars place the orders.</summary>
-    public bool M1 => !Rules.LegacyRules && Regulars != null;
+    public bool M1 => Regulars != null;
 
     /// <summary>Trust of a regular 0-100; -1 for anyone else (and under legacy rules).</summary>
     public int TrustOf(string customerId) => Regulars != null ? Regulars.TrustOf(customerId) : -1;

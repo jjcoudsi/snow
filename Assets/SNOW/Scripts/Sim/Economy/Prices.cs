@@ -7,26 +7,21 @@ namespace Snow.Sim
 {
   public static class Prices
   {
-    /// <summary>Pack value at full saturation and a 1.0 deal: legacy priceBase + priceSpecial × mix, or the
-    /// M1 price of the default product.</summary>
-    public static long PackValue(EconomyRules r, int mix) =>
-      r.LegacyRules ? LegacyValue(r, mix) : PackPrice(r, r.ProductId, mix);
+    /// <summary>Pack value at full saturation and a 1.0 deal: the M1 price of the default
+    /// product.</summary>
+    public static long PackValue(EconomyRules r, int mix) => PackPrice(r, r.ProductId, mix);
 
     /// <summary>Pack value of one pack at full saturation and a 1.0 deal.</summary>
-    public static long PackValue(EconomyRules r, PackItem item) =>
-      r.LegacyRules ? LegacyValue(r, item.Mix) : PackPrice(r, item.ProductId, item.Mix);
-
-    static long LegacyValue(EconomyRules r, int mix) => r.PriceBase + r.PricePerSpecial * (mix < 0 ? 0 : mix);
+    public static long PackValue(EconomyRules r, PackItem item) => PackPrice(r, item.ProductId, item.Mix);
 
     /// <summary>
     /// M1 pack price for <paramref name="productId"/> at mix <paramref name="mix"/>, saturation
     /// <paramref name="satPpm"/> (1,000,000 = 1.0) and deal ratio <paramref name="dealBp"/> (10,000 = 1.0).
-    /// 0 for an unknown product or a mix outside MixMin..MixMax. Legacy rules: today's flat value.
+    /// 0 for an unknown product or a mix outside MixMin..MixMax.
     /// </summary>
     public static long PackPrice(EconomyRules r, string productId, int mix,
       int satPpm = EconomyRules.FullPpm, int dealBp = EconomyRules.BasisPoints)
     {
-      if (r.LegacyRules) return LegacyValue(r, mix);
       ProductEconomy p = r.Product(productId);
       if (p == null || !r.IsValidMix(mix)) return 0;
       if (satPpm < 0) satPpm = 0;

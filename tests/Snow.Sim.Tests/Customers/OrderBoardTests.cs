@@ -12,7 +12,7 @@ namespace Snow.Sim.Tests.Customers
       GameClock.FromSave(GameClock.AbsoluteSeconds(day, hour * 60 + minute), 0);
 
     static OrderBoard Board(OrderRules r = null, ulong seed = 1, CustomersState st = null) =>
-      new OrderBoard(st ?? new CustomersState(), r ?? OrderRules.Legacy(), new SimRandom(seed).Street, new WorldState());
+      new OrderBoard(st ?? new CustomersState(), r ?? new OrderRules(), new SimRandom(seed).Street, new WorldState());
 
     static List<SimEvent> Drain(EventQueue q) { var l = new List<SimEvent>(); q.Drain(l); return l; }
 
@@ -61,7 +61,7 @@ namespace Snow.Sim.Tests.Customers
     [Test]
     public void SkipsWhenEveryCustomerIsBusy()
     {
-      var r = OrderRules.Legacy();
+      var r = new OrderRules();
       r.Customers.RemoveRange(2, r.Customers.Count - 2);
       var b = Board(r);
       var clock = At(1, 9);
@@ -206,7 +206,7 @@ namespace Snow.Sim.Tests.Customers
 
     static (Inventory bag, Wallet w, EconomyRules econ) Bag(params int[] mixes)
     {
-      var econ = EconomyRules.Legacy();
+      var econ = EconomyRules.FromDefs(DefsLoader.Load(Snow.Sim.Tests.Core.TuningTests.ReadData));
       var bag = new Inventory(new InventoryState { PackCapacity = 6, LooseCanCapacity = 24 });
       foreach (int m in mixes) bag.TryAdd(new PackItem(P, m));
       return (bag, new Wallet(new WalletState { Dirty = 10, LimitsDay = 1 }, econ), econ);
@@ -227,8 +227,10 @@ namespace Snow.Sim.Tests.Customers
       var (bag, w, econ) = Bag(6, 1, 4, 3);
       DealResult r = b.Deliver(o.Id, bag, w, econ, GameClock.AbsoluteSeconds(1, 11 * 60), q);
       Assert.That(r.Outcome, Is.EqualTo(DealOutcome.Delivered));
-      Assert.That(r.Pay, Is.EqualTo(136 + 178));
-      Assert.That(w.Dirty, Is.EqualTo(10 + 314));
+      long pay = Prices.PackPrice(econ, P, 3) + Prices.PackPrice(econ, P, 4);
+      Assert.That(pay, Is.GreaterThan(0));
+      Assert.That(r.Pay, Is.EqualTo(pay));
+      Assert.That(w.Dirty, Is.EqualTo(10 + pay));
       Assert.That(bag.Items.Select(p => p.Mix), Is.EqualTo(new[] { 1, 6 }));
       Assert.That(b.Rep, Is.EqualTo(1));
       Assert.That(b.Open, Is.Empty);
@@ -243,7 +245,8 @@ namespace Snow.Sim.Tests.Customers
       var (bag, w, econ) = Bag(2);
       DealResult r = b.Deliver(o.Id, bag, w, econ, o.DueAt + 3600);
       Assert.That(r.Outcome, Is.EqualTo(DealOutcome.DeliveredLate));
-      Assert.That(r.Pay, Is.EqualTo(94));
+      Assert.That(r.Pay, Is.EqualTo(Prices.PackPrice(econ, P, 2)));
+      Assert.That(r.Pay, Is.GreaterThan(0));
     }
 
     [Test]
@@ -266,7 +269,7 @@ namespace Snow.Sim.Tests.Customers
     public void OrderIdsComeFromTheWorldCounterAndAreUnique()
     {
       var world = new WorldState();
-      var b = new OrderBoard(new CustomersState(), OrderRules.Legacy(), new SimRandom(3).Street, world);
+      var b = new OrderBoard(new CustomersState(), new OrderRules(), new SimRandom(3).Street, world);
       int a = b.TrySpawn(At(1, 9)).Id, c = b.TrySpawn(At(1, 9)).Id;
       Assert.That(c, Is.EqualTo(a + 1));
       Assert.That(world.NextId, Is.EqualTo(c + 1));
@@ -275,7 +278,7 @@ namespace Snow.Sim.Tests.Customers
     [Test]
     public void ValidatorCatchesDuplicatesAndBadTimes()
     {
-      var r = OrderRules.Legacy();
+      var r = new OrderRules();
       var s = new CustomersState();
       s.Orders.Add(new Order { Id = 1, CustomerId = "gus", DropId = "diner", Packs = 1, PlacedAt = 0, DueAt = 10, ExpiresAt = 20 });
       Assert.That(OrderBoard.IsValid(s, r), Is.True);
@@ -312,7 +315,7 @@ namespace Snow.Sim.Tests.Customers
       var s = GameState.NewGame(1UL, null);
       Assert.That(s.Customers.Orders, Is.Empty);
       Assert.That(s.Customers.Started, Is.False);
-      Assert.That(s.Customers.NextOrderSec, Is.EqualTo(OrderRules.Legacy().FirstDelaySec));
+      Assert.That(s.Customers.NextOrderSec, Is.EqualTo(new OrderRules().FirstDelaySec));
     }
   }
 }

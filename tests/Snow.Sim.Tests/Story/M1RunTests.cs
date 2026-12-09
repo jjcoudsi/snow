@@ -35,7 +35,6 @@ namespace Snow.Sim.Tests.Story
       Assert.That(r.PoliceState.Known, Is.EqualTo(0f));
       Assert.That(r.Clock.Day, Is.EqualTo(1));
       Assert.That(r.Clock.MinuteOfDay, Is.EqualTo(8 * 60));
-      Assert.That(r.Econ.LegacyRules, Is.False, "economy");
       Assert.That(r.Orders.M1, Is.True, "orders come from the regulars");
       Assert.That(r.HoldsProduct, Is.False);
     }

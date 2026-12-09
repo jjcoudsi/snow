@@ -248,19 +248,6 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
       Assert.That(R.Known.PikeBribe(S, null, 3), Is.EqualTo(BribeResult.NoWallet));
     }
 
-    [Test]
-    public void LegacyModeHasNoEscapeOrKnown()
-    {
-      var legacy = new PoliceRules(new PoliceTuning());
-      var s = new PoliceState { Known = 0.5f };
-      var c = s.AddCop(1, new V3(5, 0, 0)); c.Sees = true; c.ClearLine = true;
-      legacy.ReportCrime(s, CrimeKind.Gunshot, P(gun: true), null);
-      for (int i = 0; i < 200; i++) legacy.Tick(s, Dt, P(), null);
-      Assert.That(s.Searching, Is.False);
-      Assert.That(s.HideE, Is.EqualTo(0f));
-      Assert.That(s.Known, Is.EqualTo(0.5f));
-    }
-
     // ------------------------------------------------------------ simple bots at ★3 (M1-14 targets 30-90 s)
 
     enum Bot { Indoors, RunFar, StandAtLkp }

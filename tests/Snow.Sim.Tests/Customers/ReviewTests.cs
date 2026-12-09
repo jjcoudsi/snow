@@ -17,13 +17,13 @@ namespace Snow.Sim.Tests.Customers
     static GameClock At(int day, int hour, int minute = 0) => AtAbs(Abs(day, hour, minute));
 
     static OrderBoard Board(OrderRules r = null, ulong seed = 1) =>
-      new OrderBoard(new CustomersState(), r ?? OrderRules.Legacy(), new SimRandom(seed).Street, new WorldState());
+      new OrderBoard(new CustomersState(), r ?? new OrderRules(), new SimRandom(seed).Street, new WorldState());
 
     static List<SimEvent> Drain(EventQueue q) { var l = new List<SimEvent>(); q.Drain(l); return l; }
 
     static (Inventory bag, Wallet w, EconomyRules econ) Bag(long dirty, params int[] mixes)
     {
-      var econ = EconomyRules.Legacy();
+      var econ = EconomyRules.FromDefs(DefsLoader.Load(Snow.Sim.Tests.Core.TuningTests.ReadData));
       var bag = new Inventory(new InventoryState { PackCapacity = 6, LooseCanCapacity = 24 });
       foreach (int m in mixes) bag.TryAdd(new PackItem(P, m));
       return (bag, new Wallet(new WalletState { Dirty = dirty, LimitsDay = 1 }, econ), econ);
@@ -65,7 +65,7 @@ namespace Snow.Sim.Tests.Customers
     [Test]
     public void UncappedRulesCarryAnOrderPastMidnight()
     {
-      var r = OrderRules.Legacy(); r.DueCapMinute = -1; // FromDefs shape (24 h clock)
+      var r = new OrderRules(); r.DueCapMinute = -1; // FromDefs shape (24 h clock)
       var b = Board(r); var q = new EventQueue();
       Order o = b.TrySpawn(At(1, 20, 29), q); Drain(q);
       Assert.That(o.DueAt, Is.EqualTo(Abs(1, 23, 59)));
@@ -205,7 +205,7 @@ namespace Snow.Sim.Tests.Customers
     [Test]
     public void CustomerAndDropAreFreeAgainAfterTheirOrderExpires()
     {
-      var r = OrderRules.Legacy();
+      var r = new OrderRules();
       r.Customers.RemoveRange(1, r.Customers.Count - 1);
       r.Drops.RemoveRange(1, r.Drops.Count - 1);
       var b = Board(r);

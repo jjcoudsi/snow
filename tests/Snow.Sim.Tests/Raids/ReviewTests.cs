@@ -64,13 +64,12 @@ namespace Snow.Sim.Tests.Raids
 
     // ---- C1 / TD-01 -------------------------------------------------------------------------------
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public void C1_HitOnSquadCopWithNoOtherWitnessMakesPlayerWantedAndTurnsWholeSquad(bool legacyPolice)
+    [Test]
+    public void C1_HitOnSquadCopWithNoOtherWitnessMakesPlayerWantedAndTurnsWholeSquad()
     {
       var rig = new Rig();
       var squad = rig.Start();
-      var police = new PoliceRules(new PoliceTuning(), new PerceptionTuning(), new FixedRng(), 0) { LegacyRules = legacyPolice };
+      var police = new PoliceRules(new PoliceTuning(), new PerceptionTuning(), new FixedRng(), 0);
       var victim = rig.Police.Cop(squad[1]);
       victim.ClearLine = true; // only the victim can see the player
       var player = new PolicePlayerInput { Pos = victim.Pos + new V3(3, 0, 0) };
@@ -308,7 +307,7 @@ namespace Snow.Sim.Tests.Raids
     [Test]
     public void Dealer_PaysExactlyOncePerPackNoMatterHowLongOrHowOftenYouVisit()
     {
-      var econ = EconomyRules.Legacy();
+      var econ = EconomyRules.FromDefs(null);
       var bag = new Inventory(new InventoryState { PackCapacity = 20, LooseCanCapacity = 24 });
       int[] mixes = { 1, 2, 3, 4, 6, 0, 0 };
       foreach (int m in mixes) bag.TryAdd(new PackItem(P, m));
@@ -345,7 +344,7 @@ namespace Snow.Sim.Tests.Raids
     [Test]
     public void A1_CapHoldsForDirectSpawnsAndTicksAcrossTheDay()
     {
-      var r = OrderRules.Legacy(); r.MaxOpenTotal = 1;
+      var r = new OrderRules(); r.MaxOpenTotal = 1;
       var b = new OrderBoard(new CustomersState(), r, new SimRandom(9).Street, new WorldState());
       b.Reset(); b.NotifyPacked();
       for (int h = 8; h < 20; h++)
@@ -358,7 +357,7 @@ namespace Snow.Sim.Tests.Raids
     [Test]
     public void A2_FindLiveRejectsUnknownAndExpired()
     {
-      var b = new OrderBoard(new CustomersState(), OrderRules.Legacy(), new SimRandom(2).Street, new WorldState());
+      var b = new OrderBoard(new CustomersState(), new OrderRules(), new SimRandom(2).Street, new WorldState());
       Assert.That(OrderBoard.IsLive(null, 0), Is.False);
       Assert.That(b.FindLive(12345, 0), Is.Null);
       Order o = b.TrySpawn(At(1, 9));

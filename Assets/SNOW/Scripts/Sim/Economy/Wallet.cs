@@ -62,22 +62,19 @@ namespace Snow.Sim
     /// <summary>Dirty + clean, saturating at long.MaxValue.</summary>
     public long Total => State.Dirty > long.MaxValue - State.Clean ? long.MaxValue : State.Dirty + State.Clean;
 
-    /// <summary>cleanOnly: clean must cover it. Otherwise legacy: dirty + clean; M1: dirty only.</summary>
+    /// <summary>cleanOnly: clean must cover it. Otherwise dirty only (GAME_PLAN 7.1).</summary>
     public bool CanAfford(long amount, bool cleanOnly = false) =>
-      amount > 0 && (cleanOnly ? State.Clean >= amount : Rules.LegacyRules ? Total >= amount : State.Dirty >= amount);
+      amount > 0 && (cleanOnly ? State.Clean >= amount : State.Dirty >= amount);
 
     bool IWallet.TrySpend(long amount, bool cleanOnly) => TrySpend(amount, cleanOnly) == MoneyResult.Ok;
 
-    /// <summary>Legacy: today's Spend, dirty first then the rest from clean. M1: street money, dirty only
-    /// (clean is never spent silently). cleanOnly = clean only (today's SpendClean, Pike's fee).</summary>
+    /// <summary>Street money, dirty only (clean is never spent silently). cleanOnly = clean only (Pike's fee).</summary>
     public MoneyResult TrySpend(long amount, bool cleanOnly = false)
     {
       if (amount <= 0) return MoneyResult.InvalidAmount;
       if (!CanAfford(amount, cleanOnly)) return MoneyResult.Insufficient;
       if (cleanOnly) { State.Clean -= amount; return MoneyResult.Ok; }
-      long fromDirty = Math.Min(State.Dirty, amount);
-      State.Dirty -= fromDirty;
-      State.Clean -= amount - fromDirty;
+      State.Dirty -= amount;
       return MoneyResult.Ok;
     }
 

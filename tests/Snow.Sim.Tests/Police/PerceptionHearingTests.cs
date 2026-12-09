@@ -145,15 +145,10 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
     }
 
     [Test]
-    public void CallerWithNoFreeCopAndLegacyModeDoNothing()
+    public void CallerWithNoFreeCopDoesNothing()
     {
       Cop(1, 5f, mode: CopMode.Down);
       Assert.That(R.CallerInvestigate(S, Spot, Q), Is.EqualTo(-1));
-      var legacy = new PoliceRules(new PoliceTuning());
-      var s2 = new PoliceState(); s2.AddCop(1, new V3(5, 0, 0));
-      Assert.That(legacy.CallerInvestigate(s2, Spot, Q), Is.EqualTo(-1));
-      Assert.That(legacy.ReportSound(s2, SoundKind.Gunshot, Spot, null), Is.EqualTo(0));
-      Assert.That(s2.Cops[0].Mode, Is.EqualTo(CopMode.Patrol));
     }
   }
 }

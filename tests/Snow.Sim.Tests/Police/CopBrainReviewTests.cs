@@ -438,7 +438,7 @@ namespace Snow.Sim.Tests.CopBrainSuite
     [Test]
     public void SaveRoundTrip_MidThreeStarChase_ContinuesIdentically()
     {
-      var econ = EconomyRules.Legacy();
+      var econ = EconomyRules.FromDefs(null);
       var defs = DefsLoader.Load(TuningTests.ReadData);
       var g = new[] { GameState.NewGame(5UL, null, econ), GameState.NewGame(5UL, null, econ) };
       var rng = new[] { new SimRandom(77).Police, new SimRandom(77).Police };

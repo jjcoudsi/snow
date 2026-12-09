@@ -28,7 +28,7 @@ namespace Snow.Sim.Tests.Dev
     /// <summary>What SimHost builds today: legacy economy, code-default story rules.</summary>
     public static DevCommands Legacy(ulong seed = 7)
     {
-      var econ = EconomyRules.Legacy();
+      var econ = EconomyRules.FromDefs(null);
       var s = GameState.NewGame(seed, null, econ);
       return new DevCommands(new DevContext { State = s, Econ = econ, Raids = RaidRules.Legacy(), Events = new EventQueue() });
     }

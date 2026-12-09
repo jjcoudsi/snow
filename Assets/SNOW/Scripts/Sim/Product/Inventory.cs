@@ -160,7 +160,7 @@ namespace Snow.Sim
       {
         CanStack c = s.LooseCans[i];
         if (c.Count <= 0 || c.ProductId == null) return false;
-        if (rules != null && !rules.LegacyRules && rules.Product(c.ProductId) == null) return false;
+        if (rules != null && rules.Product(c.ProductId) == null) return false;
         if (i > 0 && string.CompareOrdinal(s.LooseCans[i - 1].ProductId, c.ProductId) >= 0) return false;
       }
       return true;

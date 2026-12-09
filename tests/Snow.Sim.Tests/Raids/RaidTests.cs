@@ -301,7 +301,7 @@ namespace Snow.Sim.Tests.Raids
 
     static (Dealer d, Inventory bag, Wallet w) Make(long clean = 500, params int[] mixes)
     {
-      var econ = EconomyRules.Legacy();
+      var econ = EconomyRules.FromDefs(null);
       var bag = new Inventory(new InventoryState { PackCapacity = 20, LooseCanCapacity = 24 });
       foreach (int m in mixes) bag.TryAdd(new PackItem(P, m));
       return (new Dealer(new DealerState(), RaidRules.Legacy()), bag, new Wallet(new WalletState { Clean = clean, LimitsDay = 1 }, econ));
@@ -338,14 +338,16 @@ namespace Snow.Sim.Tests.Raids
       var (d, bag, w) = Make(500, 2, 3);
       d.State.Hired = true;
       d.Visit(3, bag, w);
-      var econ = EconomyRules.Legacy(); var rng = new FixedRng { Value = 0 };
+      var econ = EconomyRules.FromDefs(DefsLoader.Load(Snow.Sim.Tests.Core.TuningTests.ReadData)); var rng = new FixedRng { Value = 0 };
       DealerTickResult r = default; int ticks = 0;
       while (!r.Sold && ticks < 1000) { r = d.Tick(0.05, false, econ, rng); ticks++; }
       Assert.That(ticks, Is.EqualTo(240).Within(1));
-      Assert.That(r.Value, Is.EqualTo(70)); // floor(94 × 0.75)
+      long value = Prices.DealerPayout(econ, 2); // the oldest pack (mix 2): value minus the dealer's cut
+      Assert.That(value, Is.GreaterThan(0));
+      Assert.That(r.Value, Is.EqualTo(value));
       DealerVisit v = d.Visit(3, bag, w);
-      Assert.That(v.Collected, Is.EqualTo(70));
-      Assert.That(w.Dirty, Is.EqualTo(70));
+      Assert.That(v.Collected, Is.EqualTo(value));
+      Assert.That(w.Dirty, Is.EqualTo(value));
       Assert.That(d.State.Box, Is.EqualTo(0));
     }
 
@@ -354,7 +356,7 @@ namespace Snow.Sim.Tests.Raids
     {
       var (d, bag, w) = Make(500, 2, 3, 4);
       d.State.Hired = true; d.Visit(3, bag, w);
-      var econ = EconomyRules.Legacy();
+      var econ = EconomyRules.FromDefs(null);
       DealerTickResult r = d.Tick(12, true, econ, new FixedRng { Value = 0.29f });
       Assert.That(r.Arrested, Is.True);
       Assert.That(r.Lost, Is.EqualTo(3));
@@ -369,7 +371,7 @@ namespace Snow.Sim.Tests.Raids
     {
       var (d, bag, w) = Make(500, 2);
       d.State.Hired = true; d.Visit(3, bag, w);
-      DealerTickResult r = d.Tick(12, true, EconomyRules.Legacy(), new FixedRng { Value = 0.3f });
+      DealerTickResult r = d.Tick(12, true, EconomyRules.FromDefs(null), new FixedRng { Value = 0.3f });
       Assert.That(r.Sold, Is.True);
       Assert.That(d.State.Jailed, Is.False);
     }

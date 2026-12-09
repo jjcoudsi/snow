@@ -175,18 +175,6 @@ namespace Snow.Sim.Tests.Story
     }
 
     [Test]
-    public void LegacyModeStillWorksAndM1ModeRefusesLegacyCalls()
-    {
-      var legacy = new DayFlow(LegacyRules.Legacy());
-      Assert.That(legacy.IsM1, Is.False);
-      var c = LegacyRules.Legacy().NewClock();
-      Assert.That(legacy.IsDayOver(c), Is.False);
-      var m1 = DayRig.Flow();
-      Assert.Throws<System.InvalidOperationException>(() => m1.IsDayOver(DayRig.At(1, 9)));
-      Assert.Throws<System.InvalidOperationException>(() => legacy.TickM1(DayRig.At(1, 9)));
-    }
-
-    [Test]
     public void A1_PassOutOutsideTheFourToElevenWindowIsANoOp()
     {
       var f = DayRig.Flow();

@@ -443,7 +443,7 @@ namespace Snow.Sim
       int lowest = int.MaxValue;
       foreach (var p in _taken)
       {
-        pay += econ.LegacyRules ? Prices.PackValue(econ, p) : Prices.PackPrice(econ, p.ProductId, p.Mix, EconomyRules.FullPpm, rateBp);
+        pay += Prices.PackPrice(econ, p.ProductId, p.Mix, EconomyRules.FullPpm, rateBp);
         if (p.Mix < lowest) lowest = p.Mix;
       }
       if (pay > 0 && wallet.Earn(pay) != MoneyResult.Ok)

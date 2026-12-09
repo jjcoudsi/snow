@@ -56,7 +56,17 @@ namespace Snow.Sim.Story
     public const int Count = 18;
 
     /// <summary>"beat.03" for beat 3 (flag id; also the BeatFired event cue).</summary>
-    public static string FlagId(Beat b) => "beat." + ((int)b).ToString("00", CultureInfo.InvariantCulture);
+    public static string FlagId(Beat b) =>
+      IsValid(b) ? FlagIds[(int)b] : "beat." + ((int)b).ToString("00", CultureInfo.InvariantCulture);
+
+    // Built once (immutable): HasFired runs every frame through the job list, so no string per call.
+    static readonly string[] FlagIds = BuildFlagIds();
+    static string[] BuildFlagIds()
+    {
+      var a = new string[Count];
+      for (int i = 0; i < Count; i++) a[i] = "beat." + i.ToString("00", CultureInfo.InvariantCulture);
+      return a;
+    }
 
     public static bool IsValid(Beat b) => (int)b >= 0 && (int)b < Count;
 

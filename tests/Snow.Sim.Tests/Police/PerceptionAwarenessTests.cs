@@ -9,7 +9,6 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
     [Test]
     public void TuningComesFromPoliceJson()
     {
-      Assert.That(R.LegacyRules, Is.False);
       Assert.That(T.RateProductInHand, Is.EqualTo(80f));
       Assert.That(T.RateProductConcealed, Is.EqualTo(35f));
       Assert.That(T.ConcealedWithinM, Is.EqualTo(11f));
@@ -22,12 +21,6 @@ namespace Snow.Sim.Tests.PolicePerceptionSuite
       Assert.That(T.SightRangeM, Is.EqualTo(20f));
       Assert.That(T.HalfAngleDeg, Is.EqualTo(55f));
       Assert.That(T.NearRadiusM, Is.EqualTo(3f));
-    }
-
-    [Test]
-    public void LegacyStaysTheDefault()
-    {
-      Assert.That(new PoliceRules(new PoliceTuning()).LegacyRules, Is.True);
     }
 
     [TestCase("inHand", 80f)]

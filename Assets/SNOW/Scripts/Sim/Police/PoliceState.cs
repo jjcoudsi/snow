@@ -21,7 +21,7 @@ namespace Snow.Sim.Police
     public int StopCopId = -1;
     public List<CopRecord> Cops = new List<CopRecord>();
 
-    // ---- M1-08 (PoliceRules.LegacyRules == false) ----
+    // ---- M1-08 ----
     /// <summary>M1 stars 0..cap (W). Legacy rules leave it 0 and use <see cref="Wanted"/>.</summary>
     public int StarLevel;
     /// <summary>Known K 0..1 (written by M1-09 Known; read here for sight, fill and recognition).</summary>

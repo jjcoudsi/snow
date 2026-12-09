@@ -119,17 +119,9 @@ namespace Snow.Sim
       if (wallet == null || bag == null || rules == null) return SupplyResult.Invalid;
       string id = productId ?? rules.ProductId;
       long cost; int cans;
-      if (rules.LegacyRules)
-      {
-        if (!string.Equals(id, rules.ProductId, StringComparison.Ordinal)) return SupplyResult.Invalid;
-        cost = rules.BagCost; cans = rules.CansPerBag;
-      }
-      else
-      {
-        ProductEconomy p = rules.Product(id);
-        if (p == null || !p.CanBuyBag) return SupplyResult.Invalid;
-        cost = p.BagCost; cans = p.CansPerBag;
-      }
+      ProductEconomy p = rules.Product(id);
+      if (p == null || !p.CanBuyBag) return SupplyResult.Invalid;
+      cost = p.BagCost; cans = p.CansPerBag;
       if (cans <= 0) return SupplyResult.Invalid;
       if (minuteOfDay >= rules.SupplierClosesMinute) return SupplyResult.Closed;
       if (!bag.CanAddCans(cans)) return SupplyResult.BagFull;
@@ -143,7 +135,6 @@ namespace Snow.Sim
     {
       if (rules == null) return -1;
       string id = productId ?? rules.ProductId;
-      if (rules.LegacyRules) return string.Equals(id, rules.ProductId, StringComparison.Ordinal) ? rules.BagCost : -1;
       ProductEconomy p = rules.Product(id);
       return p != null && p.CanBuyBag ? p.BagCost : -1;
     }

@@ -1,5 +1,6 @@
+// JobBoard over the M1 job list (BuildM1): the opening job, then open regular orders; compass selection;
+// text from ids and args; no per-frame allocation. (The legacy 7-day list and its tests are gone.)
 using System;
-using System.Linq;
 using NUnit.Framework;
 using Snow.Sim.Story;
 using Snow.Sim.Tests.Text;
@@ -9,105 +10,99 @@ namespace Snow.Sim.Tests.Story
 {
   public class JobBoardTests
   {
-    static JobKind[] Kinds(LegacyRun run, JobInputs x = default) => run.Jobs(x).Select(j => j.Kind).ToArray();
-
-    [Test]
-    public void FreshGameIsBuyLaunderDebtLikeToday()
+    static OpeningScript Fronted()
     {
-      var run = LegacyRunTests.NewRun(out _);
-      Assert.That(Kinds(run), Is.EqualTo(new[] { JobKind.Buy, JobKind.Launder, JobKind.Debt }));
-      var jobs = run.Jobs(default);
-      Assert.That(jobs[0].TargetId, Is.EqualTo("marco"));
-      Assert.That(jobs[1].TargetId, Is.EqualTo("v1"));
-      Assert.That(jobs[2].HasTarget, Is.False);
-      Assert.That(jobs[2].TitleId, Is.EqualTo(LegacyText.JobDebtLater));
-      Assert.That(jobs[2].Amount, Is.EqualTo(500));
-      Assert.That(jobs[2].Day, Is.EqualTo(2));
-      Assert.That(jobs[2].Cash, Is.EqualTo(400));
+      var s = new OpeningScript();
+      s.Opening.Start(s.Clock, s.Events);
+      s.Play(12);
+      s.Opening.TalkToDex(s.Events);
+      Assert.That(s.Opening.FinishIntro(1, s.Dex, s.Bag, s.Clock, s.Events), Is.EqualTo(DexResult.Ok));
+      return s;
+    }
+
+    static Order AddOrder(OpeningScript s, int id, string drop)
+    {
+      var o = new Order { Id = id, CustomerId = OpeningScript.Jo, DropId = drop, Packs = 1, MinMix = 2, ProductId = OpeningScript.SC,
+        PlacedAt = s.Clock.TotalSeconds, DueAt = s.Clock.TotalSeconds + 3600, ExpiresAt = s.Clock.TotalSeconds + 7200 };
+      s.Board.State.Orders.Add(o);
+      return o;
     }
 
     [Test]
-    public void RaidOrdersPackDexInTodaysOrder()
+    public void MeetDexAfterTheOpeningTexts_ThenSellPayDex_ThenOrders()
     {
-      var run = LegacyRunTests.NewRun(out _);
-      run.Orders.State.Rep = 3;
-      run.Orders.TrySpawn(run.Clock, null);
-      new Inventory(run.Player.Inventory).TryAddCans("street_cut", 12);
-      var x = new JobInputs { RaidStashId = "motel", RaidAtMinute = 15 * 60, NearestVendId = "v3" };
-      Assert.That(Kinds(run, x), Is.EqualTo(new[] { JobKind.Raid, JobKind.Order, JobKind.Pack, JobKind.HireDex, JobKind.Launder, JobKind.Debt }));
-      var raid = run.Jobs(x)[0];
-      Assert.That(raid.Hot && raid.HasTarget && raid.TargetId == "motel" && raid.TimeMinute == 900);
-      Assert.That(run.Jobs(x)[4].TargetId, Is.EqualTo("v3"));
-      x.DealerHired = true;
-      Assert.That(Kinds(run, x), Does.Contain(JobKind.VisitDex).And.Not.Contain(JobKind.HireDex));
-      x.DealerJailed = true;
-      Assert.That(Kinds(run, x), Does.Not.Contain(JobKind.VisitDex).And.Not.Contain(JobKind.HireDex));
+      var s = new OpeningScript();
+      var board = new JobBoard();
+      Assert.That(board.BuildM1(s.Opening, s.Dex.State, s.Board), Is.Empty, "nothing before the opening texts");
+      s.Opening.Start(s.Clock, s.Events);
+      s.Play(12);
+      var jobs = board.BuildM1(s.Opening, s.Dex.State, s.Board);
+      Assert.That(jobs.Count, Is.EqualTo(1));
+      Assert.That(jobs[0].Kind, Is.EqualTo(JobKind.MeetDex));
+      Assert.That(jobs[0].TargetId, Is.EqualTo(JobBoard.DexSpot));
+
+      s.Opening.TalkToDex(s.Events);
+      s.Opening.FinishIntro(1, s.Dex, s.Bag, s.Clock, s.Events);
+      AddOrder(s, 7, "arcade");
+      jobs = board.BuildM1(s.Opening, s.Dex.State, s.Board);
+      Assert.That(jobs.Count, Is.EqualTo(2));
+      Assert.That(jobs[0].Kind, Is.EqualTo(JobKind.SellPayDex));
+      Assert.That(jobs[0].Amount, Is.EqualTo(s.Dex.State.Owed));
+      Assert.That(jobs[1].Is(JobKind.Order, 7), Is.True);
+      Assert.That(jobs[1].TargetId, Is.EqualTo("arcade"));
     }
 
     [Test]
-    public void PackPointsAtTheCoolerOwnedGarage()
+    public void ActiveTargetFallsBackToTheFirstTargetedJob_AndSelectMovesIt()
     {
-      var run = LegacyRunTests.NewRun(out _);
-      var garage = run.Game.World.FindStash(StashState.GarageId);
-      garage.Owned = true;
-      run.Game.World.FindStash(StashState.MotelId).Heat = 40;
-      garage.LooseCans.Add(new CanStack { ProductId = "street_cut", Count = 12 });
-      var pack = run.Jobs(default).First(j => j.Kind == JobKind.Pack);
-      Assert.That(pack.TargetId, Is.EqualTo("garage"));
-    }
-
-    [Test]
-    public void ActiveTargetFallsBackToTheFirstTargetedJobAndSelectNeedsATarget()
-    {
-      var run = LegacyRunTests.NewRun(out _);
-      run.Jobs(default);
-      Assert.That(run.ActiveTarget().Kind, Is.EqualTo(JobKind.Buy));
-      Assert.That(run.State.ActiveJob, Is.EqualTo(JobKind.Buy));
-      Assert.That(run.Board.Select(run.State, 2), Is.False, "debt has no target");
-      Assert.That(run.Board.Select(run.State, 1), Is.True);
-      Assert.That(run.ActiveTarget().Kind, Is.EqualTo(JobKind.Launder));
+      var s = Fronted();
+      AddOrder(s, 3, "diner");
+      var board = new JobBoard();
+      board.BuildM1(s.Opening, s.Dex.State, s.Board);
+      Assert.That(board.ActiveTarget(s.Story).Kind, Is.EqualTo(JobKind.SellPayDex));
+      Assert.That(board.Select(s.Story, 5), Is.False, "out of range");
+      Assert.That(board.Select(s.Story, 1), Is.True);
+      Assert.That(board.ActiveTarget(s.Story).Is(JobKind.Order, 3), Is.True);
     }
 
     [Test]
     public void JobTextFormatsFromIdsAndArgs()
     {
-      var run = LegacyRunTests.NewRun(out _);
-      Order o = run.Orders.TrySpawn(run.Clock, null);
-      var job = run.Jobs(default)[0];
+      var s = Fronted();
+      Order o = AddOrder(s, 1, "arcade");
       var table = LocTable.Parse(LocTestPaths.ReadEnJson());
-      var args = job.FillArgs(new LocArgs());
-      Assert.That(table.Format(job.TitleId, args), Does.Contain(o.CustomerId));
-      Assert.That(table.Format(job.SubId, args), Does.Contain(o.DropId).And.Not.Contain("{"));
+      var args = new LocArgs();
+      foreach (var job in new JobBoard().BuildM1(s.Opening, s.Dex.State, s.Board))
+      {
+        job.FillArgs(args.Clear());
+        Assert.That(table.Format(job.TitleId, args), Does.Not.Contain("{"), job.TitleId);
+        Assert.That(table.Format(job.SubId, args), Does.Not.Contain("{"), job.SubId);
+      }
     }
 
     [Test]
     public void BuildingJobsEveryFrameAllocatesNothing()
     {
-      var run = LegacyRunTests.NewRun(out _);
-      run.Orders.State.Rep = 3;
-      for (int i = 0; i < 3; i++) run.Orders.TrySpawn(run.Clock, null);
-      new Inventory(run.Player.Inventory).TryAddCans("street_cut", 12);
-      var x = new JobInputs { RaidStashId = "motel", RaidAtMinute = 900, DealerHired = true, DealerStock = 2, DealerBox = 70, NearestVendId = "v2" };
+      var s = Fronted();
+      for (int i = 1; i <= 3; i++) AddOrder(s, i, "arcade");
+      var board = new JobBoard();
       var args = new LocArgs(8);
-      for (int i = 0; i < 10; i++) { foreach (var j in run.Jobs(x)) j.FillArgs(args); run.ActiveTarget(); } // warm the pool
-
-      // Measure twice: the first pass can include one-off runtime (JIT tiering) bytes.
-      long allocated = 0;
-      int n = 0;
-      for (int pass = 0; pass < 2; pass++)
+      for (int i = 0; i < 10; i++) { foreach (var j in board.BuildM1(s.Opening, s.Dex.State, s.Board)) j.FillArgs(args); board.ActiveTarget(s.Story); }
+      long allocated = 0; int n = 0;
+      for (int pass = 0; pass < 2; pass++) // the first pass can include one-off JIT bytes
       {
         n = 0;
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int frame = 0; frame < 1000; frame++)
         {
-          var jobs = run.Jobs(x);
+          var jobs = board.BuildM1(s.Opening, s.Dex.State, s.Board);
           for (int i = 0; i < jobs.Count; i++) { jobs[i].FillArgs(args); n++; }
-          run.ActiveTarget();
+          board.ActiveTarget(s.Story);
         }
         allocated = GC.GetAllocatedBytesForCurrentThread() - before;
       }
-      Assert.That(n, Is.EqualTo(1000 * 8));
-      Assert.That(allocated, Is.EqualTo(0), "Jobs() must not allocate per frame");
+      Assert.That(n, Is.EqualTo(1000 * 4));
+      Assert.That(allocated, Is.EqualTo(0), "BuildM1 must not allocate per frame");
     }
   }
 }

@@ -1,7 +1,6 @@
-// Snow.Sim story (W2-08): the phone's job list and the compass target. Ported from SnowGame.Jobs and
-// SnowGame.ActiveTarget. Today's version built a new List<Job> plus new Job objects and strings every
-// frame (twice: phone and compass); this one fills a pooled list in place, with string ids and typed
-// args, so building it allocates nothing once the pool is warm (ARCHITECTURE §2 rule 10).
+// Snow.Sim story (W2-08, M1-04): the phone's job list and the compass target. Fills a pooled list in place,
+// with string ids and typed args, so building it allocates nothing once the pool is warm (ARCHITECTURE §2
+// rule 10). The legacy 7-day list (buy, hire Dex, launder, debt) is gone with the legacy run.
 using System;
 using System.Collections.Generic;
 using Snow.Sim.Text;
@@ -96,86 +95,12 @@ namespace Snow.Sim.Story
       return j;
     }
 
-    /// <summary>Today's Jobs(): raid, open orders, buy, pack, Dex, launder, debt, in that order.</summary>
-    public IReadOnlyList<Job> Build(GameState game, int player, OrderBoard orders, LegacyRules rules, EconomyRules econ, in JobInputs x)
-    {
-      _jobs.Clear();
-      if (game == null || rules == null || econ == null) return _jobs;
-      PlayerState p = game.Player(player);
-      if (p == null) return _jobs;
-      int day = game.Clock != null ? game.Clock.Day : 1;
-
-      // Bench: the garage if owned and cooler than the motel, else the motel.
-      StashState motel = game.World.FindStash(StashState.MotelId), garage = game.World.FindStash(StashState.GarageId);
-      StashState bench = garage != null && garage.Owned && motel != null && garage.Heat < motel.Heat ? garage : motel;
-
-      if (x.RaidStashId != null)
-      {
-        var j = Next(JobKind.Raid, LegacyText.JobRaid, LegacyText.JobRaidSub);
-        j.Place = x.RaidStashId; j.TimeMinute = x.RaidAtMinute; j.TargetId = x.RaidStashId; j.HasTarget = true; j.Hot = true;
-      }
-
-      if (orders != null)
-      {
-        List<Order> open = orders.State.Orders;
-        for (int i = 0; i < open.Count; i++)
-        {
-          Order o = open[i];
-          var j = Next(JobKind.Order, LegacyText.JobOrder, LegacyText.JobOrderSub);
-          j.OrderId = o.Id; j.Name = o.CustomerId; j.Product = econ.ProductId; j.Count = o.Packs; j.Mix = o.MinMix;
-          j.Place = o.DropId; j.TimeMinute = (int)(o.DueAt % GameClock.SecondsPerDay / GameClock.SecondsPerMinute);
-          j.TargetId = o.DropId; j.HasTarget = true;
-        }
-      }
-
-      InventoryState bag = p.Inventory;
-      bool bagEmpty = bag.Packs.Count == 0 && bag.LooseCans.Count == 0;
-      bool benchEmpty = bench == null || (bench.Packs.Count == 0 && bench.LooseCans.Count == 0);
-      if (bagEmpty && benchEmpty)
-      {
-        var j = Next(JobKind.Buy, LegacyText.JobBuy, LegacyText.JobBuySub);
-        j.Amount = rules.BrickPrice; j.TargetId = rules.SupplierSpot; j.HasTarget = true;
-      }
-      if (Stacks.Count(bag.LooseCans) > 0 || (bench != null && Stacks.Count(bench.LooseCans) > 0))
-      {
-        var j = Next(JobKind.Pack, LegacyText.JobPack, LegacyText.JobPackSub);
-        j.Place = bench != null ? bench.Id : StashState.MotelId; j.TargetId = j.Place; j.HasTarget = true;
-      }
-
-      if (x.DealerHired && !x.DealerJailed)
-      {
-        var j = Next(JobKind.VisitDex, LegacyText.JobDex, LegacyText.JobDexSub);
-        j.Count = x.DealerStock; j.Amount = x.DealerBox; j.TargetId = rules.DealerSpot; j.HasTarget = true;
-      }
-      else if (!x.DealerHired && (orders != null ? orders.Rep : 0) >= rules.DealerRep)
-      {
-        var j = Next(JobKind.HireDex, LegacyText.JobHireDex, LegacyText.JobHireDexSub);
-        j.Amount = rules.DealerPrice; j.TargetId = rules.DealerSpot; j.HasTarget = true;
-      }
-
-      if (p.Wallet.Dirty > rules.LaunderJobOver)
-      {
-        var j = Next(JobKind.Launder, LegacyText.JobLaunder, LegacyText.JobLaunderSub);
-        j.TargetId = x.NearestVendId ?? (econ.LaunderMachines.Count > 0 ? econ.LaunderMachines[0] : null);
-        j.HasTarget = j.TargetId != null;
-      }
-
-      if (rules.NextDebt(day, out int nd, out long amt))
-      {
-        var j = Next(JobKind.Debt, nd == day ? LegacyText.JobDebtToday : LegacyText.JobDebtLater, LegacyText.JobDebtSub);
-        j.Amount = amt; j.Day = nd; j.TimeMinute = rules.EndMinute;
-        long dirty = p.Wallet.Dirty, clean = p.Wallet.Clean;
-        j.Cash = dirty > long.MaxValue - clean ? long.MaxValue : dirty + clean;
-      }
-      return _jobs;
-    }
-
     /// <summary>Dex's spot id in the motel lot (the Runtime turns it into a position).</summary>
     public const string DexSpot = "dex";
 
     /// <summary>
     /// M1 job list (M1-04): the opening job first ("Meet Dex" after the opening texts, then "Sell the six-packs.
-    /// Pay Dex back." while the opening tab is owed), then open regular orders. Pooled like <see cref="Build"/>.
+    /// Pay Dex back." while the opening tab is owed), then open regular orders. Pooled (allocation-free once warm).
     /// </summary>
     public IReadOnlyList<Job> BuildM1(Opening opening, DexState dex, OrderBoard orders)
     {
@@ -221,9 +146,6 @@ namespace Snow.Sim.Story
     {
       if (story == null) return null;
       int i = IndexOf(story.ActiveJob, story.ActiveOrderId);
-      // Today hire and visit share the id "dex": a picked Dex row stays picked when it changes kind.
-      if (i < 0 && story.ActiveJob == JobKind.HireDex) i = IndexOf(JobKind.VisitDex, 0);
-      else if (i < 0 && story.ActiveJob == JobKind.VisitDex) i = IndexOf(JobKind.HireDex, 0);
       if (i >= 0 && _jobs[i].HasTarget) { story.ActiveJob = _jobs[i].Kind; return _jobs[i]; }
       for (i = 0; i < _jobs.Count; i++)
       {

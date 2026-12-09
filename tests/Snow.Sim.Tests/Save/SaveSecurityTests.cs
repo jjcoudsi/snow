@@ -688,7 +688,7 @@ namespace Snow.Sim.Tests.Save
     string GoodText(long cash)
     {
       GameState s = CalmState();
-      new Wallet(s.Player(0).Wallet, EconomyRules.Legacy()).Earn(cash);
+      new Wallet(s.Player(0).Wallet, EconomyRules.FromDefs(null)).Earn(cash);
       return Save(s);
     }
 

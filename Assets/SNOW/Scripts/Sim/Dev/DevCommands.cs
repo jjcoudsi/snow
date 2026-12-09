@@ -72,7 +72,7 @@ namespace Snow.Sim.Dev
 
     internal void FillDefaults()
     {
-      if (Econ == null) Econ = EconomyRules.Legacy();
+      if (Econ == null) Econ = EconomyRules.FromDefs(null);
       if (Dex == null) Dex = new DexRules();
       if (Regulars == null) Regulars = RegularsRules.Default();
       if (Gate == null) Gate = new StageGateRules();

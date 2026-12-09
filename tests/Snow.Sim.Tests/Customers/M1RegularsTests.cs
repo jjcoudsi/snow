@@ -510,17 +510,5 @@ namespace Snow.Sim.Tests.Customers
       Assert.That(orders, Is.LessThanOrEqualTo(4));
     }
 
-    [Test]
-    public void LegacyBoardIgnoresRegulars()
-    {
-      var defs = Reg.Defs();
-      var rng = new SimRandom(1).Street;
-      var regs = new Regulars(new RegularsState(), RegularsRules.FromDefs(defs), rng);
-      var b = new OrderBoard(new CustomersState(), OrderRules.Legacy(), rng, new WorldState(), regs);
-      regs.Unlock(Reg.Jo, 0);
-      Assert.That(b.M1, Is.False);
-      b.Tick(0.05, Reg.At(1, 13));
-      Assert.That(b.Open, Is.Empty); // legacy waits for the first pack
-    }
   }
 }

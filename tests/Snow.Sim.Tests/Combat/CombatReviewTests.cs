@@ -259,11 +259,11 @@ namespace Snow.Sim.Tests.Combat
     [TestCase(399, 100000)] [TestCase(0, 400)] [TestCase(1, 1000000)]
     public void PistolWithInsufficientDirtyNeverTouchesClean(long dirty, long clean)
     {
-      foreach (var econ in new[] { EconomyRules.FromDefs(Cb.Defs()), EconomyRules.Legacy() })
+      foreach (var econ in new[] { EconomyRules.FromDefs(Cb.Defs()) })
       {
         var w = new Wallet(new WalletState { Dirty = dirty, Clean = clean, LimitsDay = 1 }, econ);
         var pc = new PlayerCombat(Cr.R(), new PistolState());
-        Assert.That(pc.BuyPistol(w, unlocked: true), Is.EqualTo(CombatBuy.NoCash), "legacy=" + econ.LegacyRules);
+        Assert.That(pc.BuyPistol(w, unlocked: true), Is.EqualTo(CombatBuy.NoCash));
         Assert.That((w.Dirty, w.Clean, pc.Pistol.Owned, pc.Pistol.Mag), Is.EqualTo((dirty, clean, false, 0)));
       }
     }
@@ -292,7 +292,7 @@ namespace Snow.Sim.Tests.Combat
     [Test]
     public void AmmoDirtyOnlyAndCapExact()
     {
-      foreach (var econ in new[] { EconomyRules.FromDefs(Cb.Defs()), EconomyRules.Legacy() })
+      foreach (var econ in new[] { EconomyRules.FromDefs(Cb.Defs()) })
       {
         var pc = Cr.Armed(12, 0);
         var poor = new Wallet(new WalletState { Dirty = 14, Clean = 1000, LimitsDay = 1 }, econ);

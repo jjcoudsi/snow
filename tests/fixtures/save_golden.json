@@ -35,13 +35,13 @@
         "Stars": 0,
         "Known": 0,
         "Wallet": {
-          "Dirty": 1334,
-          "Clean": 240,
+          "Dirty": 1284,
+          "Clean": 127,
           "LimitsDay": 2,
           "LaunderedToday": [
             {
-              "MachineId": "v2",
-              "Amount": 300
+              "MachineId": "snowcap_v2",
+              "Amount": 150
             }
           ]
         },
@@ -51,7 +51,7 @@
           "Packs": [
             {
               "ProductId": "street_cut",
-              "Mix": 0,
+              "Mix": 2,
               "Count": 1
             },
             {
@@ -89,13 +89,6 @@
             }
           ],
           "Heat": 120
-        },
-        {
-          "Id": "garage",
-          "Owned": false,
-          "Packs": [],
-          "LooseCans": [],
-          "Heat": 0
         }
       ]
     },
@@ -572,5 +565,5 @@
       "Pending": []
     }
   },
-  "crc32": "64114cde"
+  "crc32": "4512a92e"
 }

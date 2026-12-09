@@ -1,7 +1,7 @@
 // Snow.Sim economy: the numbers the wallet, inventory, stash and packing bench run on (W2-04, M1-02).
-// Legacy() = today's prototype (SnowConfig defaults, SnowGame*.cs behaviour). FromDefs() = M1 (GAME_PLAN
-// 5.2, 5.3, 7.1, 7.2): mix 1-6, per-product pack price with quality and saturation, free packing, dirty-only
-// street spending, laundering cap on dirty in with a 06:00 reset. Every branch tests LegacyRules.
+// FromDefs() = M1 (GAME_PLAN 5.2, 5.3, 7.1, 7.2): mix 1-6, per-product pack price with quality and
+// saturation, free packing, dirty-only street spending, laundering cap on dirty in with a 06:00 reset.
+// The legacy prototype rules (LegacyRules flag) are gone (M1 legacy removal).
 using System.Collections.Generic;
 
 namespace Snow.Sim
@@ -27,10 +27,6 @@ namespace Snow.Sim
   {
     public const int BasisPoints = 10000;
     public const int FullPpm = 1_000_000;
-
-    /// <summary>True: today's prototype rules (mix 0 allowed, soda cost per pack, spending takes dirty then
-    /// clean, flat pack value, no saturation). False: M1 rules (GAME_PLAN 5.2-5.3, 7.1-7.2).</summary>
-    public bool LegacyRules = true;
 
     /// <summary>The default product (legacy: the only one; M1: the first enabled product).</summary>
     public string ProductId = "street_cut";
@@ -90,16 +86,15 @@ namespace Snow.Sim
     public long GaragePrice = 900;
     public int BlackoutDirtyLossBp = 3000;
 
-    /// <summary>Today's rules with SnowConfig's default values. W2-09 copies the live SnowConfig asset
-    /// values over these (floats → whole dollars, rates → basis points) before building the Sim.</summary>
-    public static EconomyRules Legacy() => new EconomyRules();
+    /// <summary>SHIM (M1 legacy removal): Game/Core/SimHost's legacy path still calls this. M1 rules with no
+    /// data. Delete with that path.</summary>
+    public static EconomyRules Legacy() => FromDefs(null);
 
     /// <summary>M1 rules from tuning.json/products.json.</summary>
     public static EconomyRules FromDefs(GameDefs defs)
     {
       var r = new EconomyRules
       {
-        LegacyRules = false,
         MixMin = 1,
         MixMax = 6,
         MixDefault = 3,
@@ -183,7 +178,7 @@ namespace Snow.Sim
     public bool IsValidPack(PackItem item)
     {
       if (item.ProductId == null || !IsValidMix(item.Mix)) return false;
-      return LegacyRules || Product(item.ProductId) != null;
+      return Product(item.ProductId) != null;
     }
 
     /// <summary>Q multiplier in basis points for a quality 1-5 (0 outside).</summary>

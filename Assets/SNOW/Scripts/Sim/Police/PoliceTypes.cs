@@ -27,7 +27,7 @@ namespace Snow.Sim.Police
     /// <summary>Seconds a searching cop has been out of touch with the player.</summary>
     public float Lost;
 
-    // ---- M1-08 perception (used when PoliceRules.LegacyRules == false) ----
+    // ---- M1-08 perception ----
     /// <summary>Input: ground-plane facing (need not be unit length). Zero = sees only within the near radius.</summary>
     public V2 Facing;
     /// <summary>Input: walls between this cop and the player for hearing (-1 = unknown: 0 if ClearLine, else 1).</summary>

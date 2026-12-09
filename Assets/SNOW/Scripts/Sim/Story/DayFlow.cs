@@ -1,7 +1,4 @@
-// Snow.Sim story (W2-08 legacy, M1-13 M1 mode): the day on the GameClock.
-// Legacy (W2-08): today's SnowGame kept a float hour (8 → 22, hour += dt × 14 / daySeconds); here the window
-// is minutes of a 24 h GameClock that runs at LegacyRules.ClockRealSecondsPerDay, so 08:00 → 22:00 still
-// takes daySeconds of fixed ticks. Kept unchanged while the game is wired to LegacyRun.
+// Snow.Sim story (M1-13): the day on the GameClock. The legacy 08:00-22:00 window is gone (M1 legacy removal).
 // M1 (GAME_PLAN 6.1, 7.5; tuning.clock/sleep/passOut, police.awareness.lightsOutMul, police.known.sleepMul):
 // open-ended 24 h day at 900 real s, 06:00 reset, sleep at the motel bed 20:00-04:00 → 08:00, pass out at
 // 04:00 → 11:00 (−10% dirty, floor $50), Lights Out 00:00-06:00 (suspicion ×1.5). Time only moves forward:
@@ -116,55 +113,12 @@ namespace Snow.Sim.Story
 
   public sealed class DayFlow
   {
-    readonly LegacyRules _r;
     readonly DayRules _m1;
 
-    public DayFlow(LegacyRules rules) { _r = rules ?? throw new ArgumentNullException(nameof(rules)); }
-
-    /// <summary>M1 mode (GAME_PLAN 6.1). The legacy members below need the legacy constructor.</summary>
     public DayFlow(DayRules rules) { _m1 = rules ?? throw new ArgumentNullException(nameof(rules)); }
 
-    public bool IsM1 => _m1 != null;
     public DayRules M1Rules => _m1;
-
-    LegacyRules Legacy => _r ?? throw new InvalidOperationException();
-    DayRules M1 => _m1 ?? throw new InvalidOperationException();
-
-    // ======== legacy (W2-08) ========================================================================
-
-    /// <summary>True once the clock reads EndMinute (22:00) or later on its day.</summary>
-    public bool IsDayOver(GameClock clock) => clock != null && clock.SecondOfDay >= Legacy.EndMinute * GameClock.SecondsPerMinute;
-
-    /// <summary>One fixed tick of the day. Returns true when the day is over (the tick is not taken
-    /// if it already was), so nothing runs past 22:00.</summary>
-    public bool Tick(GameClock clock)
-    {
-      if (clock == null) return false;
-      if (IsDayOver(clock)) return true;
-      clock.Tick();
-      return IsDayOver(clock);
-    }
-
-    /// <summary>Night: jump to the next day's StartMinute. Returns the seconds skipped.</summary>
-    public long NextMorning(GameClock clock)
-    {
-      if (clock == null) return 0;
-      long before = clock.TotalSeconds;
-      clock.SkipToAbsolute(GameClock.AbsoluteSeconds(clock.Day + 1, Legacy.StartMinute));
-      return clock.TotalSeconds - before;
-    }
-
-    /// <summary>Today's blackout skip: min(now + 2 h, 21:30). Today's float version could move the
-    /// clock back if you blacked out after 21:30; this one skips nothing then.</summary>
-    public long BlackoutSkip(GameClock clock)
-    {
-      if (clock == null) return 0;
-      LegacyRules r = Legacy;
-      long now = clock.TotalSeconds;
-      long latest = now - clock.SecondOfDay + r.BlackoutLatestMinute * GameClock.SecondsPerMinute;
-      long target = Math.Min(now + r.BlackoutSkipMinutes * GameClock.SecondsPerMinute, latest);
-      return clock.SkipToAbsolute(target) ? target - now : 0;
-    }
+    DayRules M1 => _m1;
 
     // ======== M1 (M1-13) ============================================================================
 
@@ -230,7 +184,7 @@ namespace Snow.Sim.Story
       if (targetSeconds < from) targetSeconds = from;
       clock.SkipToAbsolute(targetSeconds);
       long to = clock.TotalSeconds;
-      var skip = new TimeSkip(cause, from, to, IsM1 ? Crossings(from, to, M1.ResetMinute) : 0);
+      var skip = new TimeSkip(cause, from, to, Crossings(from, to, M1.ResetMinute));
       if (to > from && listeners != null)
         foreach (var l in listeners) l?.OnTimeSkipped(in skip, clock, events);
       return skip;

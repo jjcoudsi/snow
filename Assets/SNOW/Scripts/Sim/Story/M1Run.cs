@@ -1,4 +1,4 @@
-// Snow.Sim story (M1 switch-on): the M1 counterpart of LegacyRun. One object owns every M1 module over one
+// Snow.Sim story (M1 switch-on): the game run (M1 is the only mode). One object owns every M1 module over one
 // GameState and runs them in a fixed order each 20 Hz tick, plus the player commands the Runtime calls.
 // docs/studio/wave3/M1-wiring.md lists the hooks; each one is marked "wiring:" below.
 //
@@ -188,7 +188,7 @@ namespace Snow.Sim.Story
     /// <summary>
     /// A fresh M1 game: $200 dirty, $0 clean, fists only (no pistol, no ammo), Day 1 08:00 at the M1 day length,
     /// M1 carry limits, Street Cut on the bench, motel bench owned, no garage, Dex Bond 50, Known 0.
-    /// Every LegacyRules flag is off (economy, orders, police). Call <see cref="Start"/> after building the run.
+    /// Economy, orders and police run their M1 rules. Call <see cref="Start"/> after building the run.
     /// </summary>
     public static GameState NewGame(ulong seed, GameDefs defs)
     {

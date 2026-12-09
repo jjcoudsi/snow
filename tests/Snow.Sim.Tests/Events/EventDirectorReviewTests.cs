@@ -425,7 +425,7 @@ namespace Snow.Sim.Tests.Events
     public void SaveLoadMidEvent_ContinuesIdentically(Model kind, ulong seed, bool afterBark)
     {
       var cat = EventDirectorTests.RealCatalog();
-      var g = GameState.NewGame(seed, null, EconomyRules.Legacy());
+      var g = GameState.NewGame(seed, null, EconomyRules.FromDefs(null));
       var sim = new Sim(cat, kind, g.Customers.Events, g.Rng.Events, PlayerRng(seed), default, 0);
       int i = 0, max = 36000;
       bool Mid() => sim.S.HasLive && i * Dt > sim.S.LiveStartedAt + 1 &&

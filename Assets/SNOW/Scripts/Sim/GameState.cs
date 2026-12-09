@@ -77,8 +77,7 @@ namespace Snow.Sim
     }
 
     /// <summary>
-    /// A fresh game on explicit economy rules (W2-04). With <see cref="EconomyRules.LegacyRules"/> this is
-    /// today's prototype start: start cash dirty, SnowConfig carry limits, mix 3, motel owned, garage for sale.
+    /// A fresh game on explicit economy rules (W2-04): start cash, carry limits, default mix, motel owned.
     /// </summary>
     public static GameState NewGame(ulong seed, GameDefs defs, EconomyRules rules)
     {
