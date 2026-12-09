@@ -586,6 +586,23 @@ namespace Snow.Sim.Tests.UI
     }
 
     [Test]
+    public void RouterBuildsTheGateInputFromLiveUi()
+    {
+      var gs = GameState.NewGame(1, null);
+      var ui = new UiRouter();
+      Assert.That(SaveGate.Check(ui.BuildGateInput(gs)).Ok, Is.True);
+      ui.TalkStarted();
+      Assert.That(SaveGate.Check(ui.BuildGateInput(gs)).ReasonId, Is.EqualTo(UiIds.SaveBlockedTalk));
+      ui.TalkEnded();
+      OpenSale(ui, StreetType.Caller);
+      Assert.That(SaveGate.Check(ui.BuildGateInput(gs)).ReasonId, Is.EqualTo(UiIds.SaveBlockedSale));
+      ui.Sale.Select(); ui.Sale.Select(); ui.Sale.WalkAway();
+      Assert.That(ui.InSale, Is.False);
+      Assert.That(SaveGate.Check(ui.BuildGateInput(gs)).ReasonId, Is.EqualTo(UiIds.SaveBlockedCaller), "caller still dialling");
+      Assert.That(SaveGate.Check(ui.BuildGateInput(gs, grounded: false)).Ok, Is.False);
+    }
+
+    [Test]
     public void SnapshotsAreDoubleBuffered()
     {
       var gs = GameState.NewGame(1, null);

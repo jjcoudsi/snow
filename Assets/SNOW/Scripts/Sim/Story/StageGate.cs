@@ -24,6 +24,9 @@ namespace Snow.Sim.Story
     public Conversation Check(Opening opening, DexState dex, Regulars regulars, GameClock clock, EventQueue events)
     {
       if (opening == null || opening.Fired(Beat.StageGate) || !IsOpen(dex, regulars, clock)) return null;
+      // Review F3: never beat 17 before beat 12. A tab squared by the take cut gets its payback (unlocks,
+      // texts) here if nobody routed it yet; the payback talk itself is the caller's (M1Run keeps it pending).
+      if (!opening.Fired(Beat.PayDex)) opening.OnTabSquared(regulars, clock, events);
       bool due = opening.AutosaveDue;
       Conversation c = opening.FireGate(events);
       if (c != null && !Rules.Autosave) opening.AutosaveDue = due;

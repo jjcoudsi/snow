@@ -1,0 +1,149 @@
+// M1Run (M1 switch-on, Sim side): start kit, tick order and the cross-module wiring, plus the scripted bot
+// (tests/Snow.Sim.Runner/M1Bot.cs, linked in) reaching the stage-2 gate inside 45 real minutes.
+using NUnit.Framework;
+using Snow.Sim.Events;
+using Snow.Sim.Police;
+using Snow.Sim.Runner;
+using Snow.Sim.Story;
+
+namespace Snow.Sim.Tests.Story
+{
+  public class M1RunTests
+  {
+    static GameDefs _defs;
+    static GameDefs Defs() => _defs ??= DefsLoader.Load(Snow.Sim.Tests.Core.TuningTests.ReadData);
+
+    static M1Run NewRun(ulong seed = 7)
+    {
+      GameState g = M1Run.NewGame(seed, Defs());
+      return new M1Run(g, Defs());
+    }
+
+    static M1Input Calm(string zone = "boardwalk") => new M1Input
+    {
+      Police = new PolicePlayerInput { Pos = new V3(0, 0, 0), Still = true },
+      ZoneId = zone, MachineDistM = 100, BeachDistM = 100,
+    };
+
+    [Test]
+    public void NewGame_StartKit_NoPistol_M1RulesOn()
+    {
+      M1Run r = NewRun();
+      Assert.That(r.Wallet.Dirty, Is.EqualTo(200));
+      Assert.That(r.Player.Pistol.Owned, Is.False);
+      Assert.That(r.Player.Stars, Is.EqualTo(0));
+      Assert.That(r.PoliceState.Known, Is.EqualTo(0f));
+      Assert.That(r.Clock.Day, Is.EqualTo(1));
+      Assert.That(r.Clock.MinuteOfDay, Is.EqualTo(8 * 60));
+      Assert.That(r.Econ.LegacyRules, Is.False, "economy");
+      Assert.That(r.Orders.M1, Is.True, "orders come from the regulars");
+      Assert.That(r.HoldsProduct, Is.False);
+    }
+
+    [Test]
+    public void Tick_MovesClock_AndRunsOpening()
+    {
+      M1Run r = NewRun();
+      var q = new EventQueue();
+      r.Start(q);
+      long t0 = r.Clock.TotalSeconds;
+      for (int i = 0; i < 20 * 10; i++) r.Tick(Calm(), q); // 10 real s
+      Assert.That(r.Clock.TotalSeconds - t0, Is.InRange(950, 970), "96 game s per real s");
+      Assert.That(r.Opening.Fired(Beat.Wake), Is.True);
+      Assert.That(r.Opening.Fired(Beat.OpeningTexts), Is.True, "opening texts arrive in the first seconds");
+    }
+
+    [Test]
+    public void Snitch_RaisesKnownToFloor()
+    {
+      M1Run r = NewRun();
+      r.Notify(new SimEvent(SimEventKind.Note, 0, text: Known.SnitchNoteId, value: 6000), new EventQueue());
+      Assert.That(r.PoliceState.Known, Is.EqualTo(0.6f).Within(1e-4f));
+    }
+
+    [Test]
+    public void Caught_ClearsStars_FloorsKnown()
+    {
+      M1Run r = NewRun();
+      r.PoliceState.StarLevel = 2;
+      r.PoliceState.Known = 0.2f;
+      CaughtResult c = r.ApplyCaught(CaughtKind.Arrest, new EventQueue());
+      Assert.That(r.PoliceState.StarLevel, Is.EqualTo(c.StarsAfter));
+      Assert.That(r.PoliceState.StarLevel, Is.EqualTo(0));
+      Assert.That(r.PoliceState.Known, Is.GreaterThanOrEqualTo(0.7f - 1e-4f));
+    }
+
+    [Test]
+    public void Sleep_HalvesKnown_RefusedWithStars()
+    {
+      M1Run r = NewRun();
+      r.Game.Clock = GameClock.StartAt(1, 20 * 60 + 30, DayRules.FromDefs(Defs()).DaySec);
+      r.PoliceState.Known = 0.8f;
+      r.PoliceState.StarLevel = 1;
+      Assert.That(r.Sleep(new EventQueue()).Ok, Is.False, "no sleeping with stars");
+      r.PoliceState.StarLevel = 0;
+      Assert.That(r.Sleep(new EventQueue()).Ok, Is.True);
+      Assert.That(r.PoliceState.Known, Is.EqualTo(0.4f).Within(1e-4f));
+      Assert.That(r.AutosaveDue, Is.True);
+    }
+
+    [Test]
+    public void SupplyAvailable_FollowsDexOrProduct()
+    {
+      M1Run r = NewRun();
+      r.Game.Clock = GameClock.StartAt(1, 3 * 60, DayRules.FromDefs(Defs()).DaySec); // Dex is not selling at 03:00
+      r.Tick(Calm(), new EventQueue());
+      Assert.That(r.Dex.IsSelling(r.Clock), Is.False);
+      Assert.That(r.Regulars.SupplyAvailable, Is.EqualTo(r.HoldsProduct));
+    }
+
+    [Test]
+    public void StarsChanged_FiresChaseBeat_AndEndsQuietOnZero()
+    {
+      M1Run r = NewRun();
+      var q = new EventQueue();
+      r.Notify(new SimEvent(SimEventKind.StarsChanged, 0, value: 1), q);
+      Assert.That(r.Opening.Fired(Beat.FirstChase), Is.True, "beat 11 on the first star");
+      r.Notify(new SimEvent(SimEventKind.StarsChanged, 0, value: 0), q);
+      Assert.That(r.Game.Customers.Events.QuietUntil, Is.GreaterThan(r.PlaySec), "OnChaseEnded keeps events quiet");
+    }
+
+    /// <summary>Analytics review of M1-22: no street event may start on the tick the player passes out (or is caught).</summary>
+    [Test]
+    public void NoEventStarts_OnPassOutTick()
+    {
+      // Control: an eager director starts an event on the first tick at 03:55.
+      M1Run a = EagerRun(3 * 60 + 55);
+      M1TickResult ra = a.Tick(Calm(), new EventQueue());
+      Assert.That(ra.PassedOut, Is.False);
+      Assert.That(ra.EventStarted, Is.Not.Null, "control: the director is ready to start an event");
+
+      // Same director, but this tick crosses 04:00 (pass out).
+      M1Run b = EagerRun(3 * 60 + 59);
+      for (int i = 0; i < 12; i++) b.Clock.Tick(); // 03:59:57.6; the next tick (4.8 game s) crosses 04:00
+      M1TickResult rb = b.Tick(Calm(), new EventQueue());
+      Assert.That(rb.PassedOut, Is.True);
+      Assert.That(rb.EventStarted, Is.Null);
+      Assert.That(b.Game.Customers.Events.HasLive, Is.False);
+    }
+
+    static M1Run EagerRun(int minute)
+    {
+      M1Run r = NewRun(11);
+      r.Game.Clock = GameClock.StartAt(1, minute, DayRules.FromDefs(Defs()).DaySec);
+      DirectorTuning t = r.Director.Tuning;
+      t.NoEventsBeforeSec = 0; t.RollAfterQuietSec = 0; t.ForceAfterQuietSec = 0; t.NoTenseBeforeSec = 0;
+      t.ForceRelaxesNoRepeat = true;
+      return r;
+    }
+
+    [Test]
+    public void ScriptedBot_ReachesStageTwoGate_Inside45Minutes([Values(1UL, 2UL, 3UL, 4UL, 5UL)] ulong seed)
+    {
+      M1BotReport rep = new M1Bot(Defs(), seed).Play(45 * 60);
+      Assert.That(rep.ReachedGate, Is.True, rep.ToString());
+      Assert.That(rep.FirstSaleSec, Is.InRange(0, 120), "first sale inside the opening minutes");
+      Assert.That(rep.BeatSec[(int)Beat.StageGate], Is.GreaterThan(0));
+    }
+  }
+}

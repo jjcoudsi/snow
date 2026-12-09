@@ -47,6 +47,18 @@ namespace Snow.Sim.UI
 
     public void BeginFrame() => Focus.BeginFrame();
 
+    /// <summary>A sale panel is open.</summary>
+    public bool InSale => Sale.IsOpen;
+    /// <summary>A conversation holds focus.</summary>
+    public bool InTalk => Focus.Has(UiLayer.Talk);
+    /// <summary>A caller is dialling, with the panel open or after the player walked off.</summary>
+    public bool CallerDialing => Sale.Deal != null && Sale.Deal.Phase == Snow.Sim.Customers.StreetDealPhase.Dialing;
+
+    /// <summary>The calm-gate input for this frame: saved state plus the UI's live sale/talk/caller facts.
+    /// <paramref name="grounded"/> comes from the player motor.</summary>
+    public SaveGateInput BuildGateInput(GameState s, bool grounded = true) =>
+      SaveGateInput.From(s, InSale, InTalk, CallerDialing, grounded);
+
     /// <summary>Back to gameplay with everything closed (new run, load, title).</summary>
     public void Reset(bool clearReads)
     {

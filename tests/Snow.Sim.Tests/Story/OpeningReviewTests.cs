@@ -144,7 +144,6 @@ namespace Snow.Sim.Tests.Story
     }
 
     [Test]
-    [Ignore("F2: a street sale inside Steve's 5 s window still spawns Steve afterwards, with a dead offer panel")]
     public void FirstSaleBeforeSteve_SteveIsNotSpawnedAfterTheSale()
     {
       var s = new OpeningScript();
@@ -177,7 +176,6 @@ namespace Snow.Sim.Tests.Story
     }
 
     [Test]
-    [Ignore("F3: squaring the tab through Dex's take cut never fires beat 12 (no Brenda/Walt), yet the gate opens")]
     public void SquaredByTheTakeCut_PaybackBeatComesBeforeTheGate()
     {
       var s = new OpeningScript();
@@ -337,7 +335,6 @@ namespace Snow.Sim.Tests.Story
     }
 
     [Test]
-    [Ignore("F1: walking away from (or loading a save during) Dex's intro talk softlocks the opening: TalkToDex returns null forever")]
     public void IntroTalkAbandonedOrSavedMidTalk_DexOffersItAgain()
     {
       var g = new SavedOpeningRig();
@@ -493,7 +490,6 @@ namespace Snow.Sim.Tests.Story
     }
 
     [Test]
-    [Ignore("T1: walt.wrong uses {mix}/{min}, but Regulars sends the .wrong text with no args (and for short/wrong product too)")]
     public void RegularRefusalTextsNeedNoArgs()
     {
       JsonNode en = En();

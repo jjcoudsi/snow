@@ -18,6 +18,9 @@
   <ItemGroup>
     <!-- Plain System.IO file from the Runtime side (no UnityEngine), compiled in so it can be unit tested. -->
     <Compile Include="../../Assets/SNOW/Scripts/Game/Save/SaveStore.cs" Link="Game/SaveStore.cs" />
+    <Compile Include="../../Assets/SNOW/Scripts/Game/Settings/SettingsRules.cs" Link="Game/SettingsRules.cs" />
+    <!-- The scripted M1 bot (runner mode "m1"), shared so M1RunTests play the same bot. -->
+    <Compile Include="../Snow.Sim.Runner/M1Bot.cs" Link="Runner/M1Bot.cs" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
@@ -25,4 +28,7 @@
       <_Parameter2>$(SimSourceDir)</_Parameter2>
     </AssemblyAttribute>
   </ItemGroup>
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);SNOW_GAME_SETTINGS</DefineConstants>
+  </PropertyGroup>
 </Project>

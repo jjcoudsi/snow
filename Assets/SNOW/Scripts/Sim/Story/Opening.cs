@@ -42,6 +42,14 @@ namespace Snow.Sim.Story
     };
   }
 
+  /// <summary>One placeholder value for a talk line (review F5): Loc arg name and the number (money in dollars).</summary>
+  public readonly struct TalkArg
+  {
+    public readonly string Line, Name;
+    public readonly long Value;
+    public TalkArg(string line, string name, long value) { Line = line; Name = name; Value = value; }
+  }
+
   /// <summary>Opening timings (real seconds since New Game unless noted).</summary>
   public sealed class OpeningRules
   {
@@ -186,7 +194,9 @@ namespace Snow.Sim.Story
         Hint("hint.open.compass", events);
       }
 
-      // Beat 4: Sandals Steve after the front.
+      // Beat 4: Sandals Steve after the front. If a street buyer already made the first sale, beat 4 is marked
+      // silently (review F2: no Steve walking up to a dead offer panel).
+      if (Fired(Beat.DexFront) && !Fired(Beat.FirstBuyer) && Fired(Beat.FirstSale)) Fire(Beat.FirstBuyer, events);
       if (Fired(Beat.DexFront) && !Fired(Beat.FirstBuyer) && clock.TotalSeconds - State.FrontAtSec >= Rules.SteveDelaySec * Rules.GameSecPerRealSec)
       {
         Fire(Beat.FirstBuyer, events);
@@ -234,12 +244,14 @@ namespace Snow.Sim.Story
 
     // ---- beats 2-3: Dex in the motel lot ----------------------------------------------------------
 
-    /// <summary>Beat 2: the player talks to Dex for the first time (after the opening texts). Returns the
-    /// intro conversation, or null when it is not time (or it already happened).</summary>
+    /// <summary>Beat 2: the player talks to Dex (after the opening texts). Returns the intro conversation until
+    /// the front is given (again after walking off or loading), or null when it is not time.</summary>
     public Conversation TalkToDex(EventQueue events)
     {
-      if (!Fired(Beat.OpeningTexts) || Fired(Beat.MeetDex)) return null;
-      Fire(Beat.MeetDex, events);
+      if (!Fired(Beat.OpeningTexts) || Fired(Beat.DexFront)) return null;
+      // Review F1: no camera lock, so a talk walked away from (or saved mid-talk) is offered again until the
+      // front is given. Beat 2 fires only the first time.
+      if (!Fired(Beat.MeetDex)) Fire(Beat.MeetDex, events);
       return Conversation.Intro;
     }
 
@@ -365,9 +377,14 @@ namespace Snow.Sim.Story
     /// After a payment to Dex. On the first square (beat 12): the payback talk, Brenda and Walt unlock and
     /// text, Lefty is mentioned, Tess follows up later. Autosave. Returns the talk, or null.
     /// </summary>
-    public Conversation OnDexPaid(in DexPayResult paid, Regulars regulars, GameClock clock, EventQueue events)
+    public Conversation OnDexPaid(in DexPayResult paid, Regulars regulars, GameClock clock, EventQueue events) =>
+      paid.FirstRepaid ? OnTabSquared(regulars, clock, events) : null;
+
+    /// <summary>Beat 12 by any route that squared the first front: a payment, or Dex's take cut on a street sale
+    /// (review F3). Call when DexState.FirstFrontRepaid holds; fires once. Returns the payback talk, or null.</summary>
+    public Conversation OnTabSquared(Regulars regulars, GameClock clock, EventQueue events)
     {
-      if (!paid.FirstRepaid || Fired(Beat.PayDex) || clock == null) return null;
+      if (Fired(Beat.PayDex) || clock == null) return null;
       Fire(Beat.PayDex, events);
       if (regulars != null)
       {

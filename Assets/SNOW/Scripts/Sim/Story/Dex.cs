@@ -238,12 +238,13 @@ namespace Snow.Sim.Story
     /// stashed product). Wholesale per special can = bagCost / cansPerBag, summed, floored once.</summary>
     public long MercyNetWorth(WalletState wallet, InventoryState bag, IReadOnlyList<StashState> stashes)
     {
-      long cash = wallet == null ? 0 : wallet.Dirty + (Rules.MercyCountsClean ? wallet.Clean : 0);
+      // decimal: dirty + clean can't overflow (security review S3-b; a loaded long.MaxValue wallet stays huge).
+      decimal cash = wallet == null ? 0m : (decimal)wallet.Dirty + (Rules.MercyCountsClean ? wallet.Clean : 0L);
       decimal wholesale = 0;
       if (bag != null) wholesale += Wholesale(bag.Packs, bag.LooseCans);
       if (stashes != null) foreach (var s in stashes) if (s != null && s.Owned) wholesale += Wholesale(s.Packs, s.LooseCans);
       decimal total = cash + decimal.Floor(wholesale);
-      return total >= long.MaxValue ? long.MaxValue : (long)total;
+      return total >= long.MaxValue ? long.MaxValue : total <= long.MinValue ? long.MinValue : (long)total;
     }
 
     decimal Wholesale(List<PackStack> packs, List<CanStack> cans)
