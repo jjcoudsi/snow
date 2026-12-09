@@ -65,6 +65,7 @@ namespace Snow
       public bool linear, loop;
       public float minD = 1f, maxD = 30f, hfAtMax = 3000f;
       public float cooldown, lastT = -100f;
+      public int lastFrame = -1;   // Time.frameCount of the last accepted play (bridge de-dup)
       public int[] bag;
       public int pos, last = -1;
 
@@ -173,6 +174,8 @@ namespace Snow
 #endif
       music = new MusicDirector(host);
       amb = new AmbienceDirector(host);
+      // fallback only: SnowGame.Update calls Tick(context) every frame (W2-09 review F3); the driver ticks in
+      // LateUpdate when nobody did, so audio keeps running before that line lands or if Update bails early.
       var drv = host.AddComponent<SfxDriver>();
       drv.owner = this;
       drv.hideFlags = HideFlags.HideInInspector;
@@ -368,7 +371,7 @@ namespace Snow
     public void PlayAt(string name, Vector3 pos, float pitch)
     {
       Snd s;
-      if (isMuted || !sounds.TryGetValue(name, out s) || !Ready(s)) return;
+      if (isMuted || IsClaimed(name) || !sounds.TryGetValue(name, out s) || !Ready(s)) return;
       Fire(s, world, true, pos, 0f, pitch, 0f);
       After(name, true, pos);
     }
@@ -399,19 +402,47 @@ namespace Snow
     void Play2D(string name, float pitch, float extraDb, float delay)
     {
       Snd s;
-      if (isMuted || !sounds.TryGetValue(name, out s) || !Ready(s)) return;
+      if (isMuted || IsClaimed(name) || !sounds.TryGetValue(name, out s) || !Ready(s)) return;
       Fire(s, PoolFor(s), false, Vector3.zero, delay, pitch, extraDb);
       After(name, false, Vector3.zero);
     }
 
     bool Ready(Snd s)
     {
-      if (s.cooldown <= 0f) return true;
-      float now = Time.unscaledTime;
-      if (now - s.lastT < s.cooldown) return false;
-      s.lastT = now;
+      if (s.cooldown > 0f)
+      {
+        float now = Time.unscaledTime;
+        if (now - s.lastT < s.cooldown) return false;
+        s.lastT = now;
+      }
+      s.lastFrame = Time.frameCount;
       return true;
     }
+
+    // ---- bridge ownership (M1-19 part 2) ----------------------------------------------------------
+    // SfxBridge plays the sounds for Sim events and then claims those ids for the rest of the frame, so a
+    // controller that still plays the same id for the same event (HudPresenter.OnEvent runs after the
+    // bridge) is swallowed instead of doubling. Harmless once the controllers drop their copies.
+    readonly List<string> claimed = new List<string>(8);
+    int claimFrame = -1;
+
+    /// <summary>True if <paramref name="name"/> was played (accepted) this frame.</summary>
+    public bool FiredThisFrame(string name) { Snd s; return sounds.TryGetValue(name, out s) && s.lastFrame == Time.frameCount; }
+
+    /// <summary>Swallows further plays of <paramref name="name"/> until the end of this frame.</summary>
+    public void Claim(string name)
+    {
+      if (claimFrame != Time.frameCount) { claimFrame = Time.frameCount; claimed.Clear(); }
+      if (!claimed.Contains(name)) claimed.Add(name);
+    }
+
+    bool IsClaimed(string name) { return claimFrame == Time.frameCount && claimed.Contains(name); }
+
+    /// <summary>True if the id is registered (one-shot or loop).</summary>
+    public bool Has(string name) { return name != null && sounds.ContainsKey(name); }
+
+    /// <summary>Closed captions for barks, sirens and important sounds (the HUD renders them).</summary>
+    public readonly Captions Captions = new Captions();
 
     Pool PoolFor(Snd s)
     {
@@ -721,10 +752,32 @@ namespace Snow
       return r;
     }
 
-    // ------------------------------------------------------------------ per-frame tick (SfxDriver.Update)
+    // ------------------------------------------------------------------ per-frame tick
 
+    Snow.Game.SfxBridge bridge;
+    int tickFrame = -1;
+
+    /// <summary>
+    /// The per-frame audio tick, called once from SnowGame.Update <b>before DrainEvents()</b>: the Sim-event
+    /// bridge (reads the frame's events without consuming them, sets music/siren/ambience), then mixer, loops,
+    /// music, ambience and limiter. A second call in the same frame does nothing.
+    /// </summary>
+    public void Tick(Snow.Game.GameContext x)
+    {
+      if (tickFrame == Time.frameCount) return;
+      if (x != null && x.Sim != null && x.Sim.State != null)
+      {
+        if (bridge == null) bridge = new Snow.Game.SfxBridge(x);
+        bridge.Tick();
+      }
+      Tick();
+    }
+
+    /// <summary>Mixer, loops, music, ambience and limiter only (SfxDriver's fallback). Once per frame.</summary>
     internal void Tick()
     {
+      if (tickFrame == Time.frameCount) return;
+      tickFrame = Time.frameCount;
       float dt = Time.unscaledDeltaTime, now = Time.unscaledTime;
       mixer.Tick(dt);
       for (int b = 0; b < busGain.Length; b++) busGain[b] = mixer.Gain((SfxBus)b, now);
