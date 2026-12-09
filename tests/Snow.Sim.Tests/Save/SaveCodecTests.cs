@@ -56,7 +56,7 @@ namespace Snow.Sim.Tests.Save
       s.Dealer.Hired = true; s.Dealer.Box = 77; s.Dealer.Timer = 4.25;
       s.Dealer.Stock.Add(new PackStack { ProductId = "street_cut", Mix = 2, Count = 1 });
       s.Saturation.Entries.Add(new SatEntry { ZoneId = "boardwalk", ProductId = "street_cut", Ppm = 960000, AtSec = s.Clock.TotalSeconds });
-      s.Story.Strikes = 1; s.Story.DebtPaid = 500; s.Story.Stats.Sold = 3;
+      s.Story.DebtPaid = 500; s.Story.Stats.Sold = 3;
       s.Story.Inbox.Add(new Snow.Sim.Story.InboxMessage { Id = 1, From = "vince", TextId = "vince.open.02", Day = 1, Minute = 480 });
       s.Rng.Combat.NextUInt(); s.Rng.Events.NextUInt();
       return s;
@@ -308,13 +308,25 @@ namespace Snow.Sim.Tests.Save
       Assert.That(now, Is.EqualTo(golden), "save shape changed: if intended, regenerate the golden (see summary)");
     }
 
-    /// <summary>Every key and value in <paramref name="a"/> exists, equal, in <paramref name="b"/>.</summary>
+    /// <summary>Fields deliberately deleted since schema 1 (a v1 save still loads; the old value is dropped).</summary>
+    static readonly HashSet<string> RemovedSinceV1 = new HashSet<string>
+    {
+      "state.Story.Strikes", // M1 legacy removal: strikes are gone (Caught outcomes replace them)
+    };
+
+    /// <summary>Every key and value in <paramref name="a"/> exists, equal, in <paramref name="b"/>
+    /// (except <see cref="RemovedSinceV1"/>).</summary>
     static void AssertSubset(JsonNode a, JsonNode b, string path)
     {
       if (a.IsObject)
       {
         Assert.That(b.IsObject, Is.True, path);
-        for (int i = 0; i < a.Count; i++) AssertSubset(a.ValueAt(i), b[a.KeyAt(i)], path + "." + a.KeyAt(i));
+        for (int i = 0; i < a.Count; i++)
+        {
+          string sub = path + "." + a.KeyAt(i);
+          if (RemovedSinceV1.Contains(sub)) continue;
+          AssertSubset(a.ValueAt(i), b[a.KeyAt(i)], sub);
+        }
         return;
       }
       if (a.IsArray)

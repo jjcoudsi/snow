@@ -497,7 +497,6 @@
       "Phase": "Playing",
       "End": "None",
       "EndAmount": 0,
-      "Strikes": 1,
       "DebtPaid": 500,
       "Stats": {
         "Sold": 3,
@@ -565,5 +564,5 @@
       "Pending": []
     }
   },
-  "crc32": "4512a92e"
+  "crc32": "ba9e775d"
 }

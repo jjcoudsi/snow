@@ -59,21 +59,6 @@ namespace Snow.Sim.Story
     }
   }
 
-  /// <summary>What the job list needs that lives outside Sim/Story today (raids, dealer and the player's
-  /// position live in W2-06 / the Runtime). Filled by the caller each build.</summary>
-  public struct JobInputs
-  {
-    /// <summary>Stash id a raid is coming for; null = no raid.</summary>
-    public string RaidStashId;
-    /// <summary>Minute of day the raid hits.</summary>
-    public int RaidAtMinute;
-    public bool DealerHired, DealerJailed;
-    public int DealerStock;
-    public long DealerBox;
-    /// <summary>Laundering machine nearest the player (Runtime: distance); null = the first machine.</summary>
-    public string NearestVendId;
-  }
-
   /// <summary>Builds the job list into a pooled list. One per player view.</summary>
   public sealed class JobBoard
   {

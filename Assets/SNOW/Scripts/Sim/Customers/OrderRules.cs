@@ -49,8 +49,6 @@ namespace Snow.Sim
     /// <summary>Text id a customer sends when an order expires.</summary>
     public string MissTextId = "cust.leave";
 
-    /// <summary>SHIM (M1 legacy removal): Game/Core/SimHost's legacy path still calls this. Delete with it.</summary>
-    public static OrderRules Legacy() => new OrderRules();
 
     /// <summary>Today's rules with the numbers customers.json has (orders block); the rest stay legacy.</summary>
     public static OrderRules FromDefs(GameDefs defs)

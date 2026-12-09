@@ -11,9 +11,6 @@ namespace Snow.Sim.Story
   /// <summary>Why the run ended (Over / Won).</summary>
   public enum RunEnd { None, DebtShort, BustedSearch, BustedRaid, DebtCleared }
 
-  /// <summary>What a strike came from (today: a stop-and-search find, or a raid that found product).</summary>
-  public enum StrikeCause { Search, Raid }
-
   [Serializable]
   public sealed class StoryState
   {
@@ -22,7 +19,6 @@ namespace Snow.Sim.Story
     /// <summary>DebtShort: dollars short. DebtCleared: the score.</summary>
     public long EndAmount;
 
-    public int Strikes;
     public long DebtPaid;
 
     /// <summary>Today's numbers (reset each morning).</summary>

@@ -1,4 +1,4 @@
-// M1-02: M1 economy rules (GAME_PLAN 5.2, 5.3, 7.1, 7.2) from the real data files, LegacyRules = false.
+// M1-02: M1 economy rules (GAME_PLAN 5.2, 5.3, 7.1, 7.2) from the real data files.
 using System.Collections.Generic;
 using NUnit.Framework;
 

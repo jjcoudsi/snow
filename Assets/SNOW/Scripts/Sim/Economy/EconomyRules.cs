@@ -86,9 +86,6 @@ namespace Snow.Sim
     public long GaragePrice = 900;
     public int BlackoutDirtyLossBp = 3000;
 
-    /// <summary>SHIM (M1 legacy removal): Game/Core/SimHost's legacy path still calls this. M1 rules with no
-    /// data. Delete with that path.</summary>
-    public static EconomyRules Legacy() => FromDefs(null);
 
     /// <summary>M1 rules from tuning.json/products.json.</summary>
     public static EconomyRules FromDefs(GameDefs defs)
