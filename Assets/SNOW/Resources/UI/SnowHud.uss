@@ -143,6 +143,7 @@
     -unity-font-style: normal;
 }
 .caption { margin-top: 6px; }
+.caption--danger { color: var(--alert); }
 .caption--small { font-size: 24px; }
 .caption--medium { font-size: 30px; }
 .caption--large { font-size: 39px; }

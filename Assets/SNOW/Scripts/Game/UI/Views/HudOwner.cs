@@ -66,8 +66,6 @@ namespace Snow.Game
     /// <summary>Set true by the game once UiRouter.Handle is called every frame and its intents are acted on.
     /// Until then the phone and pause are drawn by IMGUI (see DrawImgui) and the views show the HUD only.</summary>
     public bool RouterDriven;
-    /// <summary>Caption lane (GAME_PLAN 11.2; A6): sound-designer pushes caption ids here (From = speaker id or null).</summary>
-    public readonly NoteFeed Captions = new NoteFeed();
     MoodDirector _mood;
     /// <summary>Contacts app rows (name.* ids). M1's regulars plus Pike's card.</summary>
     public IReadOnlyList<string> Contacts = new[] { "brenda", "jo", "walt", "pike" };
@@ -166,7 +164,8 @@ namespace Snow.Game
     // ---- game-facing API ----------------------------------------------------------------------------
 
     /// <summary>Shows a caption (string id) on the captions line for a few seconds.</summary>
-    public void Caption(string id, string speakerId = null) => Captions.Push(id, NoteKind.Info, speakerId);
+    /// <summary>Pushes a caption into the one caption lane (Sfx.Captions, the same buffer SfxBridge feeds).</summary>
+    public void Caption(string id, bool danger = false) { if (_x != null && _x.Sfx != null) _x.Sfx.Captions.Push(id, danger); }
 
     /// <summary>A direction pip at the screen edge toward a world source (damage, gunfire, whistle, siren).</summary>
     public void Pip(PipKind kind, Vector3 source, float seconds = 2f) { if (_hud != null) _hud.Pip(kind, source, seconds); }
@@ -254,7 +253,6 @@ namespace Snow.Game
       float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
       var snap = _x.Hud != null ? _x.Hud.Snapshot : null;
       if (MirrorLegacy && !RouterDriven) Mirror(scene);
-      Captions.Tick(dt);
       ApplySettings();
       if (_settingsFrame != Time.frameCount) HandleSettingsInput();
       var scData = SettingsController.Current != null ? SettingsController.Current.Data : null;
@@ -265,7 +263,7 @@ namespace Snow.Game
       bool phoneOpen = phoneModel.IsOpen;
       float raise = MirrorLegacy && _x.Hud != null ? _x.Hud.PhoneRaise : (_raise += ((phoneOpen ? 1f : 0f) - _raise) * (1f - Mathf.Exp(-12f * dt)));
 
-      _hud.Tick(snap, dt, raise >= 0.5f, Captions, reduceFlash);
+      _hud.Tick(snap, dt, raise >= 0.5f, _x.Sfx != null ? _x.Sfx.Captions : null, reduceFlash);
 
       var gate = snap == null || snap.SaveBlockedId == null ? SaveGateResult.Calm : SaveGateResult.No(snap.SaveBlockedId);
       var story = _x.Sim.Story;

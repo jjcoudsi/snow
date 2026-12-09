@@ -232,7 +232,7 @@ namespace Snow.Game
 
     // ---- per frame --------------------------------------------------------------------------------
 
-    public void Tick(HudSnapshot s, float dt, bool phoneUp, NoteFeed captions, bool reduceFlash)
+    public void Tick(HudSnapshot s, float dt, bool phoneUp, Captions captions, bool reduceFlash)
     {
       if (s == null) return;
       TickHeat(s);
@@ -384,26 +384,34 @@ namespace Snow.Game
       st.left = x; st.top = y; st.width = w; st.height = h;
     }
 
-    void TickCaptions(NoteFeed feed)
+    // Caption lane over Sfx.Captions (M1-19 ring buffer): the newest few younger than HoldSecs, oldest on top,
+    // danger ones in the alert colour; an arrow prefix shows left/right/behind for positioned sounds.
+    void TickCaptions(Captions feed)
     {
-      int n = _captionsOn && feed != null ? feed.Notes.Count : 0;
+      int n = _captionsOn && feed != null ? Mathf.Min(feed.ActiveCount(), _captions.Length) : 0;
       Show(_captionWrap, n > 0);
+      float now = Time.unscaledTime;
+      var listener = _x.Cam != null ? _x.Cam.transform : null;
       for (int i = 0; i < _captions.Length; i++)
       {
         var l = _captions[i];
         if (i >= n) { Show(l, false); _captionKey[i] = 0; continue; }
-        var c = feed.Notes[n - 1 - i]; // oldest on top, newest nearest the hotbar
+        var c = feed.Get(n - 1 - i); // oldest of the shown ones on top, newest nearest the hotbar
         Show(l, true);
+        float bearing = Captions.Bearing(c, listener);
+        int side = float.IsNaN(bearing) ? 0 : bearing < -135f || bearing > 135f ? 3 : bearing < -30f ? 1 : bearing > 30f ? 2 : 0;
         int key;
-        unchecked { key = (c.Id != null ? c.Id.GetHashCode() : 1) * 31 + (c.From != null ? c.From.GetHashCode() : 0) * 7 + c.Count * 131 + 1; }
+        unchecked { key = (c.Id != null ? c.Id.GetHashCode() : 1) * 31 + (c.ArgId != null ? c.ArgId.GetHashCode() : 0) * 7 + c.Value * 131 + side * 17 + 1; }
         if (key != _captionKey[i])
         {
           _captionKey[i] = key;
-          string body = _ids.Get(c.Id);
-          // speaker prefix "Cop: ..." (requested: a caption-speaker id); sound captions have no speaker
-          l.text = c.From != null ? HudPresenter.FromName(c.From) + ": " + body : body;
+          _args.Clear().Set("value", c.Value);
+          if (c.ArgId != null) _args.Set("name", Loc.Get(c.ArgId));
+          string body = Loc.Format(c.Id, _args);
+          l.text = side == 1 ? "< " + body : side == 2 ? body + " >" : side == 3 ? "v " + body : body;
+          Class(l, "caption--danger", c.Danger);
         }
-        Opacity(l, Mathf.Clamp01((c.Life - c.Age) * 2f));
+        Opacity(l, Mathf.Clamp01((Snow.Captions.HoldSecs - (now - c.Time)) * 2f));
       }
     }
 

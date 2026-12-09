@@ -53,3 +53,8 @@
 .menu-row-title { color: var(--ink); -unity-font-style: bold; font-size: var(--fs-body); }
 .menu-row-sub { color: rgba(22, 22, 26, 0.70); font-size: var(--fs-small); white-space: normal; }
 #menu-hint { margin-top: 12px; color: rgba(22, 22, 26, 0.60); font-size: var(--fs-small); -unity-text-align: middle-center; }
+
+/* settings screen: label left, value right; prompt for rebind / confirm */
+.settings-row { flex-direction: row; justify-content: space-between; align-items: center; padding: 6px 18px; margin-bottom: 4px; }
+.settings-value { color: var(--ink); -unity-font-style: bold; font-size: var(--fs-body); }
+#settings-prompt { margin: 8px 0 12px 0; padding: 10px 14px; border-radius: var(--r-md); background-color: var(--gold); color: var(--ink); -unity-font-style: bold; -unity-text-align: middle-center; white-space: normal; }
