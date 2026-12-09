@@ -88,7 +88,6 @@ namespace Snow.Sim.Tests.CopBrainSuite
     [TestCase(0.05f)]
     [TestCase(0.1f)]
     [TestCase(1f / 60f)]
-    [Ignore("F1 (M1-10 review): the shot lands in the frame AimT reaches 0.7, so the visible aim is one frame short (0.65 s at 20 Hz); remove when fixed")]
     public void Telegraph_IsAtLeast0Point7sOfVisibleAim(float dt)
     {
       Dt = dt;
@@ -388,7 +387,7 @@ namespace Snow.Sim.Tests.CopBrainSuite
 
     /// <summary>F2: everything in view and the cop frozen right at the police door. The only fallback is the door
     /// itself, so the "reposition" is a no-op and the cop stays stuck forever.</summary>
-    [Test, Ignore("F2 (M1-10 review): reposition falls back to the police door even when the cop is stuck at the door; remove when fixed")]
+    [Test]
     public void Stuck_AtThePoliceDoor_WithEverythingInView_StillUnder3s()
     {
       var c = Cop(1, -60f, -60f, false, false);

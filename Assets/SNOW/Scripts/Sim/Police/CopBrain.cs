@@ -408,12 +408,13 @@ namespace Snow.Sim.Police
     void Shoot(CopRecord c, ref CopIntent it, float dt, in PolicePlayerInput p, in BrainInput w, int stars, float dPlayer)
     {
       var a = _t.Accuracy;
-      if (c.AimT < a.AimTelegraphSec)
+      // F1 (M1-10 review): fire only on a frame that starts with the full telegraph shown, so the aim pose is
+      // visible for >= AimTelegraphSec before the shot at any tick rate.
+      if (c.AimT + 1e-4f < a.AimTelegraphSec)
       {
         if (c.AimT <= 0f) it.Bark = AimBark;
-        c.AimT += dt; it.Aiming = true;
-        if (c.AimT < a.AimTelegraphSec) return;
-        c.FireT = 0f;
+        c.AimT += dt; it.Aiming = true; c.FireT = 0f;
+        return;
       }
       it.Aiming = true;
       c.FireT -= dt;
@@ -487,6 +488,26 @@ namespace Snow.Sim.Police
       return best >= 0 ? new V3(_nav.NodePos(best), 0f) : _t.PoliceDoor;
     }
 
+    /// <summary>F2 (M1-10 review): a node at least StuckMoveM from <paramref name="from"/> so a reposition is a real
+    /// move: the nearest out of view at any range, else (everything in view) the nearest such node.</summary>
+    V3 AwayFrom(V3 from, ICopView view)
+    {
+      if (_nav == null) return from;
+      int n = _nav.NodesWithin(from.XZ, 1e5f, _nodes);
+      int hidden = -1, any = -1; float bh = float.MaxValue, ba = float.MaxValue;
+      float min = Math.Max(_t.StuckMoveM, _t.ArriveM);
+      for (int i = 0; i < n; i++)
+      {
+        V2 q = _nav.NodePos(_nodes[i]);
+        float d = V2.Distance(q, from.XZ);
+        if (d < min) continue;
+        if (d < ba) { ba = d; any = _nodes[i]; }
+        if (d < bh && (view == null || !view.InView(q))) { bh = d; hidden = _nodes[i]; }
+      }
+      int best = hidden >= 0 ? hidden : any;
+      return best >= 0 ? new V3(_nav.NodePos(best), 0f) : from;
+    }
+
     void GoTo(ref CopIntent it, CopRecord c, V3 to, float speed, float stopAt)
     {
       it.Move = true; it.MoveTo = to; it.Speed = speed; it.StopAt = stopAt;
@@ -515,6 +536,7 @@ namespace Snow.Sim.Police
       c.StuckT = 0f;
       V3 to = HiddenNodeNear(it.MoveTo, w.View, c.Pos);
       if (Awareness.Dist(to, c.Pos) < _t.StuckMoveM) to = _t.PoliceDoor;
+      if (Awareness.Dist(to, c.Pos) < _t.StuckMoveM) to = AwayFrom(c.Pos, w.View); // F2: stuck at the door itself
       c.Pos = to; c.StuckFrom = to; c.StuckStrikes = 0;
       if (c.PatrolNode >= 0 && _nav != null) { c.PatrolNode = _nav.Nearest(to.XZ); c.PatrolFrom = -1; }
       it.Teleport = true; it.TeleportTo = to;
@@ -530,14 +552,15 @@ namespace Snow.Sim.Police
       s.BackupT -= dt;
       if (s.BackupT > 0f) return;
       s.BackupT = every;
-      int alive = 0, hostile = 0;
+      // Cap: GAME_PLAN 9.2 "9 total" counts KO'd bodies still in the world (A1); raid squads are separate.
+      int total = 0, hostile = 0;
       foreach (var c in s.Cops)
       {
-        if (c.Mode == CopMode.Down) continue;
-        alive++;
+        if (c.Mode == CopMode.Raid) continue;
+        total++;
         if (c.Mode == CopMode.Hostile) hostile++;
       }
-      if (alive >= _t.CopCap || hostile >= _t.RespondersFor(stars)) return;
+      if (total >= _t.CopCap || hostile >= _t.RespondersFor(stars)) return;
       r.SpawnBackup = true;
       r.SpawnPos = SpawnPoint(p.Pos, w.View);
     }
