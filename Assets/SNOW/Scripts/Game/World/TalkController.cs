@@ -41,7 +41,7 @@ namespace Snow.Game
       _targs.Clear();
       _x.Sim.M1.TalkArgs(c, _targs);
       var o = HudOwner.Current; if (o != null) o.Router.TalkStarted();
-      _x.Sfx.Play("textDex");
+      Blip();
     }
 
     /// <summary>Drops the talk without the callback (walked away, new run).</summary>
@@ -66,16 +66,24 @@ namespace Snow.Game
     {
       if (_c == null) return;
       Vector3 d = _x.Motor.Pos - _at; d.y = 0;
-      if (d.sqrMagnitude > LeaveM * LeaveM || SnowInput.Pressed(K.Q)) { Cancel(); return; }
+      if (d.sqrMagnitude > LeaveM * LeaveM || SnowInput.Pressed(K.Q)) { _x.Sfx.Play("uiBack"); Cancel(); return; }
       if (Choosing && (SnowInput.Pressed(K.A) || SnowInput.Pressed(K.D) || SnowInput.Pressed(K.Left) || SnowInput.Pressed(K.Right)
                        || SnowInput.Pressed(K.W) || SnowInput.Pressed(K.S) || SnowInput.Pressed(K.Up) || SnowInput.Pressed(K.Down)))
-      { _choice = 1 - _choice; _x.Sfx.Play("click"); }
+      { _choice = 1 - _choice; _x.Sfx.Play("uiNav"); }
       if (!(SnowInput.Pressed(K.E) || SnowInput.Pressed(K.Enter) || SnowInput.Pressed(K.Space))) return;
-      _x.Sfx.Play("click");
-      if (_replying) { Finish(); return; }
-      if (Choosing) { _replying = true; return; }
+      if (_replying) { _x.Sfx.Play("uiSelect"); Finish(); return; }
+      if (Choosing) { _x.Sfx.Play("uiSelect"); _replying = true; Blip(); return; }
       _line++;
-      if (_line >= _c.Lines.Length && !_c.HasChoice) Finish();
+      if (_line >= _c.Lines.Length && !_c.HasChoice) { _x.Sfx.Play("uiSelect"); Finish(); return; }
+      Blip();
+    }
+
+    /// <summary>The speaker's voice blip for a new line (M1-19 part 2: talkBlip, pitch per speaker).</summary>
+    void Blip()
+    {
+      uint h = 2166136261u; string id = _c.Speaker ?? "";
+      for (int i = 0; i < id.Length; i++) h = (h ^ id[i]) * 16777619u;  // stable across runs (string.GetHashCode is not)
+      _x.Sfx.PlayTalk((int)(h & 0x7fffffff) | 1);
     }
 
     string LineText(string id)

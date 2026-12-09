@@ -211,7 +211,7 @@ namespace Snow.Game
               return;
             }
             var a = Sim.BuyAmmo();
-            if (a == CombatBuy.Ok) { hud.Note(Loc.Format("note.ammo.bought", _args.Clear().Set("count", Sim.CombatRules.AmmoRounds)), Palette.Good); sfx.Play("cash"); }
+            if (a == CombatBuy.Ok) { hud.Note(Loc.Format("note.ammo.bought", _args.Clear().Set("count", Sim.CombatRules.AmmoRounds)), Palette.Good); sfx.Play("register"); }
             else if (a == CombatBuy.Full) hud.NoteId("lefty.ammo.full", Palette.Bad);
             else { hud.NoteId("lefty.broke", Palette.Bad); sfx.Play("uiDeny"); }
             return;

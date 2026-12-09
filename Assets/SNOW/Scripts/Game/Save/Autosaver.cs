@@ -54,14 +54,14 @@ namespace Snow.Game
     {
       string root = Application.persistentDataPath, path, err;
       var attempt = SaveFlow.TryBuild(_x.Sim.State, slot, SaveKind.Manual, Frame(), System.DateTime.UtcNow.ToString("o"));
-      if (!attempt.Ok) { _x.Hud.NoteId(attempt.ReasonId ?? "ui.save.fail", Palette.Bad); return false; }
+      if (!attempt.Ok) { _x.Hud.NoteId(attempt.ReasonId ?? "ui.save.fail", Palette.Bad); _x.Sfx.Play("uiDeny"); return false; }
       if (!SaveStore.TrySlotPath(root, slot, out path, out err) || !SaveStore.TryWrite(path, attempt.Text, out err))
       {
         Debug.LogWarning("SNOW save " + slot + " failed: " + err);
-        _x.Hud.NoteId("ui.save.fail", Palette.Bad);
+        _x.Hud.NoteId("ui.save.fail", Palette.Bad); _x.Sfx.Play("saveFail");
         return false;
       }
-      _x.Hud.NoteId("ui.save.done", Palette.Good);
+      _x.Hud.NoteId("ui.save.done", Palette.Good); _x.Sfx.Play("saveChime");  // no Sim Saved event: the chime is ours
       var o = HudOwner.Current; if (o != null) o.FlashSaved();
       return true;
     }
@@ -103,10 +103,11 @@ namespace Snow.Game
       { _x.Hud.NoteId("ui.load.none", Palette.Bad); return LoadResult.Fail(SaveReason.Io, "no slot"); }
       double daySec = _x.Sim.DaySec; int hz = _x.Sim.Ticker.Hz;
       var r = SaveStore.Load(path, text => SaveCodec.Load(text, daySec, hz));
-      if (r.Ok) return r;
+      if (r.Ok) { _x.Sfx.Play("loadChime"); return r; }
       Debug.LogWarning("SNOW load " + slot + " refused: " + r.ReasonKey + " " + r.Detail);  // loc-ok: dev log
       if (r.ReasonKey == SaveReason.Newer || r.ReasonKey == SaveReason.Migrate) _x.Hud.NoteId("ui.load.newer", Palette.Bad);
-      else _x.Hud.NoteId("ui.save.fail", Palette.Bad);  // writer: a plain "that save can't be read" id would fit better
+      else _x.Hud.NoteId("ui.save.fail", Palette.Bad);
+      _x.Sfx.Play("saveFail");  // writer: a plain "that save can't be read" id would fit better
       return r;
     }
 
@@ -132,10 +133,10 @@ namespace Snow.Game
       if (!SaveStore.TrySlotPath(root, slot, out path, out err) || !SaveStore.TryWrite(path, attempt.Text, out err))
       {
         Debug.LogWarning("SNOW autosave (" + reason + ") failed: " + err);
-        _x.Hud.NoteId("ui.save.fail", Palette.Bad);
+        _x.Hud.NoteId("ui.save.fail", Palette.Bad); _x.Sfx.Play("saveFail");
         return;
       }
-      _x.Hud.NoteId("note.autosave", Palette.Good);
+      _x.Hud.NoteId("note.autosave", Palette.Good); _x.Sfx.Play("saveChime");
     }
   }
 }

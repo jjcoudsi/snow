@@ -91,6 +91,7 @@ namespace Snow.Game
       if (Room7 != null && Room7.bench != null) { motelBench.pos = Room7.bench.position; motelBench.cans.position = Room7.bench.position + Vector3.up * 0.9f; motelBench.cans.parent.gameObject.SetActive(false); motelBench.cans.SetParent(_x.Dynamic, true); }
       Spots.Add(motelBench);
       if (Room7 != null && Room7.bed != null) Spots.Add(new Spot { id = "bed", kind = "bed", name = "", pos = Room7.bed.position, y = 0.8f });
+      if (Room7 != null && Room7.wardrobe != null) Spots.Add(new Spot { id = "wardrobe", kind = "wardrobe", name = "", pos = Room7.wardrobe.position, y = 1.2f });
       // no garage spot: the garage is M2
       var marco = Person.Make(dyn, new PersonLook { name = "marco", shirt = "#e8a23c", hat = "wide", big = true, skin = "#c98e62" });
       marco.transform.position = new Vector3(120, 0.4f, Town.Shore + 3);

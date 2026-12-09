@@ -35,7 +35,6 @@ namespace Snow.Game
     Spring3 _gunPos, _gunRot, _camKick, _fovKick;
     float _trauma, _swayX, _swayY, _strafeTilt;
     bool _magDropped;
-    readonly Queue<GameObject> _decals = new Queue<GameObject>();
 
     /// <summary>Aim-down-sights blend 0..1.</summary>
     public float Aim;
@@ -168,6 +167,7 @@ namespace Snow.Game
       var art = SnowArt.Spawn("FP_Pistol", _pistol, new Vector3(0, -0.02f, 0.06f), 0, ART_PISTOL_SCALE, false);
       if (art == null) return false;
       _artSlide = SnowArt.Find(art, "Slide"); _artMag = SnowArt.Find(art, "Mag"); _artEject = SnowArt.Find(art, "Eject");
+      _x.Fx.Pool.SetMagTemplate(_artMag != null ? _artMag.gameObject : null);  // M1-26: 2 copies built once
       if (_artSlide != null) _slideRest = _artSlide.localPosition;
       var mz = SnowArt.Find(art, "Muzzle");
       _muzzle = new GameObject("muzzle").transform; _muzzle.SetParent(_pistol, false);
@@ -253,13 +253,8 @@ namespace Snow.Game
       _x.Fx.Puff(hit.point + hit.normal * 0.02f, "#d9d2c0", 6, 0.05f);
       _x.Sfx.PlayAt(hit.rigidbody != null || hit.collider.name.Contains("car") ? "impactMetal" : "impactConcrete", hit.point);
       _x.Fx.Puff(hit.point + hit.normal * 0.02f, "#ffe08a", 2, 0.03f);
-      var hole = Shapes.Cyl(null, 0.045f, 0.01f, "#1d1a18", hit.point + hit.normal * 0.006f);
-      hole.transform.up = hit.normal;
-      hole.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
       // only follow things that move; parenting to a scaled static box would stretch the decal
-      hole.transform.SetParent(hit.rigidbody != null ? hit.rigidbody.transform : _x.Dynamic, true);
-      _decals.Enqueue(hole);
-      while (_decals.Count > 60) { var old = _decals.Dequeue(); if (old != null) Object.Destroy(old); }
+      _x.Fx.Pool.Decal(hit.point + hit.normal * 0.006f, hit.normal, hit.rigidbody != null ? hit.rigidbody.transform : _x.Dynamic);
     }
 
     /// <summary>Hit marker, sounds and the cop's flinch. No camera shake: hitting someone shouldn't throw your aim.</summary>
@@ -312,64 +307,24 @@ namespace Snow.Game
     void EjectShell()
     {
       var cam = _x.Cam; var vel = _x.Motor.Vel;
-      var shell = Shapes.Cyl(null, 0.012f, 0.035f, "#e2b04a", _artEject != null ? _artEject.position : _pistol.TransformPoint(new Vector3(0.04f, 0.06f, 0.08f)));
-      shell.GetComponent<MeshRenderer>().sharedMaterial = Shapes.Mat("#e2b04a", 0.8f, 0.9f);
-      shell.layer = GameContext.IgnoreRaycast;
-      var col = shell.AddComponent<CapsuleCollider>(); col.radius = 0.5f; col.height = 1f;
-      Physics.IgnoreCollision(col, _x.Motor.Controller);
-      var rb = shell.AddComponent<Rigidbody>(); rb.mass = 0.01f; rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+      Vector3 at = _artEject != null ? _artEject.position : _pistol.TransformPoint(new Vector3(0.04f, 0.06f, 0.08f));
       Vector3 v = cam.transform.right * (1.6f + _x.Rng()) + cam.transform.up * (1.4f + _x.Rng()) - cam.transform.forward * 0.3f + new Vector3(vel.x, 0, vel.z);
-      rb.AddForce(v, ForceMode.VelocityChange);
-      rb.AddTorque(Random3() * 40f, ForceMode.VelocityChange);
-      _x.Fx.Timed(shell, 3f);
+      _x.Fx.Pool.SetIgnoreCollider(_x.Motor.Controller);
+      _x.Fx.Pool.Shell(at, Quaternion.identity, v, Random3() * 40f);
     }
 
     void DropMag()
     {
       var cam = _x.Cam; var vel = _x.Motor.Vel;
-      if (_artMag != null)
+      Vector3 v = -cam.transform.up * 1.2f + new Vector3(vel.x, 0, vel.z);
+      _x.Fx.Pool.SetIgnoreCollider(_x.Motor.Controller);
+      if (_artMag != null && _x.Fx.Pool.MagUsesArt)
       {
-        var copy = Object.Instantiate(_artMag.gameObject); copy.transform.position = _artMag.position; copy.transform.rotation = _artMag.rotation;
-        copy.transform.localScale = _artMag.lossyScale;
-        foreach (var r in copy.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-        foreach (Transform t2 in copy.GetComponentsInChildren<Transform>()) t2.gameObject.layer = GameContext.IgnoreRaycast;
+        _x.Fx.Pool.Mag(_artMag.position, _artMag.rotation, v, Random3() * 8f);
         _artMag.gameObject.SetActive(false);
-        var box = copy.AddComponent<BoxCollider>();
-        FitBox(box, copy.transform);
-        Physics.IgnoreCollision(box, _x.Motor.Controller);
-        var rb2 = copy.AddComponent<Rigidbody>(); rb2.mass = 0.2f;
-        rb2.AddForce(-cam.transform.up * 1.2f + new Vector3(vel.x, 0, vel.z), ForceMode.VelocityChange);
-        rb2.AddTorque(Random3() * 8f, ForceMode.VelocityChange);
-        _x.Fx.Timed(copy, 6f);
         return;
       }
-      var mag = Shapes.RBox(null, 0.04f, 0.1f, 0.05f, 0.01f, "#2f3440", _pistol.TransformPoint(new Vector3(0, -0.2f, 0.01f)));
-      foreach (Transform t2 in mag.GetComponentsInChildren<Transform>()) t2.gameObject.layer = GameContext.IgnoreRaycast;
-      var col = mag.AddComponent<BoxCollider>(); col.center = new Vector3(0, 0.05f, 0); col.size = new Vector3(0.04f, 0.1f, 0.05f);
-      Physics.IgnoreCollision(col, _x.Motor.Controller);
-      var rb = mag.AddComponent<Rigidbody>(); rb.mass = 0.2f;
-      rb.AddForce(-cam.transform.up * 1.2f + new Vector3(vel.x, 0, vel.z), ForceMode.VelocityChange);
-      rb.AddTorque(Random3() * 8f, ForceMode.VelocityChange);
-      _x.Fx.Timed(mag, 6f);
-    }
-
-    /// <summary>Sizes a box collider to the meshes under root, in root's local space.</summary>
-    static void FitBox(BoxCollider box, Transform root)
-    {
-      bool any = false; Bounds b = new Bounds();
-      foreach (var mf in root.GetComponentsInChildren<MeshFilter>())
-      {
-        if (mf.sharedMesh == null) continue;
-        Bounds mb = mf.sharedMesh.bounds;
-        for (int i = 0; i < 8; i++)
-        {
-          Vector3 corner = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-          Vector3 p = root.InverseTransformPoint(mf.transform.TransformPoint(corner));
-          if (!any) { b = new Bounds(p, Vector3.zero); any = true; } else b.Encapsulate(p);
-        }
-      }
-      if (!any) return;
-      box.center = b.center; box.size = Vector3.Max(b.size, Vector3.one * 0.01f);
+      _x.Fx.Pool.Mag(_pistol.TransformPoint(new Vector3(0, -0.2f, 0.01f)), Quaternion.identity, v, Random3() * 8f);
     }
 
     // ---- per frame ------------------------------------------------------------------------------
@@ -405,6 +360,8 @@ namespace Snow.Game
       var cb = _x.Combat;
       if (!_viewRoot.gameObject.activeSelf) { _viewRoot.gameObject.SetActive(true); _shownModel = -2; }
       int show = _x.Hud.PhoneRaise <= 0.05f ? cb.Slot : -1;
+      var pl = _x.Sim.Player;  // outfit sleeves follow the Sim (wardrobe, load); SetOutfit is a no-op when unchanged
+      if (pl != null) SetOutfit(Looks.OutfitIds[Mathf.Clamp(pl.Outfit, 0, Looks.OutfitIds.Length - 1)]);
       if (show != _shownModel)
       {
         foreach (var m in _slotModels) m.gameObject.SetActive(false);

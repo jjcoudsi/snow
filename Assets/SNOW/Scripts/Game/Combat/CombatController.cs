@@ -215,10 +215,11 @@ namespace Snow.Game
       Fighter.TakeHit(dmg, pipDeg); DamageFlash = 1; _x.Sfx.Play("hurt");
     }
 
-    /// <summary>M1: the brain already applied the damage in the Sim; this is only the flash, sound and pip.</summary>
-    public void HitFeedback(double pipDeg)
+    /// <summary>M1: the brain already applied the damage in the Sim; this is only the flash, sound and pip.
+    /// A fist hit plays playerPunched instead of hurt (M1-19 part 2).</summary>
+    public void HitFeedback(double pipDeg, bool melee = false)
     {
-      LastPipDeg = (float)pipDeg; DamageFlash = 1; _x.Sfx.Play("hurt");
+      LastPipDeg = (float)pipDeg; DamageFlash = 1; _x.Sfx.Play(melee ? "playerPunched" : "hurt");
     }
 
     /// <summary>Direction of the last hit (degrees, 0 = ahead), for a damage pip.</summary>

@@ -301,7 +301,8 @@ namespace Snow.Game
       }
       p.Mode = PedMode.Robber; p.T = 0;
       Register(p, TargetKind.Robber);
-      _x.Sfx.Play("alert");
+      _x.Sfx.Play("robStart"); _x.Sfx.PlayAt("robGrab", p.Pos + Vector3.up * 1.2f);
+      _x.Sfx.Captions.PushAt("cap.robbery", p.Pos, true);
     }
 
     readonly Dictionary<long, PackItem> _keyItem = new Dictionary<long, PackItem>();
@@ -398,7 +399,7 @@ namespace Snow.Game
       List<PackItem> items; if (!_loot.TryGetValue(s, out items)) return;
       for (int i = items.Count - 1; i >= 0; i--) if (Sim.Bag.TryAdd(items[i])) items.RemoveAt(i);
       if (items.Count > 0) { _x.Hud.NoteId("note.bagFull", Palette.Bad); _x.Sfx.Play("uiDeny"); return; }
-      _x.Sfx.Play("pop");
+      _x.Sfx.Play("robRecovered");
       if (s.cans != null) Object.Destroy(s.cans.gameObject);
       Loot.Remove(s); _loot.Remove(s);
     }

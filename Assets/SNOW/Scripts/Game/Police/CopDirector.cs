@@ -298,16 +298,20 @@ namespace Snow.Game
         if (it.Fire)
         {
           Vector3 muzzle = c.Pos + Vector3.up * 1.4f;
-          _x.Sfx.PlayAt("copShot", muzzle);
+          _x.Sfx.PlayAt("copShot", muzzle); _x.Sfx.Captions.PushAt("cap.gunshot", muzzle, true);
           if (_x.Mood != null) _x.Mood.NotifyShot();
           HudPresenter.Pip(PipKind.Gunfire, c.Pos, 1.5f);
           float dist = Vector3.Distance(c.Pos, pos);
           Vector3 end = it.Hit ? pos + Vector3.up * 1.2f : muzzle + new Vector3(it.TracerDir.X, 0, it.TracerDir.Z) * (dist + 4f);
           _x.Fx.Tracer(muzzle, end, "#ffe08a");
-          if (!it.Hit && _x.Rng() < 0.6f) _x.Sfx.PlayAt("nearMiss", cam.transform.position + cam.transform.right * (_x.Rng() - 0.5f) * 2f);
+          if (!it.Hit && _x.Rng() < 0.6f)
+          {
+            Vector3 by = cam.transform.position + cam.transform.right * (_x.Rng() - 0.5f) * 2f;
+            _x.Sfx.PlayAt("nearMiss", by); _x.Sfx.Captions.PushAt("cap.nearMiss", by, true);
+          }
         }
         if (it.Melee) _x.Sfx.PlayAt("punchHit", c.Pos + Vector3.up * 1.4f);
-        if (it.Damage > 0) { _x.Combat.HitFeedback(HitMath.PipAngleDeg(GameContext.ToSim(pos), GameContext.ToSim(cam.transform.forward), GameContext.ToSim(c.Pos))); HudPresenter.Pip(PipKind.Damage, c.Pos); }
+        if (it.Damage > 0) { _x.Combat.HitFeedback(HitMath.PipAngleDeg(GameContext.ToSim(pos), GameContext.ToSim(cam.transform.forward), GameContext.ToSim(c.Pos)), it.Melee); HudPresenter.Pip(PipKind.Damage, c.Pos); }
         // the bark's sound and caption come from SfxBridge (SimEvent.Sound); a stop or notice also points a whistle pip
         if (it.Bark != null && (it.Bark.StartsWith("cop.stop", System.StringComparison.Ordinal) || it.Bark.StartsWith("cop.notice", System.StringComparison.Ordinal)))
           HudPresenter.Pip(PipKind.Whistle, c.Pos);

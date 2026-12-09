@@ -28,7 +28,7 @@ namespace Snow.Game
 
     /// <summary>The kinds this class owns in M1.</summary>
     public static bool Owns(string kind) =>
-      kind == "dealer" || kind == "supplier" || kind == "police" || kind == "vend" || kind == "bed" || kind == "garage";
+      kind == "dealer" || kind == "supplier" || kind == "police" || kind == "vend" || kind == "bed" || kind == "garage" || kind == "wardrobe";
 
     static int Mix(int h, long v) => unchecked(h * 31 + (int)v ^ (int)(v >> 32));
 
@@ -55,11 +55,12 @@ namespace Snow.Game
             if (!r.Dex.IsAvailable(Sim.Clock)) return null;
             if (TalkDue() || Mercy() == DexResult.Ok) return Talk("name.dex");
             long owed = r.Dex.State.Owed;
-            if (owed > 0) return Loc.Format("dex.payback.prompt", _args.Clear().Set("interact", KeyE).Set("amount", PayAmount()));
+            if (owed > 0 && r.Dex.TakesPayment(Sim.Clock)) return Loc.Format("dex.payback.prompt", _args.Clear().Set("interact", KeyE).Set("amount", PayAmount()));
             if (!r.Dex.ShopOpen) return Talk("name.dex");
             var p = ShopProduct();
             return p == null ? Talk("name.dex") : Loc.Format("dex.shop.prompt", _args.Clear().Set("interact", KeyE).Set("product", ProductName(p.Id)).Set("amount", p.BagCost));
           }
+        case "wardrobe": return Loc.Format("prompt.wardrobe", _args.Clear().Set("interact", KeyE));
         case "bed":
           if (!r.Day.CanSleep(Sim.Clock)) return Loc.Format("prompt.sleep.tooEarly", _args.Clear().Set("time", r.Day.M1Rules.SleepFrom));
           return Loc.Format("prompt.sleep", _args.Clear().Set("interact", KeyE));
@@ -94,13 +95,13 @@ namespace Snow.Game
             var talk = r.TalkToDex(ev);
             if (talk != null) { StartTalk(talk, s); return; }
             if (Mercy() == DexResult.Ok) { if (r.MercyFront(ev) == DexResult.Ok) sfx.Play("pop"); return; }
-            if (r.Dex.State.Owed > 0)
+            if (r.Dex.State.Owed > 0 && r.Dex.TakesPayment(Sim.Clock))  // before Day 2 07:00 the shop is next (M1-24)
             {
               long amt = PayAmount();
               if (amt <= 0 || r.Wallet.Dirty <= 0) { hud.NoteId("dex.shop.broke", Palette.Bad); sfx.Play("uiDeny"); return; }
               Conversation after;
               var paid = r.PayDex(amt, ev, out after);
-              if (paid.Result != DexResult.Ok) { sfx.Play("uiDeny"); return; }
+              if (paid.Result != DexResult.Ok) { sfx.Play("uiDeny"); return; }  // TooEarly etc.: Dex's own note says why
               sfx.Play("cash");
               if (paid.OwedAfter > 0) hud.Note(Loc.Format("dex.payback.partial", _args.Clear().Set("amount", paid.Paid).Set("owed", paid.OwedAfter)), Palette.Gold);
               if (after != null) StartTalk(after, s);
@@ -113,6 +114,17 @@ namespace Snow.Game
             else if (res == DexResult.BagFull) hud.NoteId("dex.shop.full", Palette.Bad);
             else if (res == DexResult.NoCash) { hud.NoteId("dex.shop.broke", Palette.Bad); sfx.Play("uiDeny"); }
             else if (res == DexResult.ShopLocked) { hud.NoteId("dex.shop.locked", Palette.Bad); sfx.Play("uiDeny"); }
+            return;
+          }
+        case "wardrobe":
+          {
+            // cycle to the next outfit; unseen cuts Known (and helps an escape) once per episode
+            bool seen = false; var cops = Sim.Police.Cops;
+            for (int i = 0; i < cops.Count; i++) if (cops[i].Sees) { seen = true; break; }
+            var o = r.ChangeOutfit((Sim.Player.Outfit + 1) % M1Run.OutfitCount, seen, ev);
+            if (o.Outcome != OutfitOutcome.Changed) { sfx.Play("uiDeny"); return; }
+            sfx.Play("pop");
+            hud.NoteId(seen ? "note.outfit.seen" : "note.outfit.changed", seen ? Palette.Bad : Palette.Good);
             return;
           }
         case "bed":
@@ -176,7 +188,7 @@ namespace Snow.Game
     ProductEconomy ShopProduct()
     {
       var list = R.Econ.Products; int n = list.Count;
-      for (int k = 0; k < n; k++) { var p = list[(_shopIdx + k) % n]; if (p.CanBuyBag) { _shopIdx = (_shopIdx + k) % n; return p; } }
+      for (int k = 0; k < n; k++) { var p = list[(_shopIdx + k) % n]; if (p.CanBuyBag && R.Dex.SellsBag(p.Id)) { _shopIdx = (_shopIdx + k) % n; return p; } }
       return null;
     }
 
