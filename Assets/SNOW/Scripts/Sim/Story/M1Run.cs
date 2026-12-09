@@ -253,7 +253,7 @@ namespace Snow.Sim.Story
         if (br.SpawnBackup) { r.SpawnBackup = true; r.BackupPos = br.SpawnPos; }
         if (br.Arrested) RunCaught(CaughtKind.Arrest, q, ref r);
         foreach (CopIntent it in _intents) if (it.Despawn) Hits.Remove(it.CopId);
-        r.PatrolsMissing = Math.Max(0, Brain.Tuning.Baseline(Clock.Day) - Patrols(ps));
+        r.PatrolsMissing = PatrolTopUp(ps, Brain.Tuning.Baseline(Clock.Day), Brain.Tuning.CopCap);
       }
       else _intents.Clear();
 
@@ -320,6 +320,17 @@ namespace Snow.Sim.Story
     };
 
     bool HoldsProductOnPerson() => Bag.CarryingProduct;
+
+    /// <summary>Patrols to add now (M1-26 review F1): back to the baseline, but only while no stars are up
+    /// (GAME_PLAN 9.2: backup returns the count to baseline after stars clear) and never past the cop cap, which
+    /// counts KO'd bodies still in the world, like the backup cap (CopBrain; raid squads are separate).</summary>
+    public static int PatrolTopUp(PoliceState ps, int baseline, int cap)
+    {
+      if (ps.StarLevel > 0) return 0;
+      int total = 0;
+      foreach (CopRecord c in ps.Cops) if (c.Mode != CopMode.Raid) total++;
+      return Math.Max(0, Math.Min(baseline - Patrols(ps), cap - total));
+    }
 
     static int Patrols(PoliceState ps)
     {

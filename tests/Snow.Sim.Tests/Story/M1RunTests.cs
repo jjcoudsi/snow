@@ -113,6 +113,36 @@ namespace Snow.Sim.Tests.Story
       Assert.That(r.ChangeOutfit(0, false, q).KnownCut, Is.False, "once per Known episode");
     }
 
+    /// <summary>M1-26 review F1: the patrol top-up respects the cop cap (KO'd bodies count) and waits for
+    /// stars to clear, so a KO mid-chase never grows the pool past 9.</summary>
+    [Test]
+    public void PatrolTopUp_RespectsCopCapAndWaitsForStarsToClear()
+    {
+      M1Run r = new M1Run(M1Run.NewGame(7, Defs()), Defs(), new SidewalkCopNav(Snow.Sim.Nav.SidewalkGraph.BuildTown()));
+      int cap = r.Brain.Tuning.CopCap, baseline = r.Brain.Tuning.Baseline(r.Clock.Day);
+      PoliceState ps = r.PoliceState;
+      ps.Cops.Clear();
+      int id = 100;
+      for (int i = 0; i < baseline; i++) r.AddCop(id++, new V3(i * 40, 0, 0), false);
+      while (ps.Cops.Count < cap) r.AddCop(id++, new V3(0, 0, id * 40), true);
+      ps.Cops[0].Mode = CopMode.Down; // a KO'd patrol: its body still counts
+
+      ps.StarLevel = 3;
+      Assert.That(M1Run.PatrolTopUp(ps, baseline, cap), Is.EqualTo(0), "mid-chase: no top-up");
+      ps.StarLevel = 0;
+      Assert.That(M1Run.PatrolTopUp(ps, baseline, cap), Is.EqualTo(0), "at the cap (KO'd body counts)");
+      ps.Cops.RemoveAt(ps.Cops.Count - 1); // a backup cop left
+      Assert.That(M1Run.PatrolTopUp(ps, baseline, cap), Is.EqualTo(1), "room for one: the KO'd patrol is replaced");
+      ps.Cops.Clear();
+      Assert.That(M1Run.PatrolTopUp(ps, baseline, cap), Is.EqualTo(baseline));
+
+      ps.Cops.Clear();
+      for (int i = 0; i < cap; i++) r.AddCop(id++, new V3(i * 40, 0, 0), i >= baseline);
+      ps.Cops[0].Mode = CopMode.Down;
+      ps.StarLevel = 0;
+      Assert.That(r.Tick(Calm(), new EventQueue()).PatrolsMissing, Is.EqualTo(0), "through Tick");
+    }
+
     [Test]
     public void Load_KeepsSavedHealth()
     {
