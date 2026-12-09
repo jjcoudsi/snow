@@ -50,6 +50,7 @@ namespace Snow.Game
       Spot best = null; float bestScore = 1e9f;
       foreach (var s in _x.View.Spots) Score(s, pos, fwd, ref best, ref bestScore);
       if (Sim.IsM1 && _x.Street.CanDeal) { var peds = _x.Street.Spots; for (int i = 0; i < peds.Count; i++) Score(peds[i], pos, fwd, ref best, ref bestScore); }
+      if (Sim.IsM1) { var loot = _x.Street.Loot; for (int i = 0; i < loot.Count; i++) Score(loot[i], pos, fwd, ref best, ref bestScore); }
       var open = Sim.Orders.Open;  // index loop: no boxed enumerator (review F2)
       for (int i = 0; i < open.Count; i++)
       {
@@ -181,6 +182,7 @@ namespace Snow.Game
             return Loc.Format("lefty.prompt.ammo", _args.Clear().Set("interact", KeyE).Set("count", cr.AmmoRounds).Set("amount", cr.AmmoPrice));
           }
         case "ped": return Loc.Format("prompt.deal", _args.Clear().Set("interact", KeyE));
+        case "loot": return KeyE + " " + Loc.Get("legacy.bench.take");  // writer: a "{interact:key} Pick up" prompt id
         case "drop":
           {
             var o = Sim.Orders.Find(TargetOrderId); if (o == null) return null;
@@ -308,6 +310,7 @@ namespace Snow.Game
             return;
           }
         case "ped": _x.Street.StartDeal(s); return;
+        case "loot": _x.Street.PickUp(s); return;
       }
     }
   }

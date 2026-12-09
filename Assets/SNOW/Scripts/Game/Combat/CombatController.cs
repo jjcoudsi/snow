@@ -155,6 +155,8 @@ namespace Snow.Game
         double tt = System.Math.Min(th2, tb);
         if (tt < best) { best = tt; hitCop = c; head = th2 < HitMath.Miss; }
       }
+      int ped = _x.Sim.IsM1 ? _x.Street.RayTest(so, sd, ref best) : -1;  // H18: pedestrians and robbers
+      if (ped >= 0) hitCop = null;
       Vector3 hp = o + dir * (float)best;
       _x.Fx.Tracer(feel.MuzzlePos, hp, "#ffe08a");
       // the shot itself is a crime: the police rules decide whether anyone saw it (BUGS H6)
@@ -164,6 +166,7 @@ namespace Snow.Game
         bool killed = HurtCop(hitCop, HitMath.PistolDamage(Rules, best, head), 0, hp, CrimeKind.HitCop);
         feel.OnHitCop(hitCop, head, killed, dir, hp, false);
       }
+      else if (ped >= 0) { _x.Street.Hurt(ped, HitMath.PistolDamage(Rules, best, false), 0, hp, true); _x.Sfx.PlayAt("punchHit", hp); }
       else if (hitWorld) feel.OnHitWorld(hit);
     }
 
@@ -184,8 +187,14 @@ namespace Snow.Game
         Vector3 at = c.Pos + Vector3.up * 1.6f;
         bool killed = HurtCop(c, dmg, stagger, at, CrimeKind.PunchCop);
         _x.Feel.OnHitCop(c, false, killed, f, at, true);
-        break;
+        return;
       }
+      if (!_x.Sim.IsM1) return;
+      int ped = _x.Street.PunchTest(Rules, sp, sf, pos);  // H18
+      if (ped < 0) return;
+      double st; int d = Fighter.FistLanded(out st);
+      _x.Street.Hurt(ped, d, st, pos + f * 0.8f + Vector3.up * 1.5f, false);
+      _x.Sfx.Play("punchHit");
     }
 
     /// <summary>Lands a hit through the registry, reports the crime (the victim witnesses it) and downs the cop

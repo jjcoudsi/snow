@@ -199,17 +199,22 @@ namespace Snow.Game
       float ads = Mathf.Lerp(1f, 0.55f, Aim);
       _gunPos.velocity += new Vector3((_x.Rng() - 0.5f) * 0.06f, 0.12f, -1.0f) * ads;
       _gunRot.velocity += new Vector3(-220f, (_x.Rng() - 0.5f) * 40f, (_x.Rng() - 0.5f) * 60f) * ads;
-      _camKick.velocity += new Vector3(-18f * ads, (_x.Rng() - 0.5f) * 10f * ads, (_x.Rng() - 0.5f) * 14f * ads);
+      float k = Shake01;  // M1-18 review N4: camera kick follows the shake setting (0% = none); fireTrauma is pre-scaled
+      _camKick.velocity += new Vector3(-18f * ads, (_x.Rng() - 0.5f) * 10f * ads, (_x.Rng() - 0.5f) * 14f * ads) * k;
       _fovKick.velocity.x -= Mathf.Lerp(C.fovPunchHip, C.fovPunchAds, Aim) * FOV_IMPULSE_PER_DEG;
       _trauma = Mathf.Min(1, _trauma + C.fireTrauma);
       ShowFlash();
       EjectShell();
     }
 
+    /// <summary>The player's camera shake setting, 0..1 (settings screen; 1 without settings).</summary>
+    static float Shake01 => SettingsController.Current != null && SettingsController.Current.Data != null ? Mathf.Clamp01(SettingsController.Current.Data.CameraShake) : 1f;
+
     /// <summary>A punch swing: camera kick and a touch of shake.</summary>
     public void OnPunch()
     {
-      _camKick.velocity += new Vector3(-6f, 4f, 8f); _trauma = Mathf.Min(1, _trauma + 0.1f);
+      float k = Shake01;
+      _camKick.velocity += new Vector3(-6f, 4f, 8f) * k; _trauma = Mathf.Min(1, _trauma + 0.1f * k);
     }
 
     public void OnHitWorld(RaycastHit hit)

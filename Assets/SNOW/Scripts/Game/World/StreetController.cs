@@ -15,13 +15,21 @@ namespace Snow.Game
   using Snow.Sim.Nav;
   using Snow.Sim.Story;
   using Snow.Sim.UI;
+  using Snow.Sim.Combat;
+  using Snow.Sim.Police;
 
   public sealed class StreetController
   {
+    enum PedMode { Walk, Flee, Robber, Down }
+
     sealed class Ped
     {
       public Person Model; public Spot Spot; public Vector3 Pos, Goal; public int Node, From; public float Pause;
+      public int Id; public PedMode Mode; public float T;           // H18: hit registry id, flee/robber/down
+      public readonly List<PackItem> Stolen = new List<PackItem>(2);
     }
+
+    const float FleeSpeed = 3.6f, FleeSec = 6f, DownSec = 8f, EscapeM = 45f, BodyHalf = 0.45f, BodyH = 1.9f;
 
     const int Pool = 8;
     const float WalkSpeed = 1.3f, ReachM = 4f;
@@ -46,13 +54,16 @@ namespace Snow.Game
     /// <summary>New run: clears the pool (and builds it in M1).</summary>
     public void ResetRun()
     {
-      foreach (var p in _peds) if (p.Model != null) Object.Destroy(p.Model.gameObject);
+      foreach (var p in _peds) { if (p.Model != null) Object.Destroy(p.Model.gameObject); Sim.Hits.Remove(p.Id); }
       _peds.Clear(); Spots.Clear(); _dealWith = null;
+      foreach (var l in Loot) if (l.cans != null) Object.Destroy(l.cans.gameObject);
+      Loot.Clear(); _loot.Clear();
       if (Sale != null) Sale.Close();
       if (!Sim.IsM1) return;
       for (int i = 0; i < Pool; i++)
       {
-        var p = new Ped { Model = Person.Make(_x.Dynamic, LOOKS[i % LOOKS.Length]) };
+        var p = new Ped { Model = Person.Make(_x.Dynamic, LOOKS[i % LOOKS.Length]), Id = Sim.State.World.AllocateId() };
+        Sim.Hits.Add(p.Id, TargetKind.Pedestrian);
         p.Spot = new Spot { id = "ped" + i, kind = "ped", name = "", y = 1.6f, model = p.Model };
         Place(p, true);
         _peds.Add(p); Spots.Add(p.Spot);
@@ -83,7 +94,12 @@ namespace Snow.Game
       }
       V2 v = g.Pos(node);
       p.Node = node; p.From = -1; p.Pos = new Vector3(v.X, 0, v.Z); p.Goal = p.Pos; p.Pause = _x.Rng() * 2f;
+      Register(p, TargetKind.Pedestrian);  // a fresh body: full hp, walking
+      p.Mode = PedMode.Walk; p.T = 0; p.Stolen.Clear();
+      if (p.Model != null) p.Model.transform.rotation = Quaternion.identity;
     }
+
+    void Register(Ped p, TargetKind kind) { Sim.Hits.Remove(p.Id); Sim.Hits.Add(p.Id, kind); }
 
     // ---- per frame ------------------------------------------------------------------------------
 
@@ -95,6 +111,7 @@ namespace Snow.Game
       {
         var p = _peds[i]; float sp = 0;
         bool dealing = p == _dealWith;
+        if (p.Mode != PedMode.Walk) { TickHit(p, dt, me); p.Spot.pos = p.Pos; continue; }
         if (!dealing)
         {
           if ((p.Pos - me).sqrMagnitude > 55f * 55f) Place(p, false);
@@ -153,8 +170,11 @@ namespace Snow.Game
       PackItem pack; if (!FirstPack(out pack)) return;
       string zone = ZoneAt(p.Pos);
       var customer = m1.Approach(zone, sim.Events);
+      bool robber = customer.Type == StreetType.Robber;
+      if (robber) Snapshot();
       var state = m1.OpenDeal(customer, pack, zone, GameContext.ToSim(p.Pos), sim.Events);
-      if (state == null) { Place(p, false); return; }  // robbed (the Sim took the packs and said so) or refused
+      if (robber && state == null) { BecomeRobber(p); return; }  // the Sim took the packs; he runs with them
+      if (state == null) { Place(p, false); return; }  // refused
       _dealWith = p;
       var sale = Sale; if (sale == null) return;
       _products.Clear(); _products.Add(pack.ProductId);
@@ -181,6 +201,140 @@ namespace Snow.Game
       if (sale.ReadyToSettle) Settle(sale.Deal);
       HudOwner.Current.Router.Sync();
       if (!sale.IsOpen && _dealWith != null) { var p = _dealWith; _dealWith = null; p.Pause = 0; Place(p, false); }
+    }
+
+    // ---- H18: hits, fleeing, robbers ------------------------------------------------------------
+
+    /// <summary>Dropped packs (kind "loot"): a KO'd robber's haul, E picks it up.</summary>
+    public readonly List<Spot> Loot = new List<Spot>(2);
+    readonly Dictionary<Spot, List<PackItem>> _loot = new Dictionary<Spot, List<PackItem>>();
+    readonly Dictionary<long, int> _before = new Dictionary<long, int>();
+
+    static long StackKey(string pid, int mix) => ((long)(pid != null ? pid.GetHashCode() : 0) << 8) ^ mix;
+
+    void Snapshot()
+    {
+      _before.Clear(); _keyItem.Clear();
+      foreach (var st in Sim.Bag.State.Packs)
+      {
+        long k = StackKey(st.ProductId, st.Mix); int n; _before.TryGetValue(k, out n); _before[k] = n + st.Count;
+        _keyItem[k] = new PackItem(st.ProductId, st.Mix);
+      }
+    }
+
+    /// <summary>The Sim took RobberPacksGrabbed packs (M1Run.OpenDeal): work out which from the bag before and
+    /// after, and he runs with them. Knock him out to get them back.</summary>
+    void BecomeRobber(Ped p)
+    {
+      p.Stolen.Clear(); _now.Clear();
+      foreach (var st in Sim.Bag.State.Packs) { long k = StackKey(st.ProductId, st.Mix); int n; _now.TryGetValue(k, out n); _now[k] = n + st.Count; }
+      foreach (var kv in _before)
+      {
+        int after; _now.TryGetValue(kv.Key, out after);
+        for (int i = after; i < kv.Value; i++) p.Stolen.Add(_keyItem[kv.Key]);
+      }
+      p.Mode = PedMode.Robber; p.T = 0;
+      Register(p, TargetKind.Robber);
+      _x.Sfx.Play("alert");
+    }
+
+    readonly Dictionary<long, PackItem> _keyItem = new Dictionary<long, PackItem>();
+    readonly Dictionary<long, int> _now = new Dictionary<long, int>();
+
+    void TickHit(Ped p, float dt, Vector3 me)
+    {
+      p.T += dt;
+      float sp = 0;
+      switch (p.Mode)
+      {
+        case PedMode.Down:
+          if (p.T > DownSec) { Place(p, false); return; }
+          break;
+        case PedMode.Flee:
+        case PedMode.Robber:
+          {
+            Vector3 away = p.Pos - me; away.y = 0;
+            if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
+            float speed = p.Mode == PedMode.Robber ? (float)Sim.M1.Pedestrians.Tuning.RobberRunSpeedMps : FleeSpeed;
+            Vector3 step = away.normalized * speed * dt;
+            Vector3 next = p.Pos + step;
+            if (!_x.LineBlocked(p.Pos + Vector3.up, next + Vector3.up)) p.Pos = next;
+            else p.Pos += Quaternion.Euler(0, 90, 0) * step;  // slide along the wall
+            sp = speed; p.Model.transform.rotation = Quaternion.LookRotation(away);
+            if (p.Mode == PedMode.Flee && p.T > FleeSec) { p.Mode = PedMode.Walk; p.Goal = p.Pos; }
+            if (away.magnitude > EscapeM) { Place(p, false); return; }  // got away (the Sim already said note.robbed)
+            break;
+          }
+      }
+      p.Model.transform.position = p.Pos + Vector3.up * 0.25f;
+      if (p.Mode != PedMode.Down) p.Model.Animate(sp, dt);
+    }
+
+    /// <summary>Gun ray against standing peds (box body). Lowers <paramref name="best"/>; returns the ped index or -1.</summary>
+    public int RayTest(V3 origin, V3 dir, ref double best)
+    {
+      int hit = -1;
+      for (int i = 0; i < _peds.Count; i++)
+      {
+        var p = _peds[i]; if (p.Mode == PedMode.Down) continue;
+        double t = HitMath.RayBox(origin, dir, GameContext.ToSim(p.Pos + Vector3.up * (BodyH / 2)), new V3(BodyHalf * 2, BodyH, BodyHalf * 2));
+        if (t < best) { best = t; hit = i; }
+      }
+      return hit;
+    }
+
+    /// <summary>Fist cone against standing peds; the nearest index or -1.</summary>
+    public int PunchTest(CombatRules rules, V3 at, V3 fwd, Vector3 pos)
+    {
+      int hit = -1; float bd = float.MaxValue;
+      for (int i = 0; i < _peds.Count; i++)
+      {
+        var p = _peds[i]; if (p.Mode == PedMode.Down) continue;
+        bool los = !rules.FistNeedsLineOfSight || !_x.LineBlocked(pos, p.Pos);
+        if (!HitMath.InPunchCone(rules, at, fwd, GameContext.ToSim(p.Pos), los)) continue;
+        float d = (p.Pos - pos).sqrMagnitude; if (d < bd) { bd = d; hit = i; }
+      }
+      return hit;
+    }
+
+    /// <summary>Lands a hit on ped <paramref name="i"/> through the registry and reports the crime (cops who see it
+    /// decide the stars). KO: the ped drops (a robber drops the packs); otherwise they run.</summary>
+    public void Hurt(int i, int dmg, double stagger, Vector3 at, bool gun)
+    {
+      var p = _peds[i];
+      var r = Sim.Hits.Hit(p.Id, dmg, false, stagger);
+      if (!r.Hit) return;
+      _x.Fx.Puff(at, "#ff5d5d", 8, 0.07f);
+      _x.Cops.ReportCrime(gun ? CrimeKind.HitCivilian : CrimeKind.PunchCivilian, -1);
+      if (p == _dealWith && Sale != null) Sale.Interrupt(WalkReason.Damage);
+      if (r.KnockedOut)
+      {
+        if (p.Mode == PedMode.Robber && p.Stolen.Count > 0) DropLoot(p);
+        p.Mode = PedMode.Down; p.T = 0;
+        p.Model.transform.rotation = Quaternion.LookRotation(p.Pos - _x.Motor.Pos == Vector3.zero ? Vector3.forward : new Vector3(p.Pos.x - _x.Motor.Pos.x, 0, p.Pos.z - _x.Motor.Pos.z)) * Quaternion.Euler(90, 0, 0);
+        return;
+      }
+      if (p.Mode == PedMode.Walk) { p.Mode = PedMode.Flee; p.T = 0; }
+    }
+
+    void DropLoot(Ped p)
+    {
+      var items = new List<PackItem>(p.Stolen); p.Stolen.Clear();
+      var model = Town.SixPack(_x.Dynamic, 0, items[0].ProductId);
+      model.position = p.Pos + Vector3.up * 0.15f;
+      var spot = new Spot { id = "loot", kind = "loot", name = "", pos = p.Pos, y = 0.4f, cans = model };
+      Loot.Add(spot); _loot[spot] = items;
+    }
+
+    /// <summary>E on dropped packs: back into the bag (as many as fit).</summary>
+    public void PickUp(Spot s)
+    {
+      List<PackItem> items; if (!_loot.TryGetValue(s, out items)) return;
+      for (int i = items.Count - 1; i >= 0; i--) if (Sim.Bag.TryAdd(items[i])) items.RemoveAt(i);
+      if (items.Count > 0) { _x.Hud.NoteId("note.bagFull", Palette.Bad); _x.Sfx.Play("uiDeny"); return; }
+      _x.Sfx.Play("pop");
+      if (s.cans != null) Object.Destroy(s.cans.gameObject);
+      Loot.Remove(s); _loot.Remove(s);
     }
 
     /// <summary>Books a sold deal like M1Run's own settle: the pack leaves the bag, then StreetDeal.Settle (cash,
