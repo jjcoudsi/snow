@@ -13,6 +13,7 @@ namespace Snow.Game
   public sealed class M1Driver
   {
     GameContext _x;
+    int _day;  // the clock's day at the last tick: a change is the day-start autosave trigger (review M4)
 
     public void Init(GameContext ctx) { _x = ctx; }
 
@@ -21,6 +22,7 @@ namespace Snow.Game
     {
       var pd = _x.Town.buildings["police"];
       _x.Sim.SetPoliceDoor(GameContext.ToSim(pd.door + new Vector3(0, 0, pd.outward)));
+      _day = _x.Sim.State.Clock.Day;
     }
 
     public void FixedStep(float dt)
@@ -47,16 +49,25 @@ namespace Snow.Game
       }
       if (r.Caught) Wake(r.CaughtResult.WakeAt);
       else if (r.PassedOut) Wake(r.PassOut.WakeAt);
+      NoteDay();
+    }
+
+    /// <summary>A new day (06:00 reset, sleep, a wake-up skip) queues the day-start autosave; the policy waits for calm.</summary>
+    public void NoteDay()
+    {
+      int day = _x.Sim.State.Clock.Day;
+      if (day == _day) return;
+      _day = day;
+      _x.Save.OnDayStart();
     }
 
     /// <summary>After caught / KO / busted / passing out: the Sim applied the loss and the time skip; the
-    /// Runtime moves the player, heals and clears the feel.</summary>
+    /// Runtime moves the player. Healing is the Sim's (AfterCaught does not heal on Busted; review M5).</summary>
     void Wake(string wakeAt)
     {
       if (wakeAt == null) return;
       if (wakeAt == "police_station") _x.Motor.Teleport(_x.View.SpotPos("pike") + new Vector3(2, 0, 0));
       else _x.Motor.PlaceAtMotel();
-      _x.Combat.ResetHealth();
     }
   }
 }

@@ -148,6 +148,9 @@ namespace Snow
       foreach (float x in RX) foreach (float z in RZ)
           for (int ox = -1; ox <= 1; ox += 2) for (int oz = -1; oz <= 1; oz += 2)
               nodes.Add(new Vector3(x + ox * (ROAD / 2 + 1.6f), 0, z + oz * (ROAD / 2 + 1.6f)));
+
+      // perf H1: one static batch for everything that never moves (doors, cars, crowns, people and the water skip)
+      SnowArt.BatchStatic(root, water);
     }
 
     static bool NearAny(float v, float[] list) { foreach (float r in list) if (Mathf.Abs(v - r) < ROAD / 2 + 1) return true; return false; }

@@ -54,14 +54,15 @@ namespace Snow.Game
     public void NewGame(SnowConfig c)
     {
       if (Defs == null) Defs = LoadDefs();
-      Adopt(M1Run.NewGame((ulong)Mathf.Max(0, c.seed), Defs), true);
+      Adopt(M1Run.NewGame((ulong)Mathf.Max(0, c.seed), Defs));
     }
 
-    /// <summary>Load: a state SaveCodec rebuilt becomes the live run (no opening Start: it is mid-run).</summary>
+    /// <summary>Load: a state SaveCodec rebuilt becomes the live run. Start runs too: it does nothing on a started
+    /// opening, and starts one a migrated or Opening-less save never began (review M1).</summary>
     public void Load(GameState loaded)
     {
       if (Defs == null) Defs = LoadDefs();
-      Adopt(loaded, false);
+      Adopt(loaded);
     }
 
     /// <summary>The M1 day length (DayRules), for SaveCodec.Load so a loaded clock keeps the M1 day.</summary>
@@ -74,7 +75,7 @@ namespace Snow.Game
       return defs;
     }
 
-    void Adopt(GameState state, bool start)
+    void Adopt(GameState state)
     {
       State = state;
       M1 = new M1Run(State, Defs, new SidewalkCopNav(Graph));
@@ -86,7 +87,7 @@ namespace Snow.Game
       foreach (var st in State.World.Stashes) _stashes[st.Id] = new Stash(st);
       Events.Clear();
       Ticker.Reset();
-      if (start) M1.Start(Events);
+      M1.Start(Events);
     }
 
     /// <summary>Brain fallback spot (backup spawn, stuck reposition, despawn walk): outside the station door.</summary>
@@ -106,7 +107,7 @@ namespace Snow.Game
     // ---- Lefty (pistol and ammo, dirty cash) ----------------------------------------------------------
 
     /// <summary>Lefty deals once Dex's first front is repaid (unlock list: "lefty").</summary>
-    public bool LeftyOpen => State.Dex.FirstFrontRepaid;
+    public bool LeftyOpen => State != null && State.Dex != null && State.Dex.FirstFrontRepaid;
 
     /// <summary>Buys the pistol (loaded); opening beat 16.</summary>
     public CombatBuy BuyPistol() => M1.BuyPistol(Events);

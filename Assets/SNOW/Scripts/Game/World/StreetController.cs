@@ -3,7 +3,7 @@
 // the "make a deal" target, and the sale panel. The Sim decides everything that matters: M1Run.Approach
 // rolls who the customer really is (buyer, haggler, robber, caller), M1Run.OpenDeal opens the deal (a
 // robber grabs at once), the views' SaleModel (UiRouter) drives the panel, and once ReadyToSettle this
-// class books the sale (pack out of the bag, StreetDeal.Settle, the M1 story hooks). Walking is cosmetic
+// class books it through M1Run.SettleSale. Walking is cosmetic
 // (FX RNG). Legacy mode never builds pedestrians.
 using System.Collections.Generic;
 using UnityEngine;
@@ -55,6 +55,7 @@ namespace Snow.Game
     public void ResetRun()
     {
       foreach (var p in _peds) { if (p.Model != null) Object.Destroy(p.Model.gameObject); Sim.Hits.Remove(p.Id); }
+      DropSteve();
       _peds.Clear(); Spots.Clear(); _dealWith = null;
       foreach (var l in Loot) if (l.cans != null) Object.Destroy(l.cans.gameObject);
       Loot.Clear(); _loot.Clear();
@@ -83,19 +84,26 @@ namespace Snow.Game
     /// <summary>A ped somewhere near the player on the graph, out of view when respawning.</summary>
     void Place(Ped p, bool any)
     {
+      int node; Vector3 at = NearNode(any, out node);
+      p.Node = node; p.From = -1; p.Pos = at; p.Goal = p.Pos; p.Pause = _x.Rng() * 2f;
+      Register(p, TargetKind.Pedestrian);  // a fresh body: full hp, walking
+      p.Mode = PedMode.Walk; p.T = 0; p.Stolen.Clear();
+      if (p.Model != null) p.Model.transform.rotation = Quaternion.identity;
+    }
+
+    /// <summary>A graph node within 45 m of the player, out of the camera's view unless <paramref name="any"/>.</summary>
+    Vector3 NearNode(bool any, out int node)
+    {
       var g = Sim.Graph; var me = GameContext.ToSim(_x.Motor.Pos);
       g.NodesWithin(new V2(me.X, me.Z), 45f, _near);
-      int node = 0;
+      node = 0;
       for (int tries = 0; tries < 8; tries++)
       {
         node = _near.Count > 0 ? _near[(int)(_x.Rng() * _near.Count) % _near.Count] : (int)(_x.Rng() * g.NodeCount) % Mathf.Max(1, g.NodeCount);
         if (any || !_x.Cops.View.InView(g.Pos(node))) break;
       }
       V2 v = g.Pos(node);
-      p.Node = node; p.From = -1; p.Pos = new Vector3(v.X, 0, v.Z); p.Goal = p.Pos; p.Pause = _x.Rng() * 2f;
-      Register(p, TargetKind.Pedestrian);  // a fresh body: full hp, walking
-      p.Mode = PedMode.Walk; p.T = 0; p.Stolen.Clear();
-      if (p.Model != null) p.Model.transform.rotation = Quaternion.identity;
+      return new Vector3(v.X, 0, v.Z);
     }
 
     void Register(Ped p, TargetKind kind) { Sim.Hits.Remove(p.Id); Sim.Hits.Add(p.Id, kind); }
@@ -131,7 +139,67 @@ namespace Snow.Game
         p.Model.Animate(sp, dt);
         p.Spot.pos = p.Pos;
       }
+      TickSteve(dt, me);
       TickSale(dt);
+    }
+
+    // ---- beat 4: Sandals Steve (review M2) ------------------------------------------------------
+
+    static readonly PersonLook SteveLook = new PersonLook { name = "steve", shirt = "#ff8fc7", pants = "#c9b38a", hat = "shades" };  // loc-ok: look id
+    const float SteveStopM = 1.6f, SteveLeaveSec = 8f;
+    Person _steve; Vector3 _stevePos; float _steveLeaving = -1f;
+    /// <summary>Steve as an interaction spot (kind "steve"), while beat 4 waits for its sale.</summary>
+    public Spot SteveSpot;
+
+    /// <summary>Beat 4 fired and no first sale yet (the cue, or a load inside that window): Steve walks up to the
+    /// player and waits. E on him sells one pack through M1Run.SellToSteve; then he wanders off.</summary>
+    void TickSteve(float dt, Vector3 me)
+    {
+      var op = Sim.M1.Opening;
+      bool wanted = op.Fired(Beat.FirstBuyer) && !op.Fired(Beat.FirstSale);
+      if (_steve == null)
+      {
+        if (!wanted) return;
+        _steve = Person.Make(_x.Dynamic, SteveLook);
+        int node; _stevePos = NearNode(false, out node); _steveLeaving = -1f;
+        SteveSpot = new Spot { id = "steve", kind = "steve", name = "", y = 1.6f, model = _steve, pos = _stevePos };  // loc-ok: spot id
+      }
+      float sp = 0; Vector3 d = me - _stevePos; d.y = 0; float dist = d.magnitude;
+      if (_steveLeaving >= 0f)
+      {
+        _steveLeaving += dt;
+        if (_steveLeaving > SteveLeaveSec) { DropSteve(); return; }
+        Vector3 away = dist > 0.01f ? -d / dist : Vector3.forward;
+        _stevePos += away * WalkSpeed * dt; sp = WalkSpeed; _steve.transform.rotation = Quaternion.LookRotation(away);
+      }
+      else
+      {
+        if (!wanted) { _steveLeaving = 0f; SteveSpot = null; }
+        else if (dist > SteveStopM) { _stevePos += d / dist * Mathf.Min(dist - SteveStopM, WalkSpeed * 1.4f * dt); sp = WalkSpeed * 1.4f; }
+        if (dist > 0.01f) _steve.transform.rotation = Quaternion.LookRotation(d);
+        if (SteveSpot != null) SteveSpot.pos = _stevePos;
+      }
+      _steve.transform.position = _stevePos + Vector3.up * 0.25f;
+      _steve.Animate(sp, dt);
+    }
+
+    /// <summary>E on Steve: the guaranteed first sale (cash, beat 5 and the notes are the Sim's).</summary>
+    public void SellToSteve()
+    {
+      if (_steve == null || SteveSpot == null) return;
+      long price = Sim.M1.SellToSteve(ZoneAt(_stevePos), Sim.Events);
+      if (price <= 0) { _x.Sfx.Play("uiDeny"); return; }  // the prompt needs a pack, so this is rare
+      _x.Sfx.Play("cash");
+      SteveSpot = null; _steveLeaving = 0f;
+    }
+
+    /// <summary>The prompt shows only with a product pack to hand over.</summary>
+    public bool CanSellToSteve => SteveSpot != null && HasPack && (Sale == null || !Sale.IsOpen);
+
+    void DropSteve()
+    {
+      if (_steve != null) Object.Destroy(_steve.gameObject);
+      _steve = null; SteveSpot = null; _steveLeaving = -1f;
     }
 
     /// <summary>The sale panel has focus (gameplay input pauses).</summary>
@@ -163,7 +231,7 @@ namespace Snow.Game
     {
       if (!CanDeal) { _x.Sfx.Play("uiDeny"); return; }
       Ped p = null; for (int i = 0; i < _peds.Count; i++) if (_peds[i].Spot == spot) p = _peds[i];
-      if (p == null) return;
+      if (p == null || Sale == null) return;  // no views: OpenDeal would hold a deal no panel can close (review L3)
       var sim = Sim; var m1 = sim.M1;
       PackItem pack; if (!FirstPack(out pack)) return;
       string zone = ZoneAt(p.Pos);
@@ -174,7 +242,7 @@ namespace Snow.Game
       if (robber && state == null) { BecomeRobber(p); return; }  // the Sim took the packs; he runs with them
       if (state == null) { Place(p, false); return; }  // refused
       _dealWith = p;
-      var sale = Sale; if (sale == null) return;
+      var sale = Sale;
       _products.Clear(); _products.Add(pack.ProductId);
       sale.Open(m1.Street, state, _products, sim.State.Rng.Street, sim.Wallet);
       HudOwner.Current.Router.SaleOpened();
@@ -335,22 +403,15 @@ namespace Snow.Game
       Loot.Remove(s); _loot.Remove(s);
     }
 
-    /// <summary>Books a sold deal like M1Run's own settle: the pack leaves the bag, then StreetDeal.Settle (cash,
-    /// Dex's cut, saturation, seen-dealing), the sale note and the story hooks.</summary>
+    /// <summary>Books a sold deal through M1Run.SettleSale (bag, StreetDeal.Settle, note, story hooks; review M3).
+    /// The Runtime only supplies this frame's cop perception and plays the feedback.</summary>
     void Settle(StreetDealState d)
     {
-      var sim = Sim; var m1 = sim.M1; var ev = sim.Events;
-      string pid = d.ProductId; int mix = d.Mix;
-      if (!sim.Bag.TryTake(pk => pk.ProductId == pid && pk.Mix == mix, 1, null)) { m1.Street.WalkAway(d, WalkReason.PlayerLeft); return; }
-      long now = sim.Clock.TotalSeconds;
+      var sim = Sim; long before = sim.Wallet.Dirty;
       _x.Cops.FillPerception();
       var input = _x.Cops.PlayerInput();
-      bool seen = m1.Street.Settle(d, sim.Wallet, m1.Saturation, sim.State.Street, now, sim.Law, sim.Police, input, ev, m1.Dex, sim.State.World);
-      ev.Push(new SimEvent(SimEventKind.Note, 0, null, d.DexShare > 0 ? "note.sale.dexCut" : "note.sale", cue: d.ProductId, value: (int)System.Math.Min(int.MaxValue, d.Price - d.DexShare)));
-      m1.Opening.OnSale(sim.Clock, ev);
-      m1.Director.NoteBeat(sim.State.Customers.Events, sim.State.PlaySeconds);
-      m1.Opening.OnRegularUnlocked(m1.Regulars.OnStreetSale(d.ZoneId, sim.State.PlaySeconds, now), sim.Clock, ev);
-      _x.Sfx.Play("cash");
+      bool seen = sim.M1.SettleSale(d, input, sim.Events);
+      if (sim.Wallet.Dirty != before) _x.Sfx.Play("cash");  // booked (a missing pack walks the buyer off instead)
       if (seen) _x.Hud.NoteId("chip.dealSeen", Palette.Alert);
     }
   }

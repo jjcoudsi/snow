@@ -111,12 +111,13 @@ namespace Snow
     {
       _x.Fx.Clear();
       _x.Cops.Clear();
-      _x.View.ResetRun();
       if (loaded == null) _x.Sim.NewGame(_x.C); else _x.Sim.Load(loaded.Data.State);
+      _x.View.ResetRun();  // after the Sim: its spots read run state (Lefty's door)
       _x.M1.ResetRun();
       _x.Interact.ResetRun();
       _x.Street.ResetRun();
       _x.Hud.ResetRun();
+      _x.Ui.ResetRun(loaded == null);
       _x.Save.ResetRun();
       _x.Combat.Reset();
       _x.Motor.PlaceAtMotel();

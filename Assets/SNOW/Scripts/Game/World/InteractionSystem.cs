@@ -48,6 +48,7 @@ namespace Snow.Game
       Spot best = null; float bestScore = 1e9f;
       foreach (var s in _x.View.Spots) Score(s, pos, fwd, ref best, ref bestScore);
       if (_x.Street.CanDeal) { var peds = _x.Street.Spots; for (int i = 0; i < peds.Count; i++) Score(peds[i], pos, fwd, ref best, ref bestScore); }
+      if (_x.Street.CanSellToSteve) Score(_x.Street.SteveSpot, pos, fwd, ref best, ref bestScore);
       { var loot = _x.Street.Loot; for (int i = 0; i < loot.Count; i++) Score(loot[i], pos, fwd, ref best, ref bestScore); }
       var open = Sim.Orders.Open;  // index loop: no boxed enumerator (review F2)
       for (int i = 0; i < open.Count; i++)
@@ -159,6 +160,7 @@ namespace Snow.Game
           }
         case "ped": return Loc.Format("prompt.deal", _args.Clear().Set("interact", KeyE));
         case "loot": return Loc.Format("world.prompt.pickup", _args.Clear().Set("interact", KeyE));
+        case "steve": return Loc.Format("prompt.handover", _args.Clear().Set("interact", KeyE).Set("count", 1));
         case "drop":
           {
             var o = Sim.Orders.Find(TargetOrderId); if (o == null) return null;
@@ -226,6 +228,7 @@ namespace Snow.Game
           }
         case "ped": _x.Street.StartDeal(s); return;
         case "loot": _x.Street.PickUp(s); return;
+        case "steve": _x.Street.SellToSteve(); return;
       }
     }
   }

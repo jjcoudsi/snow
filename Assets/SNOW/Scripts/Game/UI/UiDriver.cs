@@ -23,6 +23,16 @@ namespace Snow.Game
     GameContext _x;
     public void Init(GameContext x) { _x = x; _x.Talk = new TalkController(); _x.Talk.Init(x); }
 
+    /// <summary>New run or load (after HudPresenter.ResetRun): the router closes everything, the sale deal included,
+    /// so a dialling caller from the old run cannot block saves (ui H1). Read marks are not saved, so both paths
+    /// then share HudPresenter's (just cleared) marks.</summary>
+    public void ResetRun(bool newGame)
+    {
+      var o = HudOwner.Current; if (o == null) return;
+      o.Router.Reset(newGame);
+      o.Router.Reads = _x.Hud.Reads;
+    }
+
     /// <summary>A sale panel or a talk has the keys: the player stands still, E/Q/WASD go to it.</summary>
     public bool Modal => _x.Street.SaleOpen || _x.Talk.Active;
 

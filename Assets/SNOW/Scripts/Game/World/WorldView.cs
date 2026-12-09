@@ -21,7 +21,6 @@ namespace Snow.Game
     public readonly List<Drop> Drops = new List<Drop>();
     readonly Dictionary<int, Person> _orderModels = new Dictionary<int, Person>();
     int _benchKey = int.MinValue;
-    float _lostMusicT;
 
     /// <summary>How dark the world is right now (fights, searches, raids), 0..1.</summary>
     public float Intensity;
@@ -236,7 +235,7 @@ namespace Snow.Game
       if (key != _benchKey) { _benchKey = key; UpdateBenches(); }
     }
 
-    /// <summary>Mood for this frame: world darkness plus the music/ambience state (M1-19).</summary>
+    /// <summary>World darkness for this frame. Music, siren and ambience belong to SfxBridge (M1-19 part 2).</summary>
     public void TickMood(float dt)
     {
       var sim = _x.Sim; var police = sim.Police;
@@ -245,16 +244,7 @@ namespace Snow.Game
       bool searching = police.AnySearching || police.InStop;
       float susp = sim.Suspicion01;
       Intensity = Mathf.Max(Mathf.Max(susp * 0.6f, police.Wanted ? 1 : 0), Mathf.Max(raidSoon ? 0.75f : 0, searching ? 0.8f : 0));
-      _lostMusicT -= dt;
-      string state = police.Wanted ? "star1" : searching ? "search" : raid != null ? "raid" : _lostMusicT > 0 ? "lost" : susp > 0 ? "suspicion" : "roam";
-      _x.Sfx.SetMusicState(state);
-      if (susp > 0) _x.Sfx.SetSuspicion(susp);
-      _x.Sfx.SetSirenAt(null); // legacy has one star: whistles only, no siren loop (M1-19 table)
-      _x.Sfx.SetAmbienceAt(_x.Cam.transform.position, sim.HourOfDay);
     }
-
-    /// <summary>The chase was lost: hold the "lost" music lick for a few seconds before roam.</summary>
-    public void OnStarsCleared() { _lostMusicT = 4f; }
 
     int BenchKey()
     {
@@ -281,7 +271,7 @@ namespace Snow.Game
         int n = 0;
         foreach (var p in st.State.Packs)
           for (int c = 0; c < p.Count && n < 8; c++, n++)
-          { var m = Town.SixPack(s.cans, p.Mix); m.localPosition = new Vector3(-0.9f + (n % 4) * 0.45f, (n / 4) * 0.25f, -0.2f); }
+          { var m = Town.SixPack(s.cans, p.Mix, p.ProductId); m.localPosition = new Vector3(-0.9f + (n % 4) * 0.45f, (n / 4) * 0.25f, -0.2f); }
         if (st.LooseCans > 0) Shapes.RBox(s.cans, 0.3f, 0.12f, 0.2f, 0.03f, "#f4f4f4", new Vector3(0.8f, 0, 0.25f));
       }
     }

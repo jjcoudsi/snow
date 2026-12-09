@@ -40,6 +40,7 @@ namespace Snow.Game
       h = Mix(h, r.Dex.State.Owed); h = Mix(h, r.Dex.ShopOpen ? 1 : 0); h = Mix(h, _shopIdx);
       h = Mix(h, r.Opening.Fired(Beat.DexFront) ? 1 : 0); h = Mix(h, r.GateTalkPending ? 1 : 0);
       h = Mix(h, Sim.Police.Known > 0f ? 1 : 0); h = Mix(h, Sim.Police.LastBribeDay);
+      h = Mix(h, r.Bag.PackCount); h = Mix(h, r.Bag.LooseCans);  // mercy front reads what you hold (review L6)
       if (s.kind == "vend") h = Mix(h, r.Wallet.LaunderRoom(s.id));
       return h;
     }
@@ -119,8 +120,8 @@ namespace Snow.Game
             if (!r.Day.CanSleep(Sim.Clock)) { sfx.Play("uiDeny"); return; }
             var sl = r.Sleep(ev);
             if (!sl.Ok) { sfx.Play("uiDeny"); return; }
-            _x.Motor.PlaceAtMotel();  // Room 7 spawn when built (PlayerMotor)
-            _x.Combat.ResetHealth();
+            _x.Motor.PlaceAtMotel();  // Room 7 spawn when built (PlayerMotor); Sleep healed per SleepResult.HealFull
+            _x.M1.NoteDay();
             return;
           }
         case "police":
@@ -152,7 +153,11 @@ namespace Snow.Game
       var r = R; var ev = Sim.Events;
       _x.Talk.Start(talk, s.pos, pick =>
       {
-        if (talk == Conversation.Intro) r.FinishIntro(pick, ev);
+        if (talk == Conversation.Intro)
+        {
+          var res = r.FinishIntro(pick, ev);  // a failed front re-offers the talk; say why (review L7)
+          if (res == DexResult.BagFull) { _x.Hud.NoteId("dex.shop.full", Palette.Bad); _x.Sfx.Play("uiDeny"); }
+        }
         else if (talk == Conversation.Gate) r.FinishGate(pick, ev);
       });
     }

@@ -101,7 +101,7 @@ namespace Snow.Game
         Shapes.Sphere(_fists, 0.075f, "#f2c49b", new Vector3(-0.18f, -0.02f, 0));
         _fistR = Shapes.Sphere(_fists, 0.075f, "#f2c49b", new Vector3(0.16f, 0, 0)).transform;
       }
-      _handPack = Group("six-pack"); Town.SixPack(_handPack, 3);
+      _handPack = Group("six-pack"); _handProduct = HeldProduct(); Town.SixPack(_handPack, 3, _handProduct);
       _phoneModel = Group("phone"); Shapes.RBox(_phoneModel, 0.16f, 0.3f, 0.02f, 0.02f, "#111111", new Vector3(0, -0.15f, 0));
       _brickModel = Group("brick"); Shapes.RBox(_brickModel, 0.22f, 0.1f, 0.14f, 0.03f, "#f4f4f4", Vector3.zero);
       _cashModel = Group("cash"); Shapes.RBox(_cashModel, 0.18f, 0.06f, 0.09f, 0.02f, "#6fcf6f", Vector3.zero);
@@ -110,6 +110,37 @@ namespace Snow.Game
       _muzzle.gameObject.SetActive(false);  // only a marker; the flash is the visible part
       foreach (Transform t2 in _viewRoot)
         foreach (var r in t2.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+
+    string _outfit = Looks.StarterJacket, _handProduct;
+
+    /// <summary>Re-colours the FP_Fists / FP_Pistol sleeves and cuffs for an outfit id (Looks.OutfitIds). Cheap to call
+    /// every frame: it only recolours when the id changes. The primitive fallback models are left as they are.</summary>
+    public void SetOutfit(string outfitId)
+    {
+      if (string.IsNullOrEmpty(outfitId) || outfitId == _outfit || _viewRoot == null) return;
+      _outfit = outfitId;
+      var cols = Looks.OutfitColors(outfitId);
+      SnowArt.Recolor(_fists, cols);
+      SnowArt.Recolor(_pistol, cols);
+    }
+
+    /// <summary>Product of the first pack in the bag (null when empty or before a run): the held six-pack's band.</summary>
+    string HeldProduct()
+    {
+      var bag = _x.Sim?.Bag;
+      return bag != null && bag.State.Packs.Count > 0 ? bag.State.Packs[0].ProductId : null;
+    }
+
+    /// <summary>Rebuilds the held six-pack when the bag's first product changes (M1-20 product bands).</summary>
+    void SyncHandPack()
+    {
+      string id = HeldProduct();
+      if (id == _handProduct) return;
+      _handProduct = id;
+      foreach (Transform ch in _handPack) Object.Destroy(ch.gameObject);
+      Town.SixPack(_handPack, 3, id);
+      foreach (var r in _handPack.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
     Transform Group(string name)
@@ -383,6 +414,7 @@ namespace Snow.Game
       if (show >= 0)
       {
         var active = _slotModels[cb.Slot];
+        if (active == _handPack) SyncHandPack();
         PoseWeapon(active, _x.Motor.Speed, dt);
         if (active == _fists) { active.localPosition = new Vector3(0, -0.2f, 0.4f) + _gunPos.value; _fistR.position = _fists.TransformPoint(_fistRest + new Vector3(0, 0, cb.PunchT * 1.6f)); }
         if (active == _handPack || active == _brickModel || active == _cashModel) active.localRotation = Quaternion.Euler(-23 + _swayY, 23 + _swayX, 0);

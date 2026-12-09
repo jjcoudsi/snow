@@ -32,7 +32,6 @@ namespace Snow.Game
     GUIStyle _style;
     readonly List<Note> _notes = new List<Note>();
     readonly LocArgs _args = new LocArgs(8);
-    bool _skipSound;
 
     public bool PhoneOpen;
     public float PhoneRaise;
@@ -57,7 +56,7 @@ namespace Snow.Game
 
     public void ResetRun()
     {
-      _notes.Clear(); PhoneOpen = false; _phoneApp = 0; _phoneSel = 0; PhoneRaise = 0; _skipSound = false;
+      _notes.Clear(); PhoneOpen = false; _phoneApp = 0; _phoneSel = 0; PhoneRaise = 0;
       Jobs = null; Active = null; Reads.ReadIds.Clear(); Feed.Clear();
     }
 
@@ -82,19 +81,14 @@ namespace Snow.Game
     /// <summary>One Sim event (drained once per frame by SnowGame).</summary>
     public void OnEvent(in SimEvent e)
     {
-      var sfx = _x.Sfx;
+      // sounds for texts, cues, barks and stars are SfxBridge's (M1-19 part 2): no Sfx calls here
       switch (e.Kind)
       {
         case SimEventKind.Text:
           Note(Loc.Format("ui.legacy.note.text", _args.Clear().Set("name", FromName(e.From))), Shapes.Hex("#ffe36e"));
           Feed.Push(e.Text, NoteKind.Gold, e.From);
-          sfx.Play(e.From == RaidText.FromDealer ? "textDex" : "textOther");
           break;
         case SimEventKind.Note: OnNote(e.Text); break;
-        case SimEventKind.Sound:
-          if (_skipSound) { _skipSound = false; break; }
-          sfx.Play(e.Cue == "bad" ? "alert" : e.Cue);
-          break;
         case SimEventKind.OrderAdded: _x.View.OnOrderAdded(e.Value); break;
         case SimEventKind.OrderClosed: _x.View.OnOrderClosed(e.Value); break;
       }
@@ -105,16 +99,10 @@ namespace Snow.Game
       Color c = Color.white;
       switch (id)
       {
-        case PoliceText.Lost: c = Palette.Good; _x.Sfx.Play("starsCleared"); _x.View.OnStarsCleared(); _skipSound = true; break;
+        case PoliceText.Lost: c = Palette.Good; break;
         case PoliceText.Slipped: case PoliceText.SearchClean: c = Palette.Good; break;
-        case PoliceText.Wanted: c = Palette.Alert; _x.Sfx.Play("alert"); _skipSound = true; break;
+        case PoliceText.Wanted: c = Palette.Alert; break;
         case PoliceText.Stop:
-          {
-            c = Palette.Alert; _skipSound = true;
-            var s = _x.Cops.Searcher();
-            if (s != null) _x.Sfx.PlayAt("copHey", s.Pos + Vector3.up * 1.6f); else _x.Sfx.Play("alert");
-            break;
-          }
         case PoliceText.BackupClosing: case PoliceText.OfficerDown: case RaidText.SquadMoving: c = Palette.Alert; break;
       }
       NoteId(id, c);
@@ -239,14 +227,14 @@ namespace Snow.Game
       float wheel = SnowInput.Scroll();
       if (PhoneOpen)
       {
-        if (SnowInput.Pressed(K.Q) || SnowInput.Pressed(K.Left)) { _phoneApp = (_phoneApp + 3) % 4; _phoneSel = 0; _x.Sfx.Play("click"); }
-        if (SnowInput.Pressed(K.E) || SnowInput.Pressed(K.Right)) { _phoneApp = (_phoneApp + 1) % 4; _phoneSel = 0; _x.Sfx.Play("click"); }
+        if (SnowInput.Pressed(K.Q) || SnowInput.Pressed(K.Left)) { _phoneApp = (_phoneApp + 3) % 4; _phoneSel = 0; _x.Sfx.Play("uiNav"); }
+        if (SnowInput.Pressed(K.E) || SnowInput.Pressed(K.Right)) { _phoneApp = (_phoneApp + 1) % 4; _phoneSel = 0; _x.Sfx.Play("uiNav"); }
         if (_phoneApp == 0) { var inbox = Sim.Story.Inbox; for (int i = 0; i < inbox.Count; i++) Reads.MarkRead(inbox[i].Id); }
         int n = Jobs != null ? Jobs.Count : 0;
-        if (SnowInput.Pressed(K.Up) || wheel > 0) { _phoneSel = Mathf.Max(0, _phoneSel - 1); _x.Sfx.Play("click"); }
-        if (SnowInput.Pressed(K.Down) || wheel < 0) { _phoneSel = Mathf.Min(Mathf.Max(0, n - 1), _phoneSel + 1); _x.Sfx.Play("click"); }
+        if (SnowInput.Pressed(K.Up) || wheel > 0) { _phoneSel = Mathf.Max(0, _phoneSel - 1); _x.Sfx.Play("uiNav"); }
+        if (SnowInput.Pressed(K.Down) || wheel < 0) { _phoneSel = Mathf.Min(Mathf.Max(0, n - 1), _phoneSel + 1); _x.Sfx.Play("uiNav"); }
         if (_phoneApp == 1 && (SnowInput.Pressed(K.Enter) || _x.FireClick()) && _phoneSel < n && Sim.Board.Select(Sim.Story, _phoneSel))
-        { string job = JobTitle(Jobs[_phoneSel]); Note(Loc.Format("ui.legacy.note.jobSet", _args.Clear().Set("job", job)), Palette.Gold); _x.Sfx.Play("pop"); }
+        { string job = JobTitle(Jobs[_phoneSel]); Note(Loc.Format("ui.legacy.note.jobSet", _args.Clear().Set("job", job)), Palette.Gold); _x.Sfx.Play("uiSelect"); }
       }
       else
       {
@@ -264,7 +252,7 @@ namespace Snow.Game
     public void SelectJob(int i)
     {
       if (Jobs == null || i < 0 || i >= Jobs.Count || !Sim.Board.Select(Sim.Story, i)) return;
-      Note(Loc.Format("ui.legacy.note.jobSet", _args.Clear().Set("job", JobTitle(Jobs[i]))), Palette.Gold); _x.Sfx.Play("pop");
+      Note(Loc.Format("ui.legacy.note.jobSet", _args.Clear().Set("job", JobTitle(Jobs[i]))), Palette.Gold); _x.Sfx.Play("uiSelect");
     }
 
     /// <summary>A direction pip on the views' HUD (no-op without them).</summary>

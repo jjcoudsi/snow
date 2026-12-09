@@ -27,7 +27,7 @@ namespace Snow.Game
     {
       var o = HudOwner.Current;
       return o != null ? o.Router.BuildGateInput(_x.Sim.State, _x.Motor.OnGround)
-                       : SaveGateInput.From(_x.Sim.State, _x.Street.SaleOpen, false, false, _x.Motor.OnGround);
+                       : SaveGateInput.From(_x.Sim.State, _x.Street.SaleOpen, _x.Talk != null && _x.Talk.Active, false, _x.Motor.OnGround);
     }
 
     /// <summary>The 06:00 day start (summary screen → next morning).</summary>
