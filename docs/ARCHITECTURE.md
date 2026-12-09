@@ -52,7 +52,7 @@ tests/        dotnet solution outside Assets (NUnit): Snow.Sim (links Sim/**/*.c
 | `Sim/Text` | `Loc`, pseudo-locale | M1 |
 | `Sim/Save` | `SaveData`, `SaveCodec`, `SaveMigrator`, `SaveValidator` | M1 |
 | `Sim/Dev` | `DevCommands`, `BalanceLog` | M1 |
-| `Sim/GameVersion.cs` | `"0.1.0"`, `SaveSchema = 1` | M1 |
+| `Sim/Save/SaveData.cs` (version constants) | `CurrentGameVersion = "0.1.0-dev"`, `CurrentSchema = 1` (there is no `Sim/GameVersion.cs`) | M1 |
 | `Sim/Crew`, `Sim/Property`, `Sim/Vehicles`, `Sim/Casino`, `Sim/Production` | — | M2-M5 |
 
 **Police port deviations (W2-07, accepted):** besides "instant wanted needs line of sight" (BUGS H6), raid cops count as crime witnesses and turn hostile within 60 m like any cop (police half of BUGS C1; W2-06 turns the whole squad); stand-downs also zero each cop's `Lost` timer.
@@ -133,7 +133,7 @@ namespace Snow.Sim {
 - Folder `Application.persistentDataPath/saves/`: `slot1.json`..`slot3.json`, `auto_a.json`, `auto_b.json`, each with `.bak`; `settings.json` beside the folder.
 - Envelope:
 ```json
-{ "schemaVersion": 1, "gameVersion": "0.1.0", "savedUtc": "2026-12-08T20:14:03Z",
+{ "schemaVersion": 1, "gameVersion": "0.1.0-dev", "savedUtc": "2026-12-08T20:14:03Z",
   "playSeconds": 1834, "label": "Day 2 · 21:40 · $612",
   "rng": { "seed": "hex16", "streams": { "<name>": "state16:inc16", … } },  "state": { … GameState … }, "crc32": "9a1c33f0" }
 ```
@@ -169,7 +169,10 @@ Anything not listed: ask lead-programmer, who assigns it before anyone edits. Sh
 | `Resources/Data/strings/en.json` | writer |
 | `Sim/Text/**`, Loc lint tests | localization-lead |
 | `Sim/Economy/**`, `Sim/Product/**` | gameplay-programmer |
-| `Sim/Customers/Regulars.cs`, `OrderBoard.cs`, `Trust.cs` | gameplay-programmer |
+| `Sim/Customers/Regulars.cs`, `OrderBoard.cs`, `OrderRules.cs`, `Trust.cs` | gameplay-programmer |
+| `Game/Core/SimHost.cs`, `Game/Core/M1Driver.cs`, `Game/Core/GameContext.cs` | unity-specialist |
+| `Game/World/M1Interactions.cs`, `Game/World/StreetController.cs`, `Game/World/TalkController.cs` | unity-specialist |
+| `Game/UI/UiDriver.cs`, `Game/UI/ArrestRing.cs` | unity-specialist |
 | `Sim/Customers/StreetDeal.cs`, `Pedestrians.cs` | ai-programmer |
 | `Sim/Combat/**`, `Game/Combat/**`, `Game/Player/**`, `Game/World/Interactable.cs`, `Game/World/InteractionSystem.cs`, `Game/World/WorldView.cs` | gameplay-programmer |
 | `Sim/Story/**` | gameplay-programmer |
@@ -179,7 +182,7 @@ Anything not listed: ask lead-programmer, who assigns it before anyone edits. Sh
 | `Sim/UI/**`, `Game/UI/*Presenter.cs` | ui-programmer |
 | `Game/UI/Views/**`, `Assets/SNOW/UI/**`, `Resources/UI/**`, `Scripts/SnowGame.Hud.cs` | unity-ui-specialist |
 | `Scripts/Person.cs`, `Scripts/SnowArt.cs`, `Scripts/Shapes.cs`, `Editor/SnowArtImport.cs`, `Assets/SNOW/Art/**` | technical-artist |
-| `Game/Fx/MoodDirector.cs`, `Assets/SNOW/Rendering/**` | unity-shader-specialist |
+| `Game/Fx/MoodDirector.cs`, `Game/Fx/MoodProfiles.cs`, `Game/Fx/SirenRig.cs`, `Assets/SNOW/Rendering/**` | unity-shader-specialist |
 | `Scripts/Sfx.cs`, `Game/Audio/**`, `Assets/SNOW/Audio/**` | sound-designer |
 | `Sim/Events/**` | live-ops-designer |
 | `Sim/Dev/DevCommands.cs`, `Game/Debug/**`, `Editor/SnowDevMenu.cs`, `Editor/SnowSetup.cs` | tools-programmer |
@@ -187,7 +190,7 @@ Anything not listed: ask lead-programmer, who assigns it before anyone edits. Sh
 | `tests/Snow.Sim.Runner/EscapeLab.cs`, `Assets/SNOW/Prototypes/**` | prototyper |
 | `tests/*.sln`, `tests/*/**.csproj`, `tests/run.cmd`, `.gitignore`, `tools/build.cmd` | devops-engineer |
 | `tests/Snow.Sim.Tests/**` | the owner of the module under test (test files mirror module folders) |
-| `Sim/GameVersion.cs`, `CHANGELOG.md` | release-manager |
+| `SaveData.CurrentGameVersion` (the version string in `Sim/Save/SaveData.cs`; the rest of the file is engine-programmer's), `CHANGELOG.md` | release-manager |
 | `docs/GAME_PLAN.md`, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/BUGS.md` | producer |
 | `docs/studio/wave3/<task>.md` | that task's test owner |
 
