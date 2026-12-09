@@ -9,3 +9,4 @@
 - Render: SnowURP_Renderer now points at URP's default PostProcessData. If the Inspector shows Post-processing data missing, tick Post-processing on the renderer once.
 - Pistol (M1-12): M1 data starts the 48-round reserve at 0 and ammo is bought with dirty cash; today's game refilled the magazine free. Pistol will feel scarcer; this follows GAME_PLAN 10.2.
 - Design FYI (M1-22): to keep a street beat at least every 120 s, a forced event may repeat inside GAME_PLAN's 8-minute no-repeat window once its own cooldown passes (hard rule only reached 91%). Rolled events still obey 8 minutes.
+- Save/load (M1-15): saves don't store the player's position; loading puts you at the motel (saves only happen when calm).

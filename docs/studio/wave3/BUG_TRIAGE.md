@@ -1,23 +1,42 @@
-# M1 bug triage: open Critical / High (qa-lead, 2026-12-08)
+# M1 bug triage: Critical / High (qa-lead; re-run 2026-12-09)
 
-Checked against `feat/empire-m1` 978a505 → fdaf768 (M1 is the default mode since 2695982). The working tree is in the middle of the legacy removal (`LegacyRun.cs` deleted), and right now `Sim` does not build (`DayFlow.cs(187,48): IsM1`). The last full test run before that gave 1745 passed, 1 failed (`ZoneMultipliers`, from the zone-id change that later landed as a4fd89e), 4 skipped. The M1-18 reviewer reports 1754 passed, 0 failed at fdaf768. Statuses for every C/H bug are in `docs/BUGS.md`.
+**HEAD:** `feat/empire-m1` cd126a5. Legacy mode is removed, so M1 is the only rule set.
 
-**James's rule ("no known Critical or High at M1 hand-over") is NOT met. 8 items are open: 3 Critical, 5 High.**
+**Checks run on HEAD:**
+- `tests/run.cmd`: `Passed! - Failed: 0, Passed: 1636, Skipped: 5, Total: 1641` / `RUN: PASS`. The 5 skips are advisories, plus M1-16 F5 (Medium).
+- `tests/shadow-compile.cmd`: `SHADOW COMPILE: PASS (Parity, Player, Editor, EditorScripts)`. There are two warnings:
+  - `Unity.AI.Navigation.dll` is not in `Library/ScriptAssemblies` yet. The editor resolves it on next focus.
+  - `Sfx.cs:858` uses the obsolete `FindObjectsSortMode`. This is Low.
 
-| # | Sev | Bug | Repro | Owner (ARCH §9) | Suggested fix |
-|---|---|---|---|---|---|
-| N1 | Critical | M1 Runtime never calls the M1Run Dex/opening API. `TalkToDex`, `FinishIntro`, `PayDex`, `BuyBag`, `MercyFront`, `FinishGate`, `Sleep`, `BribePike` and `Launder` have 0 callers outside `Sim/`. | New game (M1 default) → walk to Dex → E. You get the legacy "hire Dex / need rep" prompt (`InteractionSystem.cs` case "dealer" → `SimHost.VisitDealer`). Beat 2 never fires, the job list stays on "Meet Dex", and there is no front, no payback, no Brenda/Walt and no stage-2 gate. Vend uses the legacy `Wallet.Launder` (no 06:00 rollover), Pike uses the legacy `SimHost.Bribe`, and there is no sleep. | gameplay-programmer (`Game/World/InteractionSystem.cs`). ui-programmer (conversation and choice UI in `HudPresenter`). lead-programmer (`Game/Core/SimHost.cs`, unassigned) | When `Sim.IsM1`: "dealer" → `M1.TalkToDex`, play the `Conversation`, then `FinishIntro` / `FinishGate`. When it returns null, offer Pay (`PayDex`), Shop (`BuyBag`) and Mercy (`MercyFront`). Room 7 bed → `M1.Sleep`. Vend → `M1.Launder`. Pike → `M1.BribePike`. Remove the `legacy.*` prompts. Add a Runner or edit-mode test that drives the Runtime path to beat 17. |
-| C3 | Critical | Broke-with-no-product softlock. It is fixed in Sim (`Dex.TakeMercyFront`, `Dex.cs:359`; DexTests), but the player can't reach it. | Spend all dirty cash, hold no product, go to Dex: no mercy front is offered. | gameplay-programmer | Closes with N1 (Mercy option at Dex). Add a Runtime-path test. |
-| N2 | Critical | The Settings screen is an empty frame: no row focus, no values, no editing, no bindings page. This also keeps H21 (rebinding) and the reduce-flashing toggle (H22) out of the player's reach. | Pause → Settings → Up/Down/Left/Right: nothing changes. No row shows a value. | unity-ui-specialist (`MenuView`, Views). ui-programmer (`Sim/UI/MenuModel.cs`, `UiRouter.cs`) | Follow M1-18 fixes 1-2. Add row selection; Left/Right call `SettingsController.Step`; show `ValueText(id)`. Add a bindings page (31 actions, `Rebind`, a Swap/Cancel confirm via `ResolveConflict`, Reset all). The router reads no input while `Rebinding`. |
-| H21 | High | No rebinding in play. The backend works and is tested, but there is no UI. | As N2. | unity-ui-specialist | Closes with N2. James then checks that rebinding survives a restart. |
-| H18 | High | Pedestrians and robbers can't be hit. `HitRegistry` supports them (`HitRegistry.cs:10`), but only cops are registered (`CopDirector.cs:83`), and `CombatController.Punch` / `Fire` loop over `_x.Cops.Agents` only. | Punch or shoot a pedestrian, or the robber who grabbed your pack: nothing happens. | gameplay-programmer (`Game/Combat/CombatController.cs`, `Game/World/StreetController.cs`) | Register street peds and robbers in `Sim.Hits` (`TargetKind.Pedestrian` / `Robber`) when they spawn, and remove them on despawn. Add a target loop or a physics hit lookup for them in Punch and Fire. Route witnessed hits to `ReportCrime`. On a robber KO, hand the pack back (GAME_PLAN 10.2). |
-| N3 | High | Captions are never shown (GAME_PLAN 11.2, A6). `SfxBridge` pushes into `Sfx.Captions`, but nothing reads it. `HudOwner.Caption`, `CaptionSettings` and `SetUiScale` have no callers. | Turn on captions (once N2 lands) and take fire, or hear a whistle or siren: no caption line appears. | ui-programmer (`HudPresenter`: the bridge). unity-specialist (`SettingsController.Apply`) | Each frame, when `Sfx.Captions.Version` changes, forward the new entries to `HudOwner.Current.Caption(id, argId)`. In `Apply` and after `HudOwner.Attach`, call `CaptionSettings(d.Captions, d.CaptionSize)`, `SetUiScale(d.UiScale)` and set `Sfx.Captions.Enabled`. |
-| N4 | High | Camera shake at 0% still shakes: the punch trauma (`WeaponFeel.cs:212`) and the recoil camera kick ignore the setting. This is a motion-sickness risk. | Set shake to 0% (in code or after N2), then punch or fire: the camera still kicks. | gameplay-programmer (`Game/Combat/WeaponFeel.cs`) | Scale the punch trauma and the `_camKick` impulses by `Data.CameraShake` (or a `shakeScale` on the config copy). |
-| N5 | High | Direction pips differ by colour only. Damage, gunfire, whistle and siren all use the same chevron (M1-17 #3, which is still open). | Get shot while a whistle sounds: the two pips can only be told apart by colour. | unity-ui-specialist (`HudView.cs`, `UiIcons.cs`) | Give each kind its own glyph or shape (for example: chevron, burst, note, bar), keeping the ink stroke. |
+**James's rule ("no known Critical or High at M1 hand-over"): MET in code.** Every Critical/High bug in `docs/BUGS.md` is either Fixed or Moot, with a file:line or test cited. Some fixes live in Unity-side code that no headless test covers. Those are marked [James] and are listed in `docs/PLAYTEST_M1.md`. If a playtest step fails, the matching bug reopens at its original severity.
 
-## Fixed, but needs a Unity check by James (not counted as open)
-H1 cop pathing and the stuck watchdog, H10 per-frame GC (profiler), H19 kerb colliders, H22 siren look at 2 Hz, H24 tri caps on import.
+## The 8 items open on 2026-12-08, re-checked
 
-## Routing notes
-- `Game/Core/SimHost.cs` and `Game/Core/M1Driver.cs` are not in the §9 ownership table. lead-programmer should assign them.
-- N1 is the hand-over blocker. The Sim bot reaching the gate in 50 of 50 seeds does not cover the Runtime, which has no path to Dex's M1 talk.
+| # | Was | Now | Evidence |
+|---|---|---|---|
+| N1 | Critical: the game didn't call the M1 Dex/opening API | Fixed [James] | `M1Interactions.cs:88-173` (TalkToDex → `TalkController` → FinishIntro/FinishGate; mercy, PayDex, BuyBag, wardrobe, Sleep, BribePike, Launder). Routed from `InteractionSystem.cs:116, 141, 189` |
+| C3 | Critical: broke softlock (unreachable) | Fixed [James] | Mercy front offered at Dex (`M1Interactions.cs:97`). M1-24: 0 soft locks in 16,000+ runs |
+| N2 | Critical: Settings screen empty | Fixed [James] | `Game/UI/Views/SettingsView.cs` (rows, values, bindings page, conflict Swap/Cancel, reset). Input first via `UiDriver.cs:66` |
+| H21 | High: no rebinding UI | Fixed [James] | Same as N2. Backend covered by `tests/Snow.Sim.Tests/Settings/*` |
+| H18 | High: peds/robbers unhittable | Fixed [James] | `StreetController.cs:66, 109` register them. `CombatController.cs:158, 192` test them. A KO'd robber drops the packs as loot |
+| N3 | High: captions never shown | Fixed [James] | `HudView.cs:389` reads `Sfx.Captions`. Settings applied at `HudOwner.cs:214-215` |
+| N4 | High: shake at 0% still shakes | Fixed [James] | `WeaponFeel.cs:233` scales the camera kick by the shake setting |
+| N5 | High: pips by colour only | Not a bug (QA error) | Distinct shapes since 606d6d7 (`HudView.cs:446-447`). I relied on the older M1-17 re-check text |
+
+## New findings since 12-08, all fixed
+- **Wiring review C1:** null-reference crash at boot. Fixed in `SimHost.cs:110` and `SnowGame.cs:114-115`.
+- **Wiring review C2:** the gate talk was lost on load. Fixed in `M1Run.cs:520, 526`, tested by `GateAndPaybackTalks_SurviveSaveAndLoad`.
+- **Wiring review H1:** a dialling caller blocked saves. Fixed in `SaleModel.cs:163-166`.
+- **Wiring review M1-M4:** fixed by e243ddd: `M1.Start` runs on load (`SimHost.cs:90`), Steve is wired, sales go through `M1Run.SettleSale`, and the day-start autosave fires (`M1Driver.cs:61`).
+- **M1-24 balance "Major" items:** tuned by d840673. Payback opens on Day 2 at 13:00, and the gate median is about 30-35 min.
+
+## Still open, below High (not blocking)
+| Item | Sev | Owner | Note |
+|---|---|---|---|
+| M1-26 perf H3: cops are not pooled | S3 pending Profiler | ai-programmer (`CopDirector`), technical-artist | Estimated 1-3 ms hitch per backup spawn. **Raise to High** if the Profiler shows a spike over 16 ms in playtest scene B |
+| M1-26 perf H1: draw calls | S3 pending Profiler | technical-artist | Mitigated in ae03ad3. Raise to High if the 1660 at 1080p misses 60 fps in scene A or B |
+| M1-16 F5: phone read marks not saved | S3 | engine-programmer | `[Ignore]`d test `ReadMarksAreSaved` |
+| Wiring review L1-L9 | S4 | as listed in that review | — |
+
+## Routing note
+`Game/Core/SimHost.cs`, `M1Driver.cs`, `Game/World/M1Interactions.cs`, `TalkController.cs`, `Game/UI/UiDriver.cs` and `Views/SettingsView.cs` are not in ARCHITECTURE §9. lead-programmer should add owners.
