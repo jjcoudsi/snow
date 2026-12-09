@@ -74,7 +74,53 @@ namespace Snow
       }
       foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Object.Destroy(c);
       BuildLods(holder);
+      if (shadows && IsSmallProp(name, holder)) Shapes.NoShadows(holder);
       return holder;
+    }
+
+    /// <summary>Perf H1: props under 0.8 m (six-packs, cans, bins, cards) cast no shadow. Characters, hats and gear
+    /// decide for themselves (Person), so they are never counted as props here.</summary>
+    static bool IsSmallProp(string name, Transform holder)
+    {
+      if (name.StartsWith("Char_") || name.StartsWith("Hat_") || name.StartsWith("FP_") || name.StartsWith("Bld_") || name.StartsWith("Int_")) return false;
+      bool any = false; Bounds b = default(Bounds);
+      foreach (var r in holder.GetComponentsInChildren<Renderer>(true))
+      {
+        if (r.name.EndsWith("_LOD1")) continue;
+        if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+      }
+      return any && Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)) < 0.8f;
+    }
+
+    // Names of parts that move or toggle pose at runtime: never static-batched.
+    static readonly HashSet<string> MOVING = new HashSet<string> { "Door", "DoorL", "DoorR", "Crown", "Prop_Car", "Slide", "Mag", "HandL", "HandR" };
+
+    /// <summary>Static-batches every still mesh under root (perf H1). Skips parts named in MOVING (doors, palm crowns, cars),
+    /// anything under exclude, people (Person), rigidbodies and text. Call once, after root and its children are placed;
+    /// nothing batched may move afterwards (toggling active is fine). Returns the number of renderers combined.</summary>
+    public static int BatchStatic(Transform root, params Transform[] exclude)
+    {
+      if (root == null) return 0;
+      var list = new List<GameObject>();
+      foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+      {
+        if (mf.sharedMesh == null || !mf.sharedMesh.isReadable || mf.GetComponent<MeshRenderer>() == null || mf.GetComponent<TextMesh>() != null) continue;
+        if (Moving(mf.transform, root, exclude)) continue;
+        list.Add(mf.gameObject);
+      }
+      if (list.Count > 1) StaticBatchingUtility.Combine(list.ToArray(), root.gameObject);
+      return list.Count;
+    }
+
+    static bool Moving(Transform t, Transform root, Transform[] exclude)
+    {
+      for (var p = t; p != null; p = p.parent)
+      {
+        if (MOVING.Contains(p.name) || p.GetComponent<Person>() != null || p.GetComponent<Rigidbody>() != null) return true;
+        if (exclude != null) foreach (var e in exclude) if (e != null && p == e) return true;
+        if (p == root) break;
+      }
+      return false;
     }
 
     /// <summary>Re-colours the SNX_ slots of something Spawn made (an outfit change on FP_Fists/FP_Pistol, a product band
@@ -295,6 +341,9 @@ namespace Snow
       Box(holder, new Vector3(0, 2.65f, 0.1f), new Vector3(1.6f, 0.7f, 0.2f));
       r.doorCollider = Box(holder, new Vector3(0, 1.15f, 0.1f), new Vector3(1.6f, 2.3f, 0.2f));
       foreach (var p in new[] { r.bed, r.nightstand, r.bench, r.wardrobe }) Solid(holder, p);
+      // interior details cast nothing (the shell still casts, which keeps the sun out); batch all but the doors
+      foreach (var p in new[] { r.bed, r.nightstand, r.bench, r.wardrobe, r.card }) Shapes.NoShadows(p);
+      BatchStatic(holder, r.door, r.wardrobeDoorL, r.wardrobeDoorR);
       return r;
     }
 
@@ -333,7 +382,7 @@ namespace Snow
       Vector3 pos = g.TransformPoint(new Vector3(-LEFTY_SHIFT, 0, -dep / 2f - LEFTY_OUT)); pos.y = arcade.door.y;
       var holder = new GameObject("Lefty door").transform;
       holder.SetParent(parent, false); holder.position = pos; holder.rotation = Quaternion.Euler(0, g.eulerAngles.y + 180f, 0);
-      var art = Spawn("Int_LeftyDoor", holder, Vector3.zero, 0, 1, true);
+      var art = Spawn("Int_LeftyDoor", holder, Vector3.zero, 0, 1, false);   // nook details: no shadows (perf H1)
       var d = new LeftyDoor { root = holder, door = Find(art, "Door"), signText = Find(art, "SignText"), buzzer = Find(art, "Buzzer") };
       // squash the back room (walls, pegboard, guns, tarps, crate) toward the threshold; the round lamp is moved, not squashed
       var nook = new GameObject("nook").transform; nook.SetParent(holder, false);
@@ -345,7 +394,7 @@ namespace Snow
       d.lamp = lgo.AddComponent<Light>();
       d.lamp.type = LightType.Point; d.lamp.color = Shapes.Hex("#fff2d6"); d.lamp.range = 3.5f; d.lamp.intensity = 1.6f; d.lamp.shadows = LightShadows.None;
       // counter in front of Lefty, front to the alley (+Z), half on the step
-      d.counter = Spawn("Prop_LeftyCounter", holder, new Vector3(-0.15f, 0, 0.42f), 0, 1, true);
+      d.counter = Spawn("Prop_LeftyCounter", holder, new Vector3(-0.15f, 0, 0.42f), 0, 1, false);
       d.leftySpot = new GameObject("LeftySpot").transform; d.leftySpot.SetParent(holder, false);
       d.leftySpot.localPosition = new Vector3(-LEFTY_SHIFT, 0, -0.3f); d.leftySpot.localRotation = Quaternion.identity;
       // STAFF plate text, through a string id (drawn only once the id exists)
@@ -356,6 +405,7 @@ namespace Snow
       Clad(holder, arcade.def != null ? arcade.def.wall : "#ddc6ff", arcade.def != null ? arcade.def.trim : "#7a4fd6");
       Solid(holder, d.counter);
       if (lefty != null) { d.lefty = lefty; lefty.position = d.leftySpot.position; lefty.rotation = d.leftySpot.rotation; }
+      BatchStatic(holder, d.door);   // the door toggles; Lefty is not under holder
       d.SetOpen(true);
       return d;
     }

@@ -21,7 +21,8 @@ namespace Snow.EditorTools
       mi.globalScale = 1f; mi.useFileScale = true; mi.bakeAxisConversion = false;
       mi.importCameras = false; mi.importLights = false; mi.importVisibility = false; mi.importBlendShapes = false;
       mi.importAnimation = false; mi.animationType = ModelImporterAnimationType.None;
-      mi.addCollider = false; mi.isReadable = false; mi.preserveHierarchy = true;
+      // readable: SnowArt.BatchStatic (StaticBatchingUtility.Combine at runtime) needs mesh data on the CPU (perf H1)
+      mi.addCollider = false; mi.isReadable = true; mi.preserveHierarchy = true;
       mi.importTangents = ModelImporterTangents.None;
       mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
     }

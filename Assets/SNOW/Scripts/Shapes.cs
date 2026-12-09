@@ -10,6 +10,8 @@ namespace Snow
   public static class Shapes
   {
     static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
+    // Mat() is called a lot at build time and by effects: key on a value tuple, not a concatenated string (perf H2)
+    static readonly Dictionary<(string, float, float, string, float), Material> litMats = new Dictionary<(string, float, float, string, float), Material>();
     static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
     static readonly Dictionary<PrimitiveType, Mesh> prims = new Dictionary<PrimitiveType, Mesh>();
     static Shader litShader, unlitShader;
@@ -32,9 +34,9 @@ namespace Snow
     /// <summary>A lit material for a colour. Smoothness 0..1, metallic 0..1, emission optional.</summary>
     public static Material Mat(string hex, float smooth = 0.3f, float metal = 0f, string emissive = null, float emissiveStrength = 0f)
     {
-      string key = hex + "|" + smooth + "|" + metal + "|" + emissive + "|" + emissiveStrength;
+      var key = (hex, smooth, metal, emissive, emissiveStrength);
       Material m;
-      if (mats.TryGetValue(key, out m)) return m;
+      if (litMats.TryGetValue(key, out m)) return m;
       m = new Material(litShader);
       Color c = Hex(hex);
       m.color = c;
@@ -47,7 +49,7 @@ namespace Snow
         m.EnableKeyword("_EMISSION");
         m.SetColor("_EmissionColor", Hex(emissive) * emissiveStrength);
       }
-      mats[key] = m;
+      litMats[key] = m;
       return m;
     }
 
@@ -77,6 +79,24 @@ namespace Snow
       return go;
     }
 
+    /// <summary>Below this largest size (m), or flatter than FLAT, a code-built part casts no shadow (perf H1): small props,
+    /// trims, eyes, ground strips. Buildings, characters' bodies and trees stay above it.</summary>
+    public const float SMALL = 0.6f, FLAT = 0.1f;
+
+    static GameObject AutoShadow(GameObject go, Vector3 size)
+    {
+      float mx = Mathf.Max(size.x, Mathf.Max(size.y, size.z)), mn = Mathf.Min(size.x, Mathf.Min(size.y, size.z));
+      if (mx < SMALL || (size.y < FLAT && mn == size.y)) go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+      return go;
+    }
+
+    /// <summary>Turns shadow casting off on every renderer under t (interior details, gear).</summary>
+    public static void NoShadows(Transform t)
+    {
+      if (t == null) return;
+      foreach (var r in t.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
+    }
+
     static Mesh Prim(PrimitiveType t)
     {
       Mesh m;
@@ -94,20 +114,21 @@ namespace Snow
     {
       var go = MeshObject("rbox", RoundedBoxMesh(w, h, d, r, seg), Mat(hex, smooth, metal), parent);
       go.transform.localPosition = pos;
-      return go;
+      return AutoShadow(go, new Vector3(w, h, d));
     }
 
     public static GameObject RBoxMat(Transform parent, float w, float h, float d, float r, Material mat, Vector3 pos)
     {
       var go = MeshObject("rbox", RoundedBoxMesh(w, h, d, r), mat, parent);
       go.transform.localPosition = pos;
-      return go;
+      return AutoShadow(go, new Vector3(w, h, d));
     }
 
-    /// <summary>Plain box centred on pos (for roads and flat strips).</summary>
+    /// <summary>Plain box centred on pos (for roads and flat strips). Casts no shadow: it lies on the ground (perf H1).</summary>
     public static GameObject Box(Transform parent, Vector3 size, string hex, Vector3 pos)
     {
       var go = MeshObject("box", Prim(PrimitiveType.Cube), Mat(hex, 0.1f), parent);
+      go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
       go.transform.localPosition = pos;
       go.transform.localScale = size;
       return go;
@@ -118,7 +139,7 @@ namespace Snow
       var go = MeshObject("sphere", SphereMesh(), Mat(hex, smooth), parent);
       go.transform.localPosition = pos;
       go.transform.localScale = Vector3.one * radius * 2f;
-      return go;
+      return AutoShadow(go, Vector3.one * radius * 2f);
     }
 
     /// <summary>Capsule of a given radius whose straight middle part is len long, centred on pos.</summary>
@@ -127,7 +148,7 @@ namespace Snow
       var go = MeshObject("capsule", Prim(PrimitiveType.Capsule), Mat(hex, 0.35f), parent);
       go.transform.localPosition = pos;
       go.transform.localScale = new Vector3(radius * 2f, (len + radius * 2f) / 2f, radius * 2f);
-      return go;
+      return AutoShadow(go, new Vector3(radius * 2f, len + radius * 2f, radius * 2f));
     }
 
     /// <summary>Cylinder of radius and height, centred on pos.</summary>
@@ -136,7 +157,7 @@ namespace Snow
       var go = MeshObject("cyl", CylinderMesh(), Mat(hex, 0.3f), parent);
       go.transform.localPosition = pos;
       go.transform.localScale = new Vector3(radius * 2f, h, radius * 2f);
-      return go;
+      return AutoShadow(go, new Vector3(radius * 2f, h, radius * 2f));
     }
 
     /// <summary>Cone of radius and height, base centred on pos.</summary>
@@ -163,7 +184,7 @@ namespace Snow
       var go = MeshObject("cone", m, Mat(hex, 0.3f), parent);
       go.transform.localPosition = pos;
       go.transform.localScale = new Vector3(radius * 2f, h, radius * 2f);
-      return go;
+      return AutoShadow(go, new Vector3(radius * 2f, h, radius * 2f));
     }
 
     /// <summary>A text sign: a rounded backing board with 3D text on its front (+z).</summary>
