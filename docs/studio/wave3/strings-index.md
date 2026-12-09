@@ -1,6 +1,6 @@
 # Strings index (M1-05, writer)
 
-File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 840 ids. Beat numbers are GAME_PLAN §4.3.
+File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 797 ids. Beat numbers are GAME_PLAN §4.3.
 
 ## Placeholders
 - `{name}`, `{name2}`, `{product}`, `{place}`, `{tier}`, `{action}`: plain text the caller passes in, usually from a `name.*`, `product.<snake_id>`, `place.*`, `tier.*` or `action.*` id.
@@ -80,8 +80,8 @@ File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` ma
 | `hint.*` | one-time hints | various |
 | `product.<snake_id>`, `customer.*`, `weapon.*`, `gear.*`, `event.<snake_id>` | `nameKey` fields in `products/customers/weapons/events.json` (systems-designer data); display names only. Includes M2+ items (Rock, Fishscale, Glacier, Blue Peak, the 5 M2 regulars, SMG/shotgun/rifle, armor, 8 later events) so every data ref resolves | data defs |
 | `raid.*`, `dealer.*` | RaidText in `Sim/Raids/RaidRules.cs`: `raid.warning` is a Pike text, `raid.squadMoving` a note, `raid.seized/nothing/repelled/abandoned` Scanner texts; `dealer.hired/jailed` texts from the hired dealer. No placeholders (code passes none). Raids are off in M1 | raids, dealer (M2-M4) |
-| `ui.legacy.*`, `ui.stash.*` — **delete at M1-17** | old IMGUI HUD text, verbatim from M1-05-ids-ui.md (`ui.legacy.wanted` reads "COPS!", not "WANTED", per §1.3) | `Game/UI/HudPresenter.cs`, `ViewKit.cs` |
-| `legacy.prompt.*`, `legacy.bench.*`, `legacy.pack.*`, `legacy.dex.*`, `legacy.garage.*`, `legacy.brick.*`, `legacy.stash.*`, `legacy.launder.*`, `legacy.drop.*`, `place.motelBench/garageBench/snowcapMachine` — **delete with M1-03** | legacy loop prompts and notes, verbatim from M1-05-ids-gameplay.md | `Game/World/InteractionSystem.cs`, `WorldView.cs` |
+| `ui.legacy.*` (app, note, pause, phone, jobs, bank dirty/clean/bag/rep, heat, title controls/start), `ui.stash.*`: **delete when no code references them** | old IMGUI HUD text still referenced after 3d89869 (`ui.legacy.wanted` reads "COPS!", per §1.3). Summary, over/won, debt, strikes and Pike rows were removed | `Game/UI/HudPresenter.cs`, `ViewKit.cs` |
+| `legacy.prompt.bench`, `legacy.prompt.drop`, `legacy.bench.*`, `legacy.stash.stored`, `legacy.drop.wants`, `place.motelBench/garageBench/snowcapMachine`: **delete when no code references them** | legacy bench/drop prompts still referenced after 3d89869; brick, garage, launder and hired-Dex ids were removed | `Game/World/*` |
 | `dex.intro`, `dex.payback`, `dex.gate` | conversation titles (the ids `Sim/Story/Opening.cs` uses) | beats 2, 12, 17 |
 | `event.lunch.spotted/coffee`, `event.jackpot.tip/grab`, `event.frisk.nod` | event outcome notes (`StreetEventText`) | §11.1 |
 | `cop.patrol.a`, `cop.dropIt.a`, `note.pikeFiled` | `CopBrain.BarkFor`, aim bark, Pike fee paid (`Known.cs`) | §9 |
