@@ -547,6 +547,45 @@ namespace Snow.Sim.Tests.UI
     }
 
     [Test]
+    public void MenuSetSelAndConfirmSlotId()
+    {
+      var m = new MenuModel();
+      m.SetSlot("slot2", true, "Day 1 · 09:00 · $0");
+      m.OpenSlots(SlotMode.Save); m.Refresh(new MenuContext { Gate = Calm });
+      m.SetSel(99);
+      Assert.That(m.Sel, Is.EqualTo(4), "clamped");
+      m.SetSel(1);
+      Assert.That(m.ConfirmSlotId, Is.Null);
+      m.Select();
+      Assert.That(m.Screen, Is.EqualTo(MenuScreen.Confirm));
+      Assert.That(m.ConfirmSlotId, Is.EqualTo("slot2"));
+    }
+
+    [Test]
+    public void SaleExposesAskStepAndTalkDownCost()
+    {
+      var ui = new UiRouter();
+      Assert.That(ui.Sale.AskStep, Is.EqualTo(0));
+      OpenSale(ui, StreetType.Caller);
+      var t = new StreetTuning();
+      Assert.That(ui.Sale.AskStep, Is.EqualTo(t.AskStep));
+      Assert.That(ui.Sale.TalkDownCost, Is.EqualTo(t.CallerTalkDownCost));
+    }
+
+    [Test]
+    public void SnapshotCarriesTheNoteFeed()
+    {
+      var gs = GameState.NewGame(1, null);
+      var feed = new NoteFeed();
+      feed.Push("note.wanted", NoteKind.Alert);
+      feed.Push("dex.open.01", NoteKind.Gold, "dex");
+      var snap = new HudSnapshotBuilder().Build(gs, default, feed, null);
+      Assert.That(snap.Notes.Count, Is.EqualTo(2));
+      Assert.That(snap.Notes[0].From, Is.EqualTo("dex"));
+      Assert.That(snap.Notes[1].Kind, Is.EqualTo(NoteKind.Alert));
+    }
+
+    [Test]
     public void SnapshotsAreDoubleBuffered()
     {
       var gs = GameState.NewGame(1, null);

@@ -125,6 +125,16 @@ namespace Snow.Sim.UI
     public void OpenSettings() { _stack.Clear(); Tab = 0; Push(MenuScreen.Settings); }
     public void CloseAll() { _stack.Clear(); _items.Clear(); }
 
+    /// <summary>Confirm: the slot the guarded save/load targets, or null.</summary>
+    public string ConfirmSlotId => Screen == MenuScreen.Confirm ? _confirmSlot : null;
+
+    /// <summary>Pointer hover/click: selects a row directly (clamped).</summary>
+    public void SetSel(int index)
+    {
+      if (Screen == MenuScreen.Settings) return;
+      Sel = Clamp(index, 0, _items.Count - 1);
+    }
+
     public void Move(int dy)
     {
       if (Screen == MenuScreen.Settings) return;

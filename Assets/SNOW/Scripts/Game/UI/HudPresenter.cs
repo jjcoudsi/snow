@@ -56,17 +56,24 @@ namespace Snow.Game
     public void ResetRun()
     {
       _notes.Clear(); PhoneOpen = false; _phoneApp = 0; _phoneSel = 0; PhoneRaise = 0; _skipSound = false;
-      Jobs = null; Active = null; Reads.ReadIds.Clear();
+      Jobs = null; Active = null; Reads.ReadIds.Clear(); Feed.Clear();
     }
 
     // ---- notes and events -----------------------------------------------------------------------
 
     public void Note(string msg, Color c) { _notes.Insert(0, new Note { msg = msg, color = c, t = 3.2f }); if (_notes.Count > 3) _notes.RemoveAt(3); }
     public void Note(string msg) { Note(msg, Color.white); }
-    public void NoteId(string id, Color c) { Note(Loc.Get(id), c); }
+    public void NoteId(string id, Color c) { Note(Loc.Get(id), c); Feed.Push(id, KindOf(c)); }
+
+    /// <summary>Id-based notes for the HudSnapshot (UI Toolkit views). Literal-text notes stay IMGUI only.</summary>
+    public readonly NoteFeed Feed = new NoteFeed();
+
+    static NoteKind KindOf(Color c) =>
+      c == Palette.Alert || c == Palette.Bad ? NoteKind.Alert : c == Palette.Good ? NoteKind.Good : c == Palette.Gold ? NoteKind.Gold : NoteKind.Info;
 
     public void TickNotes(float dt)
     {
+      Feed.Tick(dt);
       for (int i = _notes.Count - 1; i >= 0; i--) { _notes[i].t -= dt; if (_notes[i].t <= 0) _notes.RemoveAt(i); }
     }
 
@@ -78,6 +85,7 @@ namespace Snow.Game
       {
         case SimEventKind.Text:
           Note(Loc.Format("ui.legacy.note.text", _args.Clear().Set("name", FromName(e.From))), Shapes.Hex("#ffe36e"));
+          Feed.Push(e.Text, NoteKind.Gold, e.From);
           sfx.Play(e.From == RaidText.FromDealer ? "textDex" : "textOther");
           break;
         case SimEventKind.Note: OnNote(e.Text); break;
@@ -145,6 +153,21 @@ namespace Snow.Game
 
     // ---- jobs and phone -------------------------------------------------------------------------
 
+    bool _routerStop;
+
+    /// <summary>Keeps the views' UiRouter in step with gameplay layers the IMGUI path doesn't mirror: a stop-and-search
+    /// pushes the Search layer (closes the phone) until it ends. Phone and pause are mirrored by HudOwner.</summary>
+    public void TickRouter()
+    {
+      var owner = HudOwner.Current; if (owner == null) return;
+      var router = owner.Router;
+      bool stop = Sim.Police.InStop;
+      if (stop == _routerStop) return;
+      _routerStop = stop;
+      if (stop) { router.StopStarted(); if (PhoneOpen) OpenPhone(false); }
+      else router.StopEnded();
+    }
+
     /// <summary>Builds the job list (pooled) and the compass job once per frame.</summary>
     public void RefreshJobs()
     {
@@ -179,7 +202,7 @@ namespace Snow.Game
         Gate = SaveGate.Check(SaveGateInput.From(gs, false, false, false, true)),
       };
       Reads.Prune(gs.Story.Inbox);
-      _snap.Build(gs, facts, null, Reads);
+      _snap.Build(gs, facts, Feed, Reads);
     }
 
     void OpenPhone(bool open)

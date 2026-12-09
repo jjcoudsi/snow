@@ -36,6 +36,11 @@ namespace Snow.Sim.UI
     public int ProductIndex { get; private set; }
     public IReadOnlyList<string> Products => _products;
 
+    /// <summary>Dollars per A/D step (the deal's tuning; 0 before a deal is open).</summary>
+    public long AskStep => _deal == null ? 0 : _deal.Tuning.AskStep > 0 ? _deal.Tuning.AskStep : 1;
+    /// <summary>The caller talk-down price from the loaded tuning (0 before a deal is open).</summary>
+    public long TalkDownCost => _deal == null ? 0 : _deal.Tuning.CallerTalkDownCost;
+
     public int Patience => _deal == null || Deal == null ? 0 : Math.Max(0, _deal.Tuning.PatienceRounds - Deal.Rounds);
     /// <summary>A sold panel whose cash has not been booked yet: call StreetDeal.Settle, then the panel shows the outcome.</summary>
     public bool ReadyToSettle => Deal != null && Deal.Phase == StreetDealPhase.Sold && !Deal.Settled;
