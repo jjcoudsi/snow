@@ -4,7 +4,8 @@
 // and exposes the commands the controllers call. All game rules run in Sim/**; nothing here decides.
 // Two modes (M1 switch-on): Legacy (today's game: LegacyRun + legacy police) and M1 (M1Run owns the
 // clock, police, cop brains, combat, Dex, orders and the street; the legacy objects stay as inert views).
-// The mode is picked at NewGame from SimHost.NextMode (dev panel toggle); default Legacy.
+// The mode is picked at NewGame from SimHost.NextMode; default M1. Legacy stays reachable from the dev
+// toggle (DevPanel / SNOW menu "Toggle Rules") until it is deleted.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -21,7 +22,7 @@ namespace Snow.Game
   public sealed class SimHost
   {
     /// <summary>Mode for the next NewGame (dev panel toggles it; the run restarts to apply).</summary>
-    public static SimMode NextMode = SimMode.Legacy;
+    public static SimMode NextMode = SimMode.M1;
     /// <summary>This run's mode.</summary>
     public SimMode Mode { get; private set; }
     /// <summary>The M1 orchestrator (M1 mode only, else null).</summary>
