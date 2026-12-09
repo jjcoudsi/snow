@@ -1,6 +1,6 @@
 # Strings index (M1-05, writer)
 
-File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 865 ids. Beat numbers are GAME_PLAN §4.3.
+File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 840 ids. Beat numbers are GAME_PLAN §4.3.
 
 ## Placeholders
 - `{name}`, `{name2}`, `{product}`, `{place}`, `{tier}`, `{action}`: plain text the caller passes in, usually from a `name.*`, `product.<snake_id>`, `place.*`, `tier.*` or `action.*` id.
@@ -80,7 +80,6 @@ File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` ma
 | `hint.*` | one-time hints | various |
 | `product.<snake_id>`, `customer.*`, `weapon.*`, `gear.*`, `event.<snake_id>` | `nameKey` fields in `products/customers/weapons/events.json` (systems-designer data); display names only. Includes M2+ items (Rock, Fishscale, Glacier, Blue Peak, the 5 M2 regulars, SMG/shotgun/rifle, armor, 8 later events) so every data ref resolves | data defs |
 | `raid.*`, `dealer.*` | RaidText in `Sim/Raids/RaidRules.cs`: `raid.warning` is a Pike text, `raid.squadMoving` a note, `raid.seized/nothing/repelled/abandoned` Scanner texts; `dealer.hired/jailed` texts from the hired dealer. No placeholders (code passes none). Raids are off in M1 | raids, dealer (M2-M4) |
-| `legacy.*` — **delete with M1-03** | today's game text, copied verbatim from `Sim/Story/LegacyText.cs` for `LegacyRun` and `JobBoard` (Vince debt texts, Tess texts, end-of-run screens, legacy jobs). Args match the code: `{stash}` untyped id, `{cash:money}`, `{total:money}` | legacy run (W2-08) |
 | `ui.legacy.*`, `ui.stash.*` — **delete at M1-17** | old IMGUI HUD text, verbatim from M1-05-ids-ui.md (`ui.legacy.wanted` reads "COPS!", not "WANTED", per §1.3) | `Game/UI/HudPresenter.cs`, `ViewKit.cs` |
 | `legacy.prompt.*`, `legacy.bench.*`, `legacy.pack.*`, `legacy.dex.*`, `legacy.garage.*`, `legacy.brick.*`, `legacy.stash.*`, `legacy.launder.*`, `legacy.drop.*`, `place.motelBench/garageBench/snowcapMachine` — **delete with M1-03** | legacy loop prompts and notes, verbatim from M1-05-ids-gameplay.md | `Game/World/InteractionSystem.cs`, `WorldView.cs` |
 | `dex.intro`, `dex.payback`, `dex.gate` | conversation titles (the ids `Sim/Story/Opening.cs` uses) | beats 2, 12, 17 |
@@ -88,7 +87,7 @@ File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` ma
 | `cop.patrol.a`, `cop.dropIt.a`, `note.pikeFiled` | `CopBrain.BarkFor`, aim bark, Pike fee paid (`Known.cs`) | §9 |
 | `cap.*` | sound captions (M1-19-captions.md); `cap.stars.up/down` use a `{count}` star plural | captions line |
 | `input.action.<Name>` | rebinding labels, one per `SettingsRules.RebindableActions` (K keys + Fire, Aim) | settings bindings page |
-| `ui.settings.degrees`, `world.sign.staff` | FOV value; Lefty's STAFF plate (`SnowArt.cs`) | settings, world |
+| `ui.settings.degrees`, `world.sign.staff`, `world.prompt.pickup` | FOV value; pick-up prompt; Lefty's STAFF plate (`SnowArt.cs`) | settings, world |
 | `ui.load.unreadable`, `ui.title.continue` | unity-specialist: save could not be read; title-screen continue prompt (key glyph first, like other prompts) | main menu, load |
 | `marco.closed`, `scanner.raid.empty` | **reserved**, kept from old code; Marco is M2, raids are off in M1 | — |
 
