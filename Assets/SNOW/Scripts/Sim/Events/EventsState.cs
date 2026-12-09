@@ -42,6 +42,12 @@ namespace Snow.Sim.Events
     /// <summary>The live event was forced at the quiet limit (not rolled).</summary>
     public bool LiveForced;
 
+    /// <summary>An event that ended while the player was blocked: its end line is shown once they are free.</summary>
+    public string PendingEndId = "";
+    public string PendingEndKey = "";
+    /// <summary>(int)EventEnd of the queued end.</summary>
+    public int PendingEndHow;
+
     public List<EventStamp> LastFired = new List<EventStamp>();
 
     // counters (dev panel and pacing reports)

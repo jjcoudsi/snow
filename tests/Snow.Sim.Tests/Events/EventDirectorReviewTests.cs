@@ -351,15 +351,18 @@ namespace Snow.Sim.Tests.Events
     public void BuilderHarness_MoreSeeds()
     {
       var cat = EventDirectorTests.RealCatalog();
-      long good = 0, total = 0; double worst = 1; int below = 0; const int Runs = 1000;
+      // Metric D (the M1-22 bar, GAME_PLAN 11.1): blocked minutes left out, chase time counts as activity.
+      long good = 0, total = 0, raw = 0, rawTotal = 0; double worst = 1; int below = 0; const int Runs = 1000;
       for (int k = 0; k < Runs; k++)
       {
         var r = PacingHarness.Run(cat, 0xC0FFEEUL + (ulong)k * 31337UL, RunSec);
-        good += r.GoodMinutes; total += r.Minutes;
-        double share = r.GoodMinutes / (double)r.Minutes;
+        good += r.GoodMinutesD; total += r.MinutesD;
+        raw += r.GoodMinutes; rawTotal += r.Minutes;
+        double share = r.MinutesD == 0 ? 1 : r.GoodMinutesD / (double)r.MinutesD;
         worst = Math.Min(worst, share); if (share < 0.95) below++;
       }
-      TestContext.WriteLine($"builder model, {Runs} fresh seeds: good minutes {good / (double)total:P2}, worst run {worst:P1}, runs <95% {below}");
+      TestContext.WriteLine($"builder model, {Runs} fresh seeds: metric D {good / (double)total:P2} ({total / (double)rawTotal:P0} of minutes unblocked), " +
+                            $"worst run {worst:P1}, runs <95% {below}; raw {raw / (double)rawTotal:P2}");
       Assert.That(good / (double)total, Is.GreaterThanOrEqualTo(0.95));
     }
 

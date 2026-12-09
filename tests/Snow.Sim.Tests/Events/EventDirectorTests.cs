@@ -189,6 +189,45 @@ namespace Snow.Sim.Tests.Events
     }
 
     [Test]
+    public void NoBarksOrEndNotesWhileBlocked_EndQueuedUntilFree_NoStartsOnABlockedTick()
+    {
+      var cat = RealCatalog();
+      var d = new EventDirector(cat);
+      var q = new EventQueue();
+      var drained = new List<SimEvent>();
+
+      // a blocked tick at the quiet limit starts nothing
+      var s = new EventsState();
+      d.NoteBeat(s, 400);
+      var c = Ctx(530); c.Blocked = true;
+      Assert.That(d.Tick(s, c, new SimRandom(1).Events, q), Is.Null);
+      Assert.That(s.HasLive, Is.False);
+
+      // live lunch (has barks): blocked through the bark time and the end -> nothing pushed
+      s = new EventsState { Started = true, LastBeatAt = 600, LiveId = StreetEventIds.LunchBreak, LiveStartedAt = 600, LiveEndsAt = 675 };
+      q.Clear();
+      for (double t = 600; t <= 680; t += 0.05) { c = Ctx(t); c.Blocked = true; d.Tick(s, c, new SimRandom(2).Events, q); }
+      Assert.That(s.HasLive, Is.False);
+      q.Drain(drained);
+      Assert.That(drained.Where(e => e.Kind == SimEventKind.Note || e.Kind == SimEventKind.Sound), Is.Empty);
+      Assert.That(s.PendingEndId, Is.EqualTo(StreetEventIds.LunchBreak));
+      // first free tick delivers the queued end line once
+      d.Tick(s, Ctx(681), new SimRandom(2).Events, q);
+      d.Tick(s, Ctx(681.05), new SimRandom(2).Events, q);
+      q.Drain(drained = new List<SimEvent>());
+      Assert.That(drained.Count(e => e.Kind == SimEventKind.Note && e.Text == cat.Find(StreetEventIds.LunchBreak).EndKey), Is.EqualTo(1));
+
+      // blocked past the bark time, then free: the bark comes once the player is free
+      s = new EventsState { Started = true, LastBeatAt = 600, LiveId = StreetEventIds.LunchBreak, LiveStartedAt = 600, LiveEndsAt = 675 };
+      for (double t = 600; t <= 650; t += 0.05) { c = Ctx(t); c.Blocked = true; d.Tick(s, c, new SimRandom(2).Events, q); }
+      q.Drain(drained = new List<SimEvent>());
+      Assert.That(drained, Is.Empty);
+      d.Tick(s, Ctx(650.05), new SimRandom(2).Events, q);
+      q.Drain(drained);
+      Assert.That(drained.Any(e => e.Kind == SimEventKind.Note && cat.Find(StreetEventIds.LunchBreak).BarkKeys.Contains(e.Text)), Is.True);
+    }
+
+    [Test]
     public void EventRulesApplyDataNumbers()
     {
       var cat = RealCatalog();
@@ -257,10 +296,10 @@ namespace Snow.Sim.Tests.Events
     // ---- the M1-22 done bar -------------------------------------------------------------------------
 
     [Test]
-    public void NoGapOver120sIn95PercentOfMinutes_ManySeeds()
+    public void NoGapOver120sIn95PercentOfUnblockedMinutes_ManySeeds()
     {
       var cat = RealCatalog();
-      long good = 0, total = 0, fired = 0, forced = 0, starved = 0;
+      long good = 0, total = 0, goodD = 0, totalD = 0, fired = 0, forced = 0, starved = 0;
       double worstRun = 1;
       double maxGap = 0;
       const int Runs = 300;
@@ -268,14 +307,15 @@ namespace Snow.Sim.Tests.Events
       {
         var r = PacingHarness.Run(cat, seed * 7919UL, 1800);
         good += r.GoodMinutes; total += r.Minutes;
+        goodD += r.GoodMinutesD; totalD += r.MinutesD;
         fired += r.State.Fired; forced += r.State.Forced; starved += r.State.Starved;
         worstRun = Math.Min(worstRun, r.GoodMinutes / (double)r.Minutes);
         maxGap = Math.Max(maxGap, r.MaxGap);
       }
-      double share = good / (double)total;
-      TestContext.WriteLine($"pacing: {Runs} runs x 30 min, good minutes {share:P2} ({good}/{total}), worst run {worstRun:P1}, " +
+      double share = good / (double)total, shareD = goodD / (double)totalD;
+      TestContext.WriteLine($"pacing: {Runs} runs x 30 min, metric D {shareD:P2} ({goodD}/{totalD} unblocked minutes); raw {share:P2}, worst run {worstRun:P1}, " +
                             $"longest gap {maxGap:F1}s, director events {fired} ({forced} forced, {starved} starved checks)");
-      Assert.That(share, Is.GreaterThanOrEqualTo(0.95));
+      Assert.That(shareD, Is.GreaterThanOrEqualTo(0.95));
     }
 
     [Test]
@@ -300,6 +340,8 @@ namespace Snow.Sim.Tests.Events
     internal sealed class Result
     {
       public int Minutes, GoodMinutes;
+      /// <summary>Metric D (the M1-22 bar): minutes with any blocked tick left out; chase time counts as activity.</summary>
+      public int MinutesD, GoodMinutesD;
       public double MaxGap;
       public EventsState State;
       public List<string> Log = new List<string>();
@@ -350,7 +392,8 @@ namespace Snow.Sim.Tests.Events
       int ticks = (int)Math.Round(seconds / Dt);
       int snapTick = snapshotAt >= 0 ? (int)Math.Round(snapshotAt / Dt) : -1;
       int ticksPerMin = (int)Math.Round(60 / Dt);
-      bool minuteBad = false;
+      bool minuteBad = false, badD = false, blockedInMinute = false;
+      double lastD = s.LastBeatAt;
 
       for (int i = startTick; i < ticks; i++)
       {
@@ -371,11 +414,15 @@ namespace Snow.Sim.Tests.Events
         double gap = t - s.LastBeatAt;
         if (gap > r.MaxGap) r.MaxGap = gap;
         if (gap > Limit) minuteBad = true;
+        lastD = Math.Max(lastD, ctx.Stars > 0 ? t : s.LastBeatAt);
+        if (t - lastD > Limit) badD = true;
+        if (ctx.Blocked) blockedInMinute = true;
         if ((i + 1) % ticksPerMin == 0)
         {
           r.Minutes++;
           if (!minuteBad) r.GoodMinutes++;
-          minuteBad = false;
+          if (!blockedInMinute) { r.MinutesD++; if (!badD) r.GoodMinutesD++; }
+          minuteBad = badD = blockedInMinute = false;
         }
       }
       return r;

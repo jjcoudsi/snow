@@ -112,6 +112,8 @@ namespace Snow.Sim.Events
       double now = ctx.PlaySec;
       if (!s.Started) { s.Started = true; s.LastBeatAt = now; s.NextRollAt = 0; }
 
+      if (!ctx.Blocked && !string.IsNullOrEmpty(s.PendingEndId)) FlushPendingEnd(s, now, events);
+
       if (s.HasLive)
       {
         TickLive(s, ctx, rng, events);
@@ -157,9 +159,12 @@ namespace Snow.Sim.Events
       StreetEventDef def = _cat.Find(s.LiveId);
       double now = ctx.PlaySec;
       if (def == null) { ClearLive(s, now); return; }
-      if (def.NeedMaxStars >= 0 && ctx.Stars > def.NeedMaxStars) { End(s, EventEnd.Interrupted, now, events); return; }
-      if (now + Eps >= s.LiveEndsAt) { End(s, EventEnd.Expired, now, events); return; }
-      if (!s.LiveBarked && def.BarkKeys.Length > 0 && now + Eps >= s.LiveStartedAt + def.DurationSec * 0.5)
+      // Blocked (menu, bench, sleep, caught): the end line is queued until the player is free, and the
+      // bark waits too (dropped if the event ends first).
+      bool blocked = ctx.Blocked;
+      if (def.NeedMaxStars >= 0 && ctx.Stars > def.NeedMaxStars) { EndOrDrop(s, EventEnd.Interrupted, now, events, blocked); return; }
+      if (now + Eps >= s.LiveEndsAt) { EndOrDrop(s, EventEnd.Expired, now, events, blocked); return; }
+      if (!blocked && !s.LiveBarked && def.BarkKeys.Length > 0 && now + Eps >= s.LiveStartedAt + def.DurationSec * 0.5)
       {
         s.LiveBarked = true;
         string bark = def.BarkKeys[def.BarkKeys.Length == 1 ? 0 : rng.NextInt(def.BarkKeys.Length)];
@@ -270,6 +275,31 @@ namespace Snow.Sim.Events
       s.LastReason = "ended " + s.LiveId + " (" + how + ")"; // loc-ok: dev log only
       ClearLive(s, playSec);
       NoteBeat(s, playSec);
+    }
+
+    void EndOrDrop(EventsState s, EventEnd how, double now, EventQueue events, bool blocked)
+    {
+      if (!blocked) { End(s, how, now, events); return; }
+      // Queued: the event ends now; its end line (and the beat) wait until the player is free.
+      StreetEventDef def = _cat.Find(s.LiveId);
+      s.PendingEndId = s.LiveId;
+      s.PendingEndKey = def?.EndKey ?? "";
+      s.PendingEndHow = (int)how;
+      s.LastReason = "queued end " + s.LiveId + " (" + how + ", blocked)"; // loc-ok: dev log only
+      ClearLive(s, now);
+    }
+
+    void FlushPendingEnd(EventsState s, double now, EventQueue events)
+    {
+      if (events != null)
+      {
+        if (!string.IsNullOrEmpty(s.PendingEndKey)) events.Push(SimEvent.Note(_player, s.PendingEndKey));
+        events.Push(new SimEvent(SimEventKind.Sound, _player, cue: CueEnd + s.PendingEndId, value: s.PendingEndHow));
+      }
+      s.PendingEndId = "";
+      s.PendingEndKey = "";
+      s.PendingEndHow = 0;
+      NoteBeat(s, now);
     }
 
     static void ClearLive(EventsState s, double now)
