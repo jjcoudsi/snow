@@ -4,6 +4,10 @@
 // player jogs in straight lines (6 m/s, sprint 7.5 m/s when fleeing); cops follow their intents; a cop has a
 // clear line to the player within 30 m (no walls). Cops spawn when M1Run reports missing patrols or backup.
 // The bot only deals with no cop within 25 m, complies with stops, runs from stars, sleeps at 20:00.
+// Styles (M1-24): Default (the above), Cautious (40 m cop gap, mix 2, fair asks, safe zones, big pistol
+// buffer), Greedy (15 m gap, mix 4, high asks, Depot Flats, sells to 02:00), Fighter (pistol early and shown,
+// chases robbers, punches/shoots cops that close in). A soft lock (no product, no bag affordable, no front
+// and nothing to pay down, while Dex is open) held for 60 s of play is recorded in the report.
 using System;
 using System.Collections.Generic;
 using Snow.Sim.Customers;
@@ -13,8 +17,19 @@ using Snow.Sim.Story;
 
 namespace Snow.Sim.Runner
 {
+  public enum M1Style { Default, Cautious, Greedy, Fighter }
+
   public sealed class M1BotReport
   {
+    public M1Style Style;
+    public int Robbed, RobbedPacks, Recovered, KnockedOut, CopsHit;
+    public double DexRepaidSec = -1, PistolSec = -1, SoftLockSec = -1;
+    public bool RepaidOnTime;
+    public int MercyFronts;
+    public string SoftLock;
+    /// <summary>Net worth (dirty + clean + product at wholesale) every 5 real minutes, index 0 = minute 0.</summary>
+    public readonly List<long> NetWorth = new List<long>();
+    public readonly List<long> DirtyAt = new List<long>();
     public ulong Seed;
     public bool ReachedGate;
     public double GateSec = -1, FirstSaleSec = -1;
@@ -28,7 +43,8 @@ namespace Snow.Sim.Runner
     public override string ToString() =>
       $"seed {Seed}: {(ReachedGate ? "GATE" : "no gate")} at {(ReachedGate ? GateSec : PlaySec) / 60:0.0} min, day {Day}, " +
       $"first sale {FirstSaleSec:0}s, sales {StreetSales}, deliveries {Deliveries}, caught {Caught}, busted {Busted}, " +
-      $"passed out {PassedOut}, chases {StarEpisodes}, ${Dirty} dirty / ${Clean} clean{(Stuck != null ? ", last goal " + Stuck : "")}";
+      $"passed out {PassedOut}, chases {StarEpisodes}, robbed {Robbed}, KO {KnockedOut}, ${Dirty} dirty / ${Clean} clean" +
+      $"{(Stuck != null ? ", last goal " + Stuck : "")}{(SoftLock != null ? ", SOFT LOCK " + SoftLock : "")}";
   }
 
   public sealed class M1Bot
@@ -52,13 +68,34 @@ namespace Snow.Sim.Runner
     V3? _fleeTo;
     string _goal;
 
-    public M1Bot(GameDefs defs, ulong seed)
+    public readonly M1Style Style;
+    /// <summary>Keep playing after the gate until the cap (money curve at fixed minutes).</summary>
+    public bool PastGate;
+    /// <summary>Headless street cadence: false = one walk-up every 6 s anywhere (the original bot); true = a
+    /// walk-up every 10 s in busy zones, 18 s in plain zones, 25 s in the risky zone, plus 3 s per sale panel
+    /// (assumed from GAME_PLAN 8.1 buyer density; not data).</summary>
+    public bool RealCadence;
+    readonly double _safeDealM, _askOpen, _askNext;
+    readonly int _streetMix;
+    readonly string[] _zones;
+    readonly long _pistolBuffer;
+    double _lockSince = -1, _lastFight;
+
+    public M1Bot(GameDefs defs, ulong seed, M1Style style = M1Style.Default)
     {
+      Style = style;
+      switch (style)
+      {
+        case M1Style.Cautious: _safeDealM = 40; _askOpen = 1.00; _askNext = 0.92; _streetMix = 2; _pistolBuffer = 300; _zones = new[] { "sunrise_row", "fountain_square", "boardwalk" }; break;
+        case M1Style.Greedy: _safeDealM = 15; _askOpen = 1.15; _askNext = 1.00; _streetMix = 4; _pistolBuffer = 50; _zones = new[] { "boardwalk", "depot_flats", "fountain_square", "sunrise_row" }; break;
+        case M1Style.Fighter: _safeDealM = 25; _askOpen = 1.05; _askNext = 0.95; _streetMix = 3; _pistolBuffer = 0; _zones = new[] { "boardwalk", "depot_flats", "fountain_square", "sunrise_row" }; break;
+        default: _safeDealM = SafeDealM; _askOpen = 1.05; _askNext = 0.95; _streetMix = 3; _pistolBuffer = 150; _zones = Zones; break;
+      }
       Game = M1Run.NewGame(seed, defs);
       _nav = new SidewalkCopNav(SidewalkGraph.BuildTown());
       Run = new M1Run(Game, defs, _nav);
       _rng = new Pcg32(seed, 977);
-      _rep = new M1BotReport { Seed = seed };
+      _rep = new M1BotReport { Seed = seed, Style = style };
       for (int i = 0; i < _rep.BeatSec.Length; i++) _rep.BeatSec[i] = -1;
       _pos = At(Motel);
     }
@@ -74,9 +111,14 @@ namespace Snow.Sim.Runner
       Collect();
       int ticks = (int)(maxRealSec * Game.Clock.TickHz);
       int every = Math.Max(1, (int)(TraceEverySec * Game.Clock.TickHz));
-      for (int i = 0; i < ticks && !Run.StageTwoReached; i++)
+      int sampleEvery = (int)(300 * Game.Clock.TickHz);
+      for (int i = 0; i < ticks && (PastGate || !Run.StageTwoReached); i++)
       {
+        if (i % sampleEvery == 0) Sample();
         Step();
+        if (_rep.DexRepaidSec < 0 && Run.Dex.State.FirstFrontRepaid) { _rep.DexRepaidSec = Run.PlaySec; _rep.RepaidOnTime = Run.Dex.State.RepaidOnTime; }
+        if (_rep.PistolSec < 0 && Run.Player.Pistol.Owned) _rep.PistolSec = Run.PlaySec;
+        if (i % (int)Game.Clock.TickHz == 0) CheckSoftLock();
         if (Trace != null && i % every == 0) Trace(TraceLine());
       }
       PlayerState p = Run.Player;
@@ -84,8 +126,40 @@ namespace Snow.Sim.Runner
       _rep.PlaySec = Run.PlaySec;
       _rep.Day = Game.Clock.Day;
       _rep.Dirty = p.Wallet.Dirty; _rep.Clean = p.Wallet.Clean;
+      if (PastGate && ticks % sampleEvery == 0) Sample();
       if (!_rep.ReachedGate) _rep.Stuck = _goal;
+      _rep.MercyFronts = Run.Dex.State.MercyCount;
       return _rep;
+    }
+
+    long NetWorth() => Run.Dex.MercyNetWorth(Run.Wallet.State, Run.Bag.State, Game.World.Stashes) + Run.Wallet.Clean;
+
+    void Sample() { _rep.NetWorth.Add(NetWorth()); _rep.DirtyAt.Add(Run.Wallet.Dirty); }
+
+    /// <summary>No product anywhere, no bag affordable, no mercy front (other than once-a-day), nothing to pay
+    /// down, while Dex is open and the player is free. Held for 60 s of play = soft lock.</summary>
+    void CheckSoftLock()
+    {
+      GameClock c = Game.Clock;
+      Dex dx = Run.Dex;
+      bool locked = false; string why = null;
+      if (dx.State.FrontGiven && dx.IsAvailable(c) && Run.PoliceState.StarLevel == 0 && !Run.HoldsProduct)
+      {
+        long dirty = Run.Wallet.Dirty;
+        bool canBuy = false;
+        foreach (string pid in new[] { StreetCut, "beach_powder" })
+        {
+          ProductEconomy pe = Run.Econ.Product(pid);
+          if (pe != null && pe.CanBuyBag && dx.ShopOpen && dirty >= pe.BagCost) canBuy = true;
+        }
+        DexResult m = dx.MercyEligibility(Run.Wallet.State, Run.Bag.State, Game.World.Stashes, c.TotalSeconds);
+        bool canPay = dx.State.Owed > 0 && dirty > 0;
+        if (!canBuy && m != DexResult.Ok && m != DexResult.LimitToday && !canPay)
+        { locked = true; why = $"day {c.Day} {c.MinuteOfDay / 60:00}:{c.MinuteOfDay % 60:00} dirty {dirty} clean {Run.Wallet.Clean} owed {dx.State.Owed} shop {dx.ShopOpen} mercy {m}"; }
+      }
+      if (!locked) { _lockSince = -1; return; }
+      if (_lockSince < 0) _lockSince = Run.PlaySec;
+      if (_rep.SoftLock == null && Run.PlaySec - _lockSince >= 60) { _rep.SoftLock = why; _rep.SoftLockSec = _lockSince; }
     }
 
     string TraceLine()
@@ -128,7 +202,8 @@ namespace Snow.Sim.Runner
           Crouched = _hiding,
           DoorHideUnseen = _hiding,
         },
-        ZoneId = Zones[_zone],
+        ZoneId = _zones[_zone],
+        PistolVisible = Style == M1Style.Fighter && Run.Player.Pistol.Owned,
         PackHeld = _goal == "pack" && Near(Motel),
         PlayerSpeedMps = speed,
         Indoors = false,
@@ -138,7 +213,7 @@ namespace Snow.Sim.Runner
       M1TickResult r = Run.Tick(input, _events);
       if (r.SpawnBackup) Run.AddCop(_nextCopId++, r.BackupPos, true);
       for (int k = 0; k < r.PatrolsMissing; k++) Run.AddCop(_nextCopId++, SpawnFar(), false);
-      if (r.Caught) { if (r.CaughtResult.Kind == CaughtKind.Busted) _rep.Busted++; else _rep.Caught++; _pos = At(r.CaughtResult.WakeAt ?? Motel); }
+      if (r.Caught) { if (r.CaughtResult.Kind == CaughtKind.Busted) _rep.Busted++; else if (r.CaughtResult.Kind == CaughtKind.KnockedOut) _rep.KnockedOut++; else _rep.Caught++; _pos = At(r.CaughtResult.WakeAt ?? Motel); }
       if (r.PassedOut) { _rep.PassedOut++; _pos = At(Motel); }
       Collect();
     }
@@ -156,6 +231,7 @@ namespace Snow.Sim.Runner
           if (e.Value == (int)Beat.FirstSale) _rep.FirstSaleSec = Run.PlaySec;
           if (e.Value == (int)Beat.StageGate) _rep.GateSec = Run.PlaySec;
         }
+        if (e.Kind == SimEventKind.Note && e.Text == "note.robbed") { _rep.Robbed++; _rep.RobbedPacks += e.Value; }
         if (e.Kind == SimEventKind.StarsChanged && e.Value > 0 && Run.PoliceState.StarLevel == e.Value && e.Value == 1) _rep.StarEpisodes++;
       }
     }
@@ -170,6 +246,7 @@ namespace Snow.Sim.Runner
       if (ps.InStop) { _goal = "comply"; return false; }
       if (ps.StarLevel > 0) return Flee(out target);
       _fleeTo = null; _hiding = false;
+      if (Avoid(out target)) return true;
       Opening o = Run.Opening;
       if (!o.Fired(Beat.OpeningTexts)) { _goal = "wake"; return false; }
       if (!o.Fired(Beat.DexFront))
@@ -193,7 +270,8 @@ namespace Snow.Sim.Runner
       int minute = clock.MinuteOfDay;
 
       // Night: bed at 20:00 (the bed saves; orders keep till morning).
-      if (Run.Day.CanSleep(clock) && Run.Deal == null)
+      bool greedyAwake = Style == M1Style.Greedy && (minute >= 20 * 60 || minute < 2 * 60) && Run.Bag.CarryingProduct;
+      if (Run.Day.CanSleep(clock) && Run.Deal == null && !greedyAwake)
       {
         _goal = "sleep";
         if (!Near(Motel)) return Go(Motel, out target);
@@ -207,7 +285,15 @@ namespace Snow.Sim.Runner
         Run.PayDex(dex.Owed, _events, out _);
         return false;
       }
-      if (dex.FirstFrontRepaid && !Run.Player.Pistol.Owned && o.Fired(Beat.SchedulingSqueeze) && w.Dirty >= Run.CombatRules.PistolPrice + 150)
+      // Late and empty-handed: pay down what we have so the mercy front opens again (no softlock by the bot).
+      if (dex.Owed > 0 && w.Dirty > 0 && !Run.Dex.ShopOpen && !Run.HoldsProduct && Run.Dex.IsAvailable(clock))
+      {
+        _goal = "pay down";
+        if (!Near(DexSpot)) return Go(DexSpot, out target);
+        Run.PayDex(Math.Min(w.Dirty, dex.Owed), _events, out _);
+        return false;
+      }
+      if (dex.FirstFrontRepaid && !Run.Player.Pistol.Owned && (o.Fired(Beat.SchedulingSqueeze) || Style == M1Style.Fighter || Style == M1Style.Greedy) && w.Dirty >= Run.CombatRules.PistolPrice + _pistolBuffer)
       {
         _goal = "pistol";
         if (!Near(Lefty)) return Go(Lefty, out target);
@@ -231,7 +317,7 @@ namespace Snow.Sim.Runner
       _streetProduct = SpareProduct();
       if (_streetProduct != null) return Street(out target);
       int reserved = Reserved(StreetCut);
-      return Stock(StreetCut, 3, Math.Max(reserved + 2, 3), out target);
+      return Stock(StreetCut, _streetMix, Math.Max(reserved + 2, 3), out target);
     }
 
     const string StreetCut = "street_cut";
@@ -268,7 +354,7 @@ namespace Snow.Sim.Runner
         if (r.Ok) _rep.Deliveries++;
         return false;
       }
-      return Stock(od.ProductId, Math.Max(od.MinMix, 2), od.Packs, out target);
+      return Stock(od.ProductId, Math.Max(od.MinMix, Math.Min(_streetMix, 3)), od.Packs, out target);
     }
 
     /// <summary>Makes <paramref name="packs"/> packs of a product at a mix: pack from cans, or buy a bag.</summary>
@@ -298,7 +384,7 @@ namespace Snow.Sim.Runner
       foreach (CanStack cs in Run.Bag.State.LooseCans)
       {
         if (cs.Count < 1 || Run.Bag.PackRoom <= 0) continue;
-        int m = Math.Min(3, cs.Count);
+        int m = Math.Min(_streetMix, cs.Count);
         _goal = "pack";
         if (!Near(Motel)) return Go(Motel, out target);
         Run.Player.PackProduct = cs.ProductId;
@@ -321,27 +407,54 @@ namespace Snow.Sim.Runner
     bool Street(out V3 target)
     {
       _goal = "street";
-      string zone = Zones[_zone];
+      string zone = _zones[_zone];
       if (!Near("zone:" + zone)) return Go("zone:" + zone, out target);
       target = _pos;
       if (Run.Deal == null)
       {
-        if (Run.PlaySec < _nextApproachAt || NearestCop() < SafeDealM) return false;
-        _nextApproachAt = Run.PlaySec + 6;
+        if (Run.PlaySec < _nextApproachAt || NearestCop() < _safeDealM) return false;
+        _nextApproachAt = Run.PlaySec + ApproachGap(zone);
         PackItem pack = LowestPack(_streetProduct ?? StreetCut);
         if (!pack.IsProduct) return false;
         StreetCustomer c = Run.Approach(zone, _events);
         Run.OpenDeal(c, pack, zone, _pos, _events);
-        if (Run.Deal == null) return false;
-        long ask = (long)(Run.Deal.P0 * 1.05);
+        if (Run.Deal == null) { if (c.Type == StreetType.Robber) ChaseRobber(pack); return false; }
+        long ask = (long)(Run.Deal.P0 * _askOpen);
         AfterAsk(Run.Ask(ask, _events));
         return false;
       }
       StreetDealState d = Run.Deal;
       if (d.Phase == StreetDealPhase.Countered) { if (Run.AcceptCounter(_events)) Sold(); }
       else if (d.Phase == StreetDealPhase.Dialing) Run.TalkDown();
-      else if (d.Phase == StreetDealPhase.Open) AfterAsk(Run.Ask((long)(d.P0 * 0.95), _events));
+      else if (d.Phase == StreetDealPhase.Open) AfterAsk(Run.Ask((long)(d.P0 * _askNext), _events));
       return false;
+    }
+
+    double ApproachGap(string zone)
+    {
+      if (!RealCadence) return 6;
+      double gap = zone == "fountain_square" || zone == "boardwalk" ? 10 : zone == "depot_flats" ? 25 : 18;
+      return gap + 3;
+    }
+
+    /// <summary>Cautious: carrying product with a cop inside 14 m, step straight away from him.</summary>
+    bool Avoid(out V3 target)
+    {
+      target = _pos;
+      if (Style != M1Style.Cautious || !Run.Bag.CarryingProduct || Run.Deal != null) return false;
+      V3 cop = default; float bd = float.MaxValue;
+      foreach (CopRecord c in Run.PoliceState.Cops)
+      {
+        if (c.Mode == CopMode.Down) continue;
+        float d = V3.Distance(c.Pos, _pos);
+        if (d < bd) { bd = d; cop = c.Pos; }
+      }
+      if (bd > 14f) return false;
+      V3 away = _pos - cop;
+      if (away.Length < 1e-3f) away = new V3(1, 0, 0);
+      target = _pos + away * (10f / away.Length);
+      _goal = "avoid";
+      return true;
     }
 
     void AfterAsk(StreetDealPhase ph)
@@ -353,7 +466,40 @@ namespace Snow.Sim.Runner
     void Sold()
     {
       _rep.StreetSales++;
-      if (++_zoneSales >= 4) { _zoneSales = 0; _zone = (_zone + 1) % Zones.Length; } // spread saturation
+      if (++_zoneSales >= 4) { _zoneSales = 0; _zone = (_zone + 1) % _zones.Length; } // spread saturation
+    }
+
+    /// <summary>Fighter: run the robber down (sprint 7.5 vs 4.5 m/s, three punches) and take the pack back.
+    /// A cop within sight sees a civilian punched (crime). Costs ~8 s before the next approach.</summary>
+    void ChaseRobber(PackItem pack)
+    {
+      if (Style != M1Style.Fighter) return;
+      _nextApproachAt = Run.PlaySec + 8;
+      if (NearestCop() <= SightM) Run.Police.ReportCrime(Run.PoliceState, CrimeKind.PunchCivilian, new PolicePlayerInput { Pos = _pos, HasProduct = Run.Bag.CarryingProduct }, _events);
+      if (Run.Bag.TryAdd(pack)) _rep.Recovered++;
+    }
+
+    /// <summary>Fighter under stars: punch a cop within 2 m (fist rate), shoot one within 20 m at 2+ stars with
+    /// the pistol (one shot per 0.5 s, half the shots hit).</summary>
+    void Fight()
+    {
+      if (Style != M1Style.Fighter || Run.PlaySec - _lastFight < 0.45) return;
+      CopRecord best = null; float bd = float.MaxValue;
+      foreach (CopRecord c in Run.PoliceState.Cops)
+      {
+        if (c.Mode == CopMode.Down) continue;
+        float d = V3.Distance(c.Pos, _pos);
+        if (d < bd) { bd = d; best = c; }
+      }
+      if (best == null) return;
+      bool gun = Run.Player.Pistol.Owned && Run.PoliceState.StarLevel >= 2 && bd <= 20 && Run.PlaySec - _lastFight >= 0.5;
+      if (bd <= 2f || gun)
+      {
+        _lastFight = Run.PlaySec;
+        if (gun && _rng.NextUInt(2) == 0) return; // missed
+        Run.HitTarget(best.Id, gun ? Run.CombatRules.PistolDamage : Run.CombatRules.FistDamage, true, _events);
+        _rep.CopsHit++;
+      }
     }
 
     // ---- world helpers ----------------------------------------------------------------------------
@@ -397,6 +543,7 @@ namespace Snow.Sim.Runner
     {
       _goal = _hiding ? "hide" : "flee";
       Run.CloseDeal(WalkReason.Stars);
+      Fight();
       target = _pos;
       if (_hiding) return false;
       if (_fleeTo == null || V3.Distance(_pos, _fleeTo.Value) <= ReachM)
