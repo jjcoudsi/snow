@@ -29,8 +29,11 @@ namespace Snow.Game
     public void PlaceAtMotel()
     {
       var md = _x.Town.buildings["motel"].door;
-      Pos = md + new Vector3(0, 0, 3); Vel = Vector3.zero; Crouch = 0; Fov = _x.C.fov; SprintBlend = 0; Sprinting = false;
+      var room = _x.View != null ? _x.View.Room7 : null;  // M1: wake in Room 7, facing into the room
+      bool inRoom = _x.Sim.IsM1 && room != null && room.spawn != null;
+      Pos = inRoom ? room.spawn.position : md + new Vector3(0, 0, 3); Vel = Vector3.zero; Crouch = 0; Fov = _x.C.fov; SprintBlend = 0; Sprinting = false;
       _x.Look.Reset();
+      if (inRoom) _x.Look.Yaw = room.spawn.eulerAngles.y;
       _x.Feel.Reset();
       _x.Combat.ResetFeel();
       _cc.enabled = false; _cc.transform.position = Pos; _cc.enabled = true;

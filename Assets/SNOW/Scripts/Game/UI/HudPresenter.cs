@@ -243,7 +243,7 @@ namespace Snow.Game
         var owner = HudOwner.Current;
         PhoneOpen = owner != null && owner.Router.Phone.IsOpen;
         PhoneRaise += ((PhoneOpen ? 1 : 0) - PhoneRaise) * (1f - Mathf.Exp(-12f * dt));
-        if (PhoneOpen || _x.Street.SaleOpen) return;
+        if (PhoneOpen || _x.Ui.Modal) return;
         for (int k = 0; k < 5; k++)
           if (SnowInput.Pressed(DIGITS[k]) && cb.Select(k)) _x.Sfx.Play(k == 0 ? "equipPistol" : k == 1 ? "equipFists" : "click");
         float w = SnowInput.Scroll();

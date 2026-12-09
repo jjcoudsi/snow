@@ -24,9 +24,11 @@ namespace Snow.Game
     string _packStashId;
     readonly LocArgs _args = new LocArgs(4);
 
-    public void Init(GameContext ctx) { _x = ctx; }
+    public void Init(GameContext ctx) { _x = ctx; _m1.Init(ctx); }
 
-    public void ResetRun() { _dropSpots.Clear(); Target = null; Packing = false; }
+    readonly M1Interactions _m1 = new M1Interactions();  // M1 mode: Dex, bed, Pike, laundering (qa N1)
+
+    public void ResetRun() { _dropSpots.Clear(); Target = null; Packing = false; if (_x.Talk != null) _x.Talk.Cancel(); }
 
     SimHost Sim => _x.Sim;
     SnowConfig C => _x.C;
@@ -111,6 +113,7 @@ namespace Snow.Game
     /// <summary>A hash of every value the prompt text for s depends on (no allocation).</summary>
     int PromptKey(Spot s)
     {
+      if (Sim.IsM1 && M1Interactions.Owns(s.kind)) return _m1.PromptKey(s);
       int h = 17;
       switch (s.kind)
       {
@@ -144,6 +147,7 @@ namespace Snow.Game
 
     string BuildPrompt(Spot s)
     {
+      if (Sim.IsM1 && M1Interactions.Owns(s.kind)) return _m1.Prompt(s);
       switch (s.kind)
       {
         case "stash":
@@ -222,6 +226,7 @@ namespace Snow.Game
 
     void Interact(Spot s)
     {
+      if (Sim.IsM1 && M1Interactions.Owns(s.kind)) { _m1.Interact(s); return; }
       var hud = _x.Hud; var sfx = _x.Sfx;
       switch (s.kind)
       {

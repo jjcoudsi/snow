@@ -102,7 +102,7 @@ namespace Snow
     // clicking back into the window (or the editor's Game view) must not also fire
     void OnApplicationFocus(bool focused) { if (focused && _x != null) _x.LockClick = true; }
 
-    void OnGUI() { if (_x == null || _x.Sim.State == null) return; if (HudOwner.DrawImgui(scene)) _x.Hud.Draw(scene); if (scene == Scene.Play) ArrestRing.Draw(_x); }
+    void OnGUI() { if (_x == null || _x.Sim.State == null) return; if (HudOwner.DrawImgui(scene)) _x.Hud.Draw(scene); if (scene == Scene.Play) _x.Ui.DrawOverlays(); }
 
     // ---- run flow -------------------------------------------------------------------------------
 
@@ -243,14 +243,14 @@ namespace Snow
       // a stop-and-search freezes you (and the clock) until the cop is done
       if (!sim.Police.InStop)
       {
-        bool sale = _x.Street.SaleOpen, driven = _x.Ui.Driving;  // M1 sale panel: E/Q/WASD go to the panel, the player stands still
+        bool sale = _x.Ui.Modal, driven = _x.Ui.Driving;  // sale panel or talk: E/Q/WASD go to it, the player stands still
         if (!sale || driven) hud.TickPhone(dt, driven);
         bool busy = hud.PhoneOpen || sale;
         _x.Look.Tick(dt, hud.PhoneOpen);
         _x.Combat.TickFireInput(dt, busy);
         _x.Interact.UpdateTarget();
         if (!sale) _x.Motor.Tick(dt, _x.Interact.Packing);
-        if (!sale) _x.Interact.TickInput(hud.PhoneOpen); else if (!driven) _x.Street.TickSaleInput();
+        if (!sale) _x.Interact.TickInput(hud.PhoneOpen); else _x.Ui.TickModal();
         _x.Combat.Tick(dt, busy);
       }
       else _x.Interact.Packing = false;

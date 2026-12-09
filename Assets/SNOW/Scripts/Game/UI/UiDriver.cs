@@ -21,7 +21,20 @@ namespace Snow.Game
     public Snow.Sim.Save.LoadResult Loaded;
 
     GameContext _x;
-    public void Init(GameContext x) { _x = x; }
+    public void Init(GameContext x) { _x = x; _x.Talk = new TalkController(); _x.Talk.Init(x); }
+
+    /// <summary>A sale panel or a talk has the keys: the player stands still, E/Q/WASD go to it.</summary>
+    public bool Modal => _x.Street.SaleOpen || _x.Talk.Active;
+
+    /// <summary>Per play frame while <see cref="Modal"/>: the talk's keys, or the sale's when the router isn't driving.</summary>
+    public void TickModal()
+    {
+      if (_x.Talk.Active) _x.Talk.TickInput();
+      else if (!Driving) _x.Street.TickSaleInput();
+    }
+
+    /// <summary>OnGUI in Play: overlays the views don't have yet (talk box, arrest ring).</summary>
+    public void DrawOverlays() { _x.Talk.Draw(); ArrestRing.Draw(_x); }
 
     /// <summary>True while the router owns phone/pause/sale input (views on, Play or Pause).</summary>
     public bool Driving { get; private set; }
@@ -40,6 +53,7 @@ namespace Snow.Game
       // the scene and the stack agree: Pause without a menu resumes, Play under a menu pauses
       if (scene == SnowGame.Scene.Pause && top != UiLayer.Menu) return Act.Resume;
 
+      if (o.HandleSettingsInput()) return Act.None;  // SettingsView owns its keys (Bindings capture, sliders) first
       var cmd = Read(top);
       if (cmd == UiCommand.None) return Act.None;
       var snap = hud.Snapshot;

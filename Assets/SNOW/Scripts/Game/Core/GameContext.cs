@@ -30,6 +30,7 @@ namespace Snow.Game
     public M1Driver M1;
     public StreetController Street;
     public UiDriver Ui;
+    public TalkController Talk;
     public SettingsController Settings;
 
     /// <summary>Cosmetic randomness (spread jitter, flashes, puffs, shells). Never saved.</summary>

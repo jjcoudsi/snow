@@ -86,8 +86,14 @@ namespace Snow.Game
     {
       var town = _x.Town; var dyn = _x.Dynamic;
       Spots.Clear();
-      Spots.Add(MakeStashSpot(StashState.MotelId, town.buildings["motel"]));
-      Spots.Add(MakeStashSpot(StashState.GarageId, town.buildings["garage"]));
+      bool m1 = _x.Sim.IsM1;
+      // Room 7 (M1-20 p2): built once behind the motel facade; door left open (no door prompt yet)
+      if (Room7 == null) { Room7 = SnowArt.BuildMotelRoom7(town.buildings["motel"], town.buildings["motel"].root); if (Room7 != null) Room7.SetDoorOpen(true); }
+      var motelBench = MakeStashSpot(StashState.MotelId, town.buildings["motel"]);
+      if (m1 && Room7 != null && Room7.bench != null) { motelBench.pos = Room7.bench.position; motelBench.cans.position = Room7.bench.position + Vector3.up * 0.9f; motelBench.cans.parent.gameObject.SetActive(false); motelBench.cans.SetParent(_x.Dynamic, true); }
+      Spots.Add(motelBench);
+      if (m1 && Room7 != null && Room7.bed != null) Spots.Add(new Spot { id = "bed", kind = "bed", name = "", pos = Room7.bed.position, y = 0.8f });
+      if (!m1) Spots.Add(MakeStashSpot(StashState.GarageId, town.buildings["garage"]));  // the garage is M2
       var marco = Person.Make(dyn, new PersonLook { name = "marco", shirt = "#e8a23c", hat = "wide", big = true, skin = "#c98e62" });
       marco.transform.position = new Vector3(120, 0.4f, Town.Shore + 3);
       var crates = new GameObject("crates").transform; crates.SetParent(dyn, false); crates.position = new Vector3(122, 0.4f, Town.Shore + 4);
@@ -104,12 +110,20 @@ namespace Snow.Game
       var dex = Person.Make(dyn, new PersonLook { name = "dex", shirt = "#7b4fd6", hat = "cap", hatColor = "#111111", backpack = true, skin = "#8d5a3b" });
       dex.transform.position = new Vector3(Town.RX[3] - Town.ROAD / 2 - 1.5f, 0.25f, Town.RZ[2] + Town.ROAD / 2 + 1.5f);
       dex.transform.rotation = Quaternion.Euler(0, -135, 0);
+      if (m1)  // D26: Dex waits in the motel lot in M1
+      {
+        var md = town.buildings["motel"];
+        dex.transform.position = md.door + new Vector3(-6f, 0.25f, 4f * md.outward);
+        dex.transform.rotation = Quaternion.LookRotation(new Vector3(6f, 0, -4f * md.outward));
+      }
       Spots.Add(new Spot { id = "dex", kind = "dealer", name = Loc.Get("name.dex"), pos = dex.transform.position, y = 1.6f, model = dex });
       // Lefty at the Pixel Arcade's back door (pistol and ammo, GAME_PLAN D4)
       var arc = town.buildings["arcade"];
       var lefty = Person.Make(dyn, new PersonLook { name = "Lefty", shirt = "#4a4a52", hat = "beanie", hatColor = "#1b1036", skin = "#d9a57c" });  // loc-ok: model name
       float backZ = arc.outward > 0 ? arc.footprint.yMin - 1.2f : arc.footprint.yMax + 1.2f;
       lefty.transform.position = new Vector3(arc.door.x, arc.door.y, backZ);
+      LeftyDoor = SnowArt.BuildLeftyDoor(arc, dyn, lefty.transform);  // snaps Lefty behind the counter; null without the art
+      if (LeftyDoor != null) LeftyDoor.SetOpen(_x.Sim.LeftyOpen);
       Spots.Add(new Spot { id = "lefty", kind = "gunshop", name = Loc.Get("name.lefty"), pos = lefty.transform.position, y = 1.6f, model = lefty });
     }
 
@@ -205,8 +219,14 @@ namespace Snow.Game
     }
 
     /// <summary>Marker, palms, sea, sky and sun, bench stock. active = the compass job (play only).</summary>
+    /// <summary>Room 7 (M1 home: bed, bench, spawn). Null when the interior art is missing.</summary>
+    public SnowArt.MotelRoom Room7;
+    /// <summary>Lefty's staff door; open once Lefty sells (Dex's first front repaid).</summary>
+    public SnowArt.LeftyDoor LeftyDoor;
+
     public void Tick(Job active, bool play)
     {
+      if (LeftyDoor != null && LeftyDoor.Open != _x.Sim.LeftyOpen) LeftyDoor.SetOpen(_x.Sim.LeftyOpen);
       float t = _x.T; var town = _x.Town;
       Vector3 tp = Vector3.zero; float ty = 0;
       bool show = play && TargetPos(active, out tp, out ty);
