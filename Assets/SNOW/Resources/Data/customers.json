@@ -9,15 +9,15 @@
     "tellsPerBuyer": 2,
     "forcedSafeApproaches": 3,
     "noRiskTypesBeforeSec": 300,
+    "_zones": "zone ids must be tuning.saturation.zones (sunrise_row, fountain_square, boardwalk, depot_flats); night risk comes from the robber nightMul, not a zone",
     "busyZones": [
-      "park_west",
+      "fountain_square",
       "boardwalk"
     ],
     "busyBuyerMulMin": 2.0,
     "busyBuyerMulMax": 3.0,
     "riskyZones": [
-      "depot_yard",
-      "north_road_night"
+      "depot_flats"
     ],
     "riskyBuyerMul": 0.5,
     "riskyPriceBonusMin": 0.3,

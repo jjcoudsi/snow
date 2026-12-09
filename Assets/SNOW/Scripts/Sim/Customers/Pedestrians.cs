@@ -33,9 +33,9 @@ namespace Snow.Sim.Customers
     public int TellsPerBuyer = 2;
     public int ForcedSafeApproaches = 3;
     public double NoRiskTypesBeforeSec = 300;
-    public readonly List<string> BusyZones = new List<string> { "park_west", "boardwalk" };
+    public readonly List<string> BusyZones = new List<string> { "fountain_square", "boardwalk" };
     public double BusyBuyerMulMin = 2.0, BusyBuyerMulMax = 3.0;
-    public readonly List<string> RiskyZones = new List<string> { "depot_yard", "north_road_night" };
+    public readonly List<string> RiskyZones = new List<string> { "depot_flats" };
     public double RiskyBuyerMul = 0.5, RiskyPriceBonusMin = 0.3, RiskyPriceBonusMax = 0.5;
     /// <summary>Not in data yet (gap): robber/caller weight multiplier in risky zones ("more robbers/callers").</summary>
     public double RiskyRiskTypeMul = 1.0;

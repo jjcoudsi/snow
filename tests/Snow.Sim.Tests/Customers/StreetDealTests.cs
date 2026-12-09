@@ -221,10 +221,10 @@ namespace Snow.Sim.Tests.StreetDealSuite
     {
       var rng = new SimRandom(11).Street;
       Assert.That(Peds.BuyerRateMul("boardwalk", rng), Is.InRange(2.0, 3.0));
-      Assert.That(Peds.BuyerRateMul("depot_yard", rng), Is.EqualTo(0.5));
+      Assert.That(Peds.BuyerRateMul("depot_flats", rng), Is.EqualTo(0.5));
       Assert.That(Peds.BuyerRateMul("sunrise_row", rng), Is.EqualTo(1.0));
       var st = new StreetState { Approaches = 10 };
-      var c = Peds.Roll(st, new StreetRollContext { PlaySec = 600, ZoneId = "depot_yard" }, rng);
+      var c = Peds.Roll(st, new StreetRollContext { PlaySec = 600, ZoneId = "depot_flats" }, rng);
       Assert.That(c.PriceBonus, Is.InRange(0.3, 0.5));
       Assert.That(Peds.Roll(st, Normal, rng).PriceBonus, Is.EqualTo(0));
     }

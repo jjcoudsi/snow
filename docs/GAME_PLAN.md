@@ -64,10 +64,10 @@ Bayview is today's 4×3 `Town.cs` grid (blocks 46×40 m, roads 9 m). Grow the gr
 
 | District | Places | Police | Milestone |
 |---|---|---|---|
-| **Sunrise Row** (NW) | Sunrise Motel (home, Room 7), Mel's Diner, Suds Laundromat | low | **M1** |
-| **Fountain Square** (centre) | park + fountain, police station (Pike), Palm Apts, chapel | high: 2 cops within 40 m | **M1** |
-| **The Boardwalk** (south + beach) | Pixel Arcade (Lefty's back door), Strip Mall, beach huts, billboard | medium | **M1** |
-| **Depot Flats** (east) | Snowcap depot, garage, Seaview Flats, vending v2/v3 | low by day | **M1** (walkable; garage M2) |
+| **Sunrise Row** (NW) `sunrise_row` | Sunrise Motel (home, Room 7), Mel's Diner, Suds Laundromat | low | **M1** |
+| **Fountain Square** (centre) `fountain_square` | park + fountain, police station (Pike), Palm Apts, chapel | high: 2 cops within 40 m | **M1** |
+| **The Boardwalk** (south + beach) `boardwalk` | Pixel Arcade (Lefty's back door), Strip Mall, beach huts, billboard | medium | **M1** |
+| **Depot Flats** (east) `depot_flats` | Snowcap depot, garage, Seaview Flats, vending v2/v3 | low by day | **M1** (walkable; garage M2) |
 | **The Pier** | Marco's stall | very low | M1 walkable, Marco M2 |
 | Gull Point / Saltworks / The Bluffs | warehouses / factories / casino + penthouse | — | M4 / M5 / M5-6 |
 
@@ -256,7 +256,7 @@ Never touched: clean cash, the stash, the pistol and its ammo, the save. Orders 
 ## 8. Customers
 
 ### 8.1 Street selling [M1]
-- 16 pooled pedestrians walk the sidewalk graph; up to 12 active within 50 m. Busy zones (park west, boardwalk) get 2-3× buyers and more patrols; risky zones (depot yard, north road at night) get 0.5× buyers, +30-50% price and more robbers/callers.
+- 16 pooled pedestrians walk the sidewalk graph; up to 12 active within 50 m. Busy zones (Fountain Square, Boardwalk) get 2-3× buyers and more patrols; the risky zone (Depot Flats; night risk comes from the robber ×1.5 at night) gets 0.5× buyers, +30-50% price and more robbers/callers.
 - Buyers show a **can icon at 15 m** and slow down. E opens the **sale panel** (world keeps running; player can't move while it is open, mouse-look stays; Q walks away). The panel closes as "walked" if a search starts, stars go above 0, you take damage, or the buyer gets out of reach.
 - **Hidden type, visible tells** (2 tells per buyer from outfit, body language, greeting):
 

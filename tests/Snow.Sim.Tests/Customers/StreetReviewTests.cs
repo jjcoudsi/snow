@@ -68,10 +68,18 @@ namespace Snow.Sim.Tests.StreetReviewSuite
       Assert.That(T.RiskyRiskTypeMul, Is.GreaterThan(1.0)); // GAME_PLAN 8.1 "more robbers/callers"
       var w = new double[4]; var r = new double[4];
       Peds.Weights(Ctx(zone: "sunrise_row"), 10, w);
-      Peds.Weights(Ctx(zone: "depot_yard"), 10, r);
+      Peds.Weights(Ctx(zone: "depot_flats"), 10, r);
       Assert.That(r[2], Is.EqualTo(w[2] * T.RiskyRiskTypeMul).Within(1e-12));
       Assert.That(r[3], Is.EqualTo(w[3] * T.RiskyRiskTypeMul).Within(1e-12));
       Assert.That((r[0], r[1]), Is.EqualTo((w[0], w[1])));
+    }
+
+    [Test]
+    public void BusyAndRiskyZonesAreRealM1Zones()
+    {
+      Assert.That(T.BusyZones, Is.Not.Empty); Assert.That(T.RiskyZones, Is.Not.Empty);
+      foreach (string z in T.BusyZones) Assert.That(Econ.SaturationZones, Does.Contain(z), "busy " + z);
+      foreach (string z in T.RiskyZones) Assert.That(Econ.SaturationZones, Does.Contain(z), "risky " + z);
     }
 
     [Test]
@@ -370,7 +378,7 @@ namespace Snow.Sim.Tests.StreetReviewSuite
       var rng = new SimRandom(141421).Street;
       var st = new StreetState { Approaches = 3 };
       var n = new int[4]; const int N = 100000;
-      for (int i = 0; i < N; i++) n[(int)Peds.Roll(st, Ctx(zone: "depot_yard", night: true, known: true), rng).Type]++;
+      for (int i = 0; i < N; i++) n[(int)Peds.Roll(st, Ctx(zone: "depot_flats", night: true, known: true), rng).Type]++;
       Assert.That(n[2] / (double)N, Is.EqualTo(rob / sum).Within(0.006));
       Assert.That(n[3] / (double)N, Is.EqualTo(call / sum).Within(0.006));
       // pistol visible beats night for robbers
@@ -387,12 +395,12 @@ namespace Snow.Sim.Tests.StreetReviewSuite
       {
         var st = new StreetState();
         for (int i = 0; i < 3; i++)
-          Assert.That(Peds.Roll(st, Ctx(3600, "depot_yard", night: true, known: true), rng).Type,
+          Assert.That(Peds.Roll(st, Ctx(3600, "depot_flats", night: true, known: true), rng).Type,
             Is.AnyOf(StreetType.Buyer, StreetType.Haggler));
       }
       var late = new StreetState { Approaches = 1000 };
       for (int i = 0; i < 20000; i++)
-        Assert.That(Peds.Roll(late, Ctx(299.999, "depot_yard", night: true, known: true), rng).Type,
+        Assert.That(Peds.Roll(late, Ctx(299.999, "depot_flats", night: true, known: true), rng).Type,
           Is.AnyOf(StreetType.Buyer, StreetType.Haggler));
       // the boundary: exactly minute 5 and the 4th approach allow both risk types
       var w = new double[4];
