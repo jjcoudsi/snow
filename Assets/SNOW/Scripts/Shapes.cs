@@ -89,9 +89,10 @@ namespace Snow
     }
 
     /// <summary>Rounded box standing on its base (y from 0 to h), centred in x and z.</summary>
-    public static GameObject RBox(Transform parent, float w, float h, float d, float r, string hex, Vector3 pos, float smooth = 0.3f, float metal = 0f)
+    /// <summary>seg = grid cells per face (8 default; 4 for small gear, 192 tris).</summary>
+    public static GameObject RBox(Transform parent, float w, float h, float d, float r, string hex, Vector3 pos, float smooth = 0.3f, float metal = 0f, int seg = 8)
     {
-      var go = MeshObject("rbox", RoundedBoxMesh(w, h, d, r), Mat(hex, smooth, metal), parent);
+      var go = MeshObject("rbox", RoundedBoxMesh(w, h, d, r, seg), Mat(hex, smooth, metal), parent);
       go.transform.localPosition = pos;
       return go;
     }
@@ -198,6 +199,24 @@ namespace Snow
       return root;
     }
 
+    /// <summary>One line of 3D text at pos, readable from +z, cap height h, shrunk to fit maxWidth (signs drawn on models).</summary>
+    public static GameObject Text(Transform parent, string text, string fg, float h, float maxWidth, Vector3 pos)
+    {
+      var tgo = new GameObject("text");
+      tgo.transform.SetParent(parent, false);
+      tgo.transform.localPosition = pos;
+      tgo.transform.localRotation = Quaternion.Euler(0, 180, 0);
+      var tm = tgo.AddComponent<TextMesh>();
+      tm.text = text; tm.anchor = TextAnchor.MiddleCenter; tm.alignment = TextAlignment.Center; tm.fontStyle = FontStyle.Bold;
+      tm.fontSize = 64; tm.characterSize = h / 6.4f; tm.color = Hex(fg);
+      Font font = BuiltinFont();
+      if (font != null) { tm.font = font; tgo.GetComponent<MeshRenderer>().sharedMaterial = SignTextMaterial(font); }
+      var mr = tgo.GetComponent<MeshRenderer>();
+      float width = mr.bounds.size.x;
+      if (width > maxWidth && width > 0.001f) tm.characterSize *= maxWidth / width;
+      return tgo;
+    }
+
     // Sign text that depth-tests and hides its back (see Resources/Shaders/SnowSignText.shader);
     // falls back to the font's own material if the shader is missing.
     static Material signText;
@@ -291,14 +310,17 @@ namespace Snow
     /// A box with rounded edges and corners: a cube grid pushed onto a rounded-box surface,
     /// with smooth normals. Base at y = 0.
     /// </summary>
-    public static Mesh RoundedBoxMesh(float w, float h, float d, float r)
+    public static Mesh RoundedBoxMesh(float w, float h, float d, float r) { return RoundedBoxMesh(w, h, d, r, 8); }
+
+    /// <summary>As above with N grid cells per face (N >= 4 keeps one rounding row at each edge).</summary>
+    public static Mesh RoundedBoxMesh(float w, float h, float d, float r, int N)
     {
+      N = Mathf.Max(4, N);
       r = Mathf.Max(0.001f, Mathf.Min(r, Mathf.Min(w, Mathf.Min(h, d)) * 0.5f - 0.001f));
-      string key = "rb" + w.ToString("F3") + "," + h.ToString("F3") + "," + d.ToString("F3") + "," + r.ToString("F3");
+      string key = "rb" + w.ToString("F3") + "," + h.ToString("F3") + "," + d.ToString("F3") + "," + r.ToString("F3") + (N == 8 ? "" : "/" + N);
       Mesh m;
       if (meshes.TryGetValue(key, out m)) return m;
       m = new Mesh();
-      const int N = 8; // grid cells per face
       var v = new List<Vector3>(); var n = new List<Vector3>(); var t = new List<int>();
       Vector3 half = new Vector3(w / 2f, h / 2f, d / 2f), inner = half - Vector3.one * r;
       Vector3[] normals = { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };

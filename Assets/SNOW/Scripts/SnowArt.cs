@@ -2,6 +2,7 @@
 // Loads the Blender-made models from Resources/Art (built by Tools/Blender/*.py) and makes them
 // look right in URP whatever the import settings: fixes axis/scale from the _fwd/_up markers and
 // rebuilds materials from their names (SN_<hex>[_m<metal>][_s<smooth>][_e]).
+// Also: SNX_ slot recolouring (looks, outfits, product bands) and the two M1 interiors (Room 7, Lefty's door).
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -18,6 +19,7 @@ namespace Snow
       if (role == "hair") return "#2a1d14";
       if (role == "sleeve") return "#e0802b";
       if (role == "cuff") return "#b85f18";
+      if (role == "product") return ProductBand(null);
       return "#cccccc";
     }
 
@@ -30,6 +32,7 @@ namespace Snow
 
     static readonly Dictionary<string, GameObject> cache = new Dictionary<string, GameObject>();
     static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
+    static readonly Dictionary<Material, string> slotRole = new Dictionary<Material, string>();
 
     /// <summary>True when Resources/Art/name exists.</summary>
     public static bool Has(string name) { return Load(name) != null; }
@@ -47,7 +50,7 @@ namespace Snow
       return Spawn(name, parent, pos, yawDeg, scale, shadows, null);
     }
 
-    /// <summary>As Spawn, swapping each SNX_&lt;role&gt; material for colors[role] (a cached material per colour).
+    /// <summary>As Spawn, swapping each SNX_&lt;role&gt; material for colors[role] (a cached material per role and colour).
     /// Builds a LODGroup when the model has &lt;Part&gt;_LOD1 meshes.</summary>
     public static Transform Spawn(string name, Transform parent, Vector3 pos, float yawDeg, float scale, bool shadows, Dictionary<string, string> colors)
     {
@@ -72,6 +75,48 @@ namespace Snow
       foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Object.Destroy(c);
       BuildLods(holder);
       return holder;
+    }
+
+    /// <summary>Re-colours the SNX_ slots of something Spawn made (an outfit change on FP_Fists/FP_Pistol, a product band
+    /// on a six-pack). Roles missing from colors keep their colour. No allocation per renderer beyond Unity's array copy.</summary>
+    public static void Recolor(Transform root, Dictionary<string, string> colors)
+    {
+      if (root == null || colors == null) return;
+      foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+      {
+        var sm = r.sharedMaterials; bool hit = false;
+        for (int i = 0; i < sm.Length; i++)
+        {
+          string role, hex;
+          if (sm[i] == null || !slotRole.TryGetValue(sm[i], out role) || !colors.TryGetValue(role, out hex) || string.IsNullOrEmpty(hex)) continue;
+          var m = SlotMat(role, hex);
+          if (m != sm[i]) { sm[i] = m; hit = true; }
+        }
+        if (hit) r.sharedMaterials = sm;
+      }
+    }
+
+    // ---- products (art-director wave 1 1a: pink top = contraband; the band + pull tab = which product) ----
+
+    /// <summary>Carrier band / pull tab colour for a product id (products.json). Null or unknown = carrier blue (no product cue).</summary>
+    public static string ProductBand(string productId)
+    {
+      switch (productId)
+      {
+        case "street_cut": return "#c9b38a";
+        case "beach_powder": return "#f4a259";
+        case "rock": return "#e2574c";
+        case "fishscale": return "#7fd1b9";
+        case "glacier": return "#2f7fe0";
+        case "blue_peak": return "#7a4fd6";
+        default: return "#1d559c";
+      }
+    }
+
+    /// <summary>Slot colours for Spawn/Recolor on Prop_SixPack (SNX_product).</summary>
+    public static Dictionary<string, string> ProductColors(string productId)
+    {
+      return new Dictionary<string, string> { { "product", ProductBand(productId) } };
     }
 
     /// <summary>Finds a child by name anywhere under t.</summary>
@@ -113,20 +158,39 @@ namespace Snow
       g.RecalculateBounds();
     }
 
+    static Material SlotMat(string role, string hex)
+    {
+      string key = "SNX_" + role + "#" + hex;
+      Material c;
+      if (!mats.TryGetValue(key, out c))
+      {
+        c = Shapes.Mat(Valid(hex), role == "skin" ? 0.3f : 0.2f);
+        // Shapes.Mat caches by colour; a slot needs its own material so Recolor knows its role
+        c = new Material(c) { name = key };
+        mats[key] = c; slotRole[c] = role;
+      }
+      return c;
+    }
+
+    // FP_Pistol bakes the starter-jacket sleeve/cuff (made before the SNX_sleeve slot); treat them as slots so outfits recolour it
+    static string BakedSlot(string n)
+    {
+      if (n.Contains("SN_e0802b")) return "sleeve";
+      if (n.Contains("SN_b85f18")) return "cuff";
+      return null;
+    }
+
     static Material Remap(Material m, Dictionary<string, string> colors)
     {
       if (m == null) return Shapes.Mat("#cccccc");
       string n = m.name.Replace(" (Instance)", "");
       int x = n.IndexOf("SNX_");
-      if (x >= 0)
+      string role = x >= 0 ? n.Substring(x + 4).Split(' ', '.')[0] : BakedSlot(n);
+      if (role != null)
       {
-        string role = n.Substring(x + 4).Split(' ', '.')[0];
         string slotHex;
         if (colors == null || !colors.TryGetValue(role, out slotHex) || string.IsNullOrEmpty(slotHex)) slotHex = DefaultSlot(role);
-        string key = "SNX#" + slotHex;
-        Material c;
-        if (!mats.TryGetValue(key, out c)) { c = Shapes.Mat(Valid(slotHex), role == "skin" ? 0.3f : 0.2f); mats[key] = c; }
-        return c;
+        return SlotMat(role, slotHex);
       }
       int i = n.IndexOf("SN_");
       if (i < 0) return m;
@@ -146,6 +210,223 @@ namespace Snow
       r = emit ? Shapes.Mat(hex, smooth, metal, hex, 2.5f) : Shapes.Mat(hex, smooth, metal);
       mats[n] = r;
       return r;
+    }
+
+    // ================================================================================== interiors (M1-20)
+    // Both interiors use the Blender convention after Orient: holder +Z = outside (street/alley), the room runs -Z,
+    // origin = centre of the door threshold on the floor. See Tools/Blender/interiors.py for the empties.
+
+    /// <summary>Room 7 at the Sunrise Motel (GAME_PLAN 6.3): bed (sleep/save), packing bench + stash, wardrobe, card.</summary>
+    public class MotelRoom
+    {
+      public Transform root, door, spawn, bed, nightstand, card, bench, stash, wardrobe, wardrobeDoorL, wardrobeDoorR;
+      public Light light;
+      public BoxCollider doorCollider;
+      Quaternion _doorClosed;
+      public bool DoorOpen { get; private set; }
+      internal void Init() { if (door != null) _doorClosed = door.localRotation; }
+
+      /// <summary>Swings the door 90 degrees into the room and frees the doorway (or closes it).</summary>
+      public void SetDoorOpen(bool open)
+      {
+        DoorOpen = open;
+        if (door != null) door.localRotation = open ? Quaternion.Inverse(door.parent.rotation) * Quaternion.AngleAxis(-90, root.up) * door.parent.rotation * _doorClosed : _doorClosed;
+        if (doorCollider != null) doorCollider.enabled = !open;
+      }
+    }
+
+    // Bld_motel's ground-floor room doors (Tools/Blender/buildings.py, motel block) sit at x = +-7.8 / +-11.5 on the
+    // front face. Room 7 uses +7.8 (nearest the motel bench). The room's front wall stays 0.12 m inside the facade
+    // (which tapers inward with height), so from outside only the facade's own door shows.
+    const float MOTEL_ROOM7_X = 7.8f, MOTEL_FACE_INSET = 0.32f;
+
+    /// <summary>Builds Room 7 behind the motel's room door at x = +7.8, and splits the motel's footprint collider around
+    /// the room so the player can stand in it. Returns null when Int_MotelRoom is missing.</summary>
+    public static MotelRoom BuildMotelRoom7(Building motel, Transform parent)
+    {
+      if (motel == null || motel.root == null) return null;
+      var g = motel.root;
+      float dep = motel.footprint.height;
+      Vector3 local = new Vector3(MOTEL_ROOM7_X, 0, dep / 2f - MOTEL_FACE_INSET);
+      Vector3 pos = g.TransformPoint(local); pos.y = motel.door.y;
+      var room = BuildMotelRoom(parent, pos, g.eulerAngles.y);
+      if (room != null) CarveColliders(g, room.root, new Vector3(-4.05f, -0.1f, -4.25f), new Vector3(1.45f, 3.2f, 0.25f));
+      return room;
+    }
+
+    /// <summary>Room 7 with its door threshold at world pos, holder yaw so +Z points out of the room.</summary>
+    public static MotelRoom BuildMotelRoom(Transform parent, Vector3 pos, float yawDeg)
+    {
+      if (!Has("Int_MotelRoom")) return null;
+      var holder = new GameObject("Room 7").transform;
+      holder.SetParent(parent, false); holder.position = pos; holder.rotation = Quaternion.Euler(0, yawDeg, 0);
+      var shell = Spawn("Int_MotelRoom", holder, Vector3.zero, 0, 1, true);  // casts: keeps the sun out of the room
+      var r = new MotelRoom { root = holder, door = Find(shell, "Door") };
+      r.Init();
+      // props on the empties; yaws converted from Blender (mirrored): wardrobe +90 -> -90, card -20 -> +20
+      r.bed = SpawnAt("Prop_MotelBed", holder, Find(shell, "BedSpot"), 0);
+      r.nightstand = SpawnAt("Prop_Nightstand", holder, Find(shell, "NightstandSpot"), 0);
+      r.bench = SpawnAt("Prop_PackBench", holder, Find(shell, "BenchSpot"), 0);
+      r.wardrobe = SpawnAt("Prop_Wardrobe", holder, Find(shell, "WardrobeSpot"), -90);
+      r.card = SpawnAt("Prop_FuneralCard", holder, Find(r.bed, "CardSpot"), 20);
+      r.stash = Find(r.bench, "Stash");
+      r.wardrobeDoorL = Find(r.wardrobe, "DoorL"); r.wardrobeDoorR = Find(r.wardrobe, "DoorR");
+      // player start just inside the door, facing into the room (-Z)
+      var sp = Find(shell, "Spawn");
+      r.spawn = new GameObject("PlayerSpawn").transform; r.spawn.SetParent(holder, false);
+      r.spawn.localPosition = sp != null ? holder.InverseTransformPoint(sp.position) : new Vector3(0, 0, -1.2f);
+      r.spawn.localRotation = Quaternion.Euler(0, 180, 0);
+      // ceiling dome light: the room's key light (warm, no shadows: one per-object light, cheap)
+      var dome = Find(shell, "Light");
+      var lgo = new GameObject("Room light"); lgo.transform.SetParent(holder, false);
+      lgo.transform.localPosition = new Vector3(-1.3f, 2.6f, -2.0f);
+      r.light = lgo.AddComponent<Light>();
+      r.light.type = LightType.Point; r.light.color = Shapes.Hex("#fff2d6"); r.light.range = 6.5f; r.light.intensity = 2.2f;
+      r.light.shadows = LightShadows.None;
+      if (dome != null) { var dr = dome.GetComponent<Renderer>(); if (dr != null) dr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
+      // shell colliders (holder space; room x -3.8..1.2, z -4..0, walls 0.2, door 1.6 x 2.3 at x 0)
+      Box(holder, new Vector3(-1.3f, -0.05f, -2f), new Vector3(5.4f, 0.1f, 4.4f));
+      Box(holder, new Vector3(-1.3f, 3.05f, -2f), new Vector3(5.4f, 0.1f, 4.4f));
+      Box(holder, new Vector3(-1.3f, 1.5f, -4.1f), new Vector3(5.4f, 3f, 0.2f));
+      Box(holder, new Vector3(1.3f, 1.5f, -2f), new Vector3(0.2f, 3f, 4.4f));
+      Box(holder, new Vector3(-3.9f, 1.5f, -2f), new Vector3(0.2f, 3f, 4.4f));
+      Box(holder, new Vector3(1.1f, 1.5f, 0.1f), new Vector3(0.6f, 3f, 0.2f));
+      Box(holder, new Vector3(-2.4f, 1.5f, 0.1f), new Vector3(3.2f, 3f, 0.2f));
+      Box(holder, new Vector3(0, 2.65f, 0.1f), new Vector3(1.6f, 0.7f, 0.2f));
+      r.doorCollider = Box(holder, new Vector3(0, 1.15f, 0.1f), new Vector3(1.6f, 2.3f, 0.2f));
+      foreach (var p in new[] { r.bed, r.nightstand, r.bench, r.wardrobe }) Solid(holder, p);
+      return r;
+    }
+
+    /// <summary>Lefty's staff door and doorway counter on the Pixel Arcade's back wall (D28: a doorway counter, no walk-in).</summary>
+    public class LeftyDoor
+    {
+      public Transform root, door, counter, leftySpot, signText, buzzer, lefty;
+      public Light lamp;
+      public bool Open { get; private set; }
+
+      /// <summary>Open: door swung in out of view, Lefty behind the counter. Closed (locked): door shut, Lefty hidden.</summary>
+      public void SetOpen(bool open)
+      {
+        Open = open;
+        if (door != null) door.gameObject.SetActive(!open);
+        if (lamp != null) lamp.enabled = open;
+        if (lefty != null) lefty.gameObject.SetActive(open);
+      }
+    }
+
+    // The arcade's back wall is solid (Bld_arcade has no opening), so the nook is built as a shallow annex standing
+    // out from the wall: threshold LEFTY_OUT from the wall face, room depth squashed to LEFTY_DEPTH x 2.6 m. With these
+    // numbers Lefty's spot (WorldView: 1.2 m out from the back wall) lands 0.3 m inside the doorway.
+    const float LEFTY_OUT = 1.5f, LEFTY_DEPTH = 0.3f;
+
+    /// <summary>Builds the door at the centre of the arcade's back wall, facing away from the building. Pass Lefty's
+    /// model to snap him behind the counter (and hide him with the door shut). Null when Int_LeftyDoor is missing.</summary>
+    public static LeftyDoor BuildLeftyDoor(Building arcade, Transform parent, Transform lefty = null)
+    {
+      if (arcade == null || arcade.root == null || !Has("Int_LeftyDoor")) return null;
+      var g = arcade.root;
+      float dep = arcade.footprint.height;
+      Vector3 pos = g.TransformPoint(new Vector3(0, 0, -dep / 2f - LEFTY_OUT)); pos.y = arcade.door.y;
+      var holder = new GameObject("Lefty door").transform;
+      holder.SetParent(parent, false); holder.position = pos; holder.rotation = Quaternion.Euler(0, g.eulerAngles.y + 180f, 0);
+      var art = Spawn("Int_LeftyDoor", holder, Vector3.zero, 0, 1, true);
+      var d = new LeftyDoor { root = holder, door = Find(art, "Door"), signText = Find(art, "SignText"), buzzer = Find(art, "Buzzer") };
+      // squash the back room (walls, pegboard, guns, tarps, crate) toward the threshold; the round lamp is moved, not squashed
+      var nook = new GameObject("nook").transform; nook.SetParent(holder, false);
+      var room = Find(art, "Room"); if (room != null) room.SetParent(nook, true);
+      nook.localScale = new Vector3(1, 1, LEFTY_DEPTH);
+      var lampMesh = Find(art, "Lamp");
+      if (lampMesh != null) lampMesh.position += holder.forward * 0.55f + holder.up * 0.25f;
+      var lgo = new GameObject("Lamp light"); lgo.transform.SetParent(holder, false); lgo.transform.localPosition = new Vector3(0, 2.6f, -0.65f);
+      d.lamp = lgo.AddComponent<Light>();
+      d.lamp.type = LightType.Point; d.lamp.color = Shapes.Hex("#fff2d6"); d.lamp.range = 3.5f; d.lamp.intensity = 1.6f; d.lamp.shadows = LightShadows.None;
+      // counter in front of Lefty, front to the alley (+Z), half on the step
+      d.counter = Spawn("Prop_LeftyCounter", holder, new Vector3(0, 0, 0.42f), 0, 1, true);
+      d.leftySpot = new GameObject("LeftySpot").transform; d.leftySpot.SetParent(holder, false);
+      d.leftySpot.localPosition = new Vector3(0, 0, -0.3f); d.leftySpot.localRotation = Quaternion.identity;
+      // STAFF plate text, through a string id (drawn only once the id exists)
+      if (d.signText != null && Snow.Sim.Text.Loc.Has("world.sign.staff"))
+        Shapes.Text(holder, Snow.Sim.Text.Loc.Get("world.sign.staff"), "#2a2d35", 0.22f, 1.2f, holder.InverseTransformPoint(d.signText.position) + new Vector3(0, 0, 0.02f));
+      // the nook and frame are solid; the counter too (the player stays on the alley side)
+      Box(holder, new Vector3(0, 1.55f, -0.5f), new Vector3(3.8f, 3.1f, 1.4f));
+      Solid(holder, d.counter);
+      if (lefty != null) { d.lefty = lefty; lefty.position = d.leftySpot.position; lefty.rotation = d.leftySpot.rotation; }
+      d.SetOpen(true);
+      return d;
+    }
+
+    // ---- helpers ----
+
+    static Transform SpawnAt(string name, Transform holder, Transform spot, float yaw)
+    {
+      if (spot == null) return null;
+      return Spawn(name, holder, holder.InverseTransformPoint(spot.position), yaw, 1, true);
+    }
+
+    static BoxCollider Box(Transform parent, Vector3 center, Vector3 size)
+    {
+      var go = new GameObject("collider"); go.transform.SetParent(parent, false);
+      var bc = go.AddComponent<BoxCollider>(); bc.center = center; bc.size = size; return bc;
+    }
+
+    /// <summary>A box collider (in holder space) around art's renderers, whatever its yaw.</summary>
+    static void Solid(Transform holder, Transform art)
+    {
+      if (art == null) return;
+      var rs = art.GetComponentsInChildren<Renderer>();
+      if (rs.Length == 0) return;
+      Vector3 mn = Vector3.one * 1e9f, mx = -mn;
+      foreach (var r in rs)
+      {
+        if (r.name.EndsWith("_LOD1")) continue;
+        var b = r.bounds;
+        for (int k = 0; k < 8; k++)
+        {
+          var c = holder.InverseTransformPoint(b.center + Vector3.Scale(b.extents, new Vector3((k & 1) == 0 ? -1 : 1, (k & 2) == 0 ? -1 : 1, (k & 4) == 0 ? -1 : 1)));
+          mn = Vector3.Min(mn, c); mx = Vector3.Max(mx, c);
+        }
+      }
+      if (mn.x > mx.x) return;
+      Box(holder, (mn + mx) / 2f, mx - mn);
+    }
+
+    /// <summary>Splits every box collider on building g's direct children so none overlaps the room box
+    /// (room-local min/max). The pieces cover the rest of the old box exactly.</summary>
+    static void CarveColliders(Transform g, Transform room, Vector3 rmin, Vector3 rmax)
+    {
+      // room box in g space
+      Vector3 mn = Vector3.one * 1e9f, mx = -mn;
+      for (int k = 0; k < 8; k++)
+      {
+        var p = new Vector3((k & 1) == 0 ? rmin.x : rmax.x, (k & 2) == 0 ? rmin.y : rmax.y, (k & 4) == 0 ? rmin.z : rmax.z);
+        var q = g.InverseTransformPoint(room.TransformPoint(p));
+        mn = Vector3.Min(mn, q); mx = Vector3.Max(mx, q);
+      }
+      var list = new List<BoxCollider>();
+      foreach (Transform c in g) { var bc = c.GetComponent<BoxCollider>(); if (bc != null && c.localRotation == Quaternion.identity && c.localScale == Vector3.one) list.Add(bc); }
+      foreach (var bc in list)
+      {
+        Vector3 off = bc.transform.localPosition;
+        Vector3 bmn = off + bc.center - bc.size / 2f, bmx = off + bc.center + bc.size / 2f;
+        if (bmx.x <= mn.x || bmn.x >= mx.x || bmx.y <= mn.y || bmn.y >= mx.y || bmx.z <= mn.z || bmn.z >= mx.z) continue;
+        Vector3 imn = Vector3.Max(bmn, mn), imx = Vector3.Min(bmx, mx);
+        var pieces = new List<KeyValuePair<Vector3, Vector3>>();
+        // slabs: x below/above, then within x: z below/above, then within x and z: y below/above
+        pieces.Add(new KeyValuePair<Vector3, Vector3>(bmn, new Vector3(imn.x, bmx.y, bmx.z)));
+        pieces.Add(new KeyValuePair<Vector3, Vector3>(new Vector3(imx.x, bmn.y, bmn.z), bmx));
+        pieces.Add(new KeyValuePair<Vector3, Vector3>(new Vector3(imn.x, bmn.y, bmn.z), new Vector3(imx.x, bmx.y, imn.z)));
+        pieces.Add(new KeyValuePair<Vector3, Vector3>(new Vector3(imn.x, bmn.y, imx.z), new Vector3(imx.x, bmx.y, bmx.z)));
+        pieces.Add(new KeyValuePair<Vector3, Vector3>(new Vector3(imn.x, bmn.y, imn.z), new Vector3(imx.x, imn.y, imx.z)));
+        pieces.Add(new KeyValuePair<Vector3, Vector3>(new Vector3(imn.x, imx.y, imn.z), new Vector3(imx.x, bmx.y, imx.z)));
+        foreach (var pc in pieces)
+        {
+          Vector3 s = pc.Value - pc.Key;
+          if (s.x < 0.01f || s.y < 0.01f || s.z < 0.01f) continue;
+          Box(g, (pc.Key + pc.Value) / 2f, s);
+        }
+        Object.Destroy(bc);
+      }
     }
   }
 }
