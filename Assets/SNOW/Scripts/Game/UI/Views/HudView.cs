@@ -410,9 +410,20 @@ namespace Snow.Game
           string body = Loc.Format(c.Id, _args);
           l.text = side == 1 ? "< " + body : side == 2 ? body + " >" : side == 3 ? "v " + body : body;
           Class(l, "caption--danger", c.Danger);
+          // a positioned danger sound also gets the edge pip of its kind (same shapes as the HUD's pips)
+          if (c.HasPos && c.Danger) Pip(PipFor(c.Id), c.Pos, 2f);
         }
         Opacity(l, Mathf.Clamp01((Snow.Captions.HoldSecs - (now - c.Time)) * 2f));
       }
+    }
+
+    /// <summary>Caption id to pip kind: gunshots and near misses = burst, whistles and cop barks = whistle, sirens = dome.</summary>
+    static PipKind PipFor(string id)
+    {
+      if (id == null) return PipKind.Whistle;
+      if (id.StartsWith("cap.gunshot", System.StringComparison.Ordinal) || id == "cap.nearMiss") return PipKind.Gunfire;
+      if (id.StartsWith("cap.siren", System.StringComparison.Ordinal)) return PipKind.Siren;
+      return PipKind.Whistle;
     }
 
     void TickPips(float dt, bool reduceFlash)
