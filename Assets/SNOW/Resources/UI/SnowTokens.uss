@@ -4,7 +4,7 @@
    Sizes are in reference pixels at 1920x1080 (PanelSettings scales them). Minimum text 21 px. */
 :root {
     --ink: #16161a;
-    --panel: rgba(16, 19, 24, 0.72);
+    --panel: rgba(16, 19, 24, 0.85);
     --panel-strong: rgba(16, 19, 24, 0.88);
     --screen: #101318;
     --paper: #fff3d1;
@@ -19,6 +19,7 @@
     --warn: #e9a23b;
     --alert: #ff7b54;
     --danger: #e2574c;
+    --danger-deep: #b8322a;
     --grey: #9aa3ad;
     --product: #ff6fa8;
     --skin: #f2c49b;

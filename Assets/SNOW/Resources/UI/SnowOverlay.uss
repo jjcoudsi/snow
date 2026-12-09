@@ -23,7 +23,7 @@
 #phone-clock { font-size: var(--fs-small); color: var(--muted); }
 #phone-title { font-size: var(--fs-head); margin-bottom: 12px; }
 #phone-body { flex-grow: 1; }
-#phone-hint { font-size: var(--fs-small); color: var(--dim); -unity-text-align: middle-center; margin-top: 8px; }
+#phone-hint { font-size: var(--fs-small); color: var(--muted); -unity-text-align: middle-center; margin-top: 8px; }
 
 .home-grid { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
 .app-tile {
@@ -48,7 +48,7 @@
     border-color: rgba(0, 0, 0, 0);
 }
 .row--selected { border-color: var(--gold); background-color: rgba(234, 247, 255, 0.14); }
-.row--disabled { opacity: 0.5; }
+.row--disabled .row-title { opacity: 0.5; }
 .row-title { font-size: var(--fs-body); white-space: normal; }
 .row-sub { font-size: var(--fs-small); color: var(--muted); white-space: normal; }
 .row-sub--warn { color: var(--alert); }
@@ -57,7 +57,7 @@
 .row--empty .row-title { color: var(--muted); -unity-font-style: normal; }
 
 .pips { flex-direction: row; margin-top: 6px; }
-.pip { width: 18px; height: 18px; border-radius: 9px; margin-right: 6px; background-color: rgba(234, 247, 255, 0.18); }
+.pip { width: 18px; height: 18px; border-radius: 9px; margin-right: 6px; background-color: rgba(234, 247, 255, 0.35); border-width: 2px; border-color: var(--muted); }
 .pip--on { background-color: var(--gold); }
 
 /* ---- sale panel ---- */
@@ -78,7 +78,7 @@
 #sale-patience-label { font-size: var(--fs-small); color: var(--muted); margin-right: 10px; }
 #sale-actions { flex-direction: row; justify-content: space-between; margin-top: 16px; }
 .sale-action { font-size: var(--fs-small); background-color: rgba(234, 247, 255, 0.10); border-radius: var(--r-sm); padding: 6px 12px; }
-.sale-action--main { background-color: var(--brand); }
+.sale-action--main { background-color: var(--brand-deep); }
 #sale-outcome { font-size: var(--fs-head); -unity-text-align: middle-center; margin-top: 12px; }
 .sale--sold #sale-outcome { color: var(--good); }
 .sale--walked #sale-outcome { color: var(--alert); }

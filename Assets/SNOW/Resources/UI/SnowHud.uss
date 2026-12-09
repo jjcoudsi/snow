@@ -86,12 +86,12 @@
 
 /* ---- crosshair + prompt (centre) ---- */
 #crosshair { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
-.ch-dot { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 3px; background-color: rgba(255, 255, 255, 0.95); }
-.ch-arm { position: absolute; background-color: rgba(255, 255, 255, 0.9); }
-.ch-arm--h { width: 12px; height: 3px; top: -1.5px; left: 0; }
-.ch-arm--v { width: 3px; height: 12px; left: -1.5px; top: 0; }
+.ch-dot { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.95); border-width: 1.5px; border-color: var(--ink); }
+.ch-arm { position: absolute; background-color: rgba(255, 255, 255, 0.9); border-width: 1px; border-color: var(--ink); }
+.ch-arm--h { width: 12px; height: 4px; top: -2px; left: 0; }
+.ch-arm--v { width: 4px; height: 12px; left: -2px; top: 0; }
 #hitmark { position: absolute; left: 0; top: 0; width: 0; height: 0; rotate: 45deg; }
-.hit-arm { position: absolute; background-color: var(--white); }
+.hit-arm { position: absolute; background-color: var(--white); border-width: 1px; border-color: var(--ink); }
 .hit--head .hit-arm { background-color: var(--gold); }
 .hit--kill .hit-arm { background-color: var(--danger); }
 
@@ -133,7 +133,7 @@
     color: var(--alert);
 }
 #caption-wrap { position: absolute; left: 0; right: 0; bottom: 270px; align-items: center; }
-#caption {
+#caption-wrap .caption {
     background-color: var(--panel-strong);
     border-radius: var(--r-sm);
     padding: 6px 16px;
@@ -142,9 +142,10 @@
     -unity-text-align: middle-center;
     -unity-font-style: normal;
 }
-.caption--small { font-size: 21px; }
-.caption--medium { font-size: 26px; }
-.caption--large { font-size: 34px; }
+.caption { margin-top: 6px; }
+.caption--small { font-size: 24px; }
+.caption--medium { font-size: 30px; }
+.caption--large { font-size: 39px; }
 #saved {
     position: absolute; right: 36px; top: 30px;
     flex-direction: row; align-items: center;
@@ -206,7 +207,7 @@
 .badge {
     position: absolute; right: -8px; top: -8px;
     min-width: 30px; height: 30px; border-radius: 15px;
-    background-color: var(--danger);
+    background-color: var(--danger-deep);
     -unity-text-align: middle-center;
     font-size: var(--fs-small);
     padding: 0 6px;
@@ -216,3 +217,10 @@
 .damage-edge { position: absolute; top: 0; bottom: 0; width: 90px; background-color: rgba(226, 87, 76, 0.30); opacity: 0; }
 #damage-l { left: 0; }
 #damage-r { right: 0; }
+
+/* ---- direction pips (damage, gunfire, whistle, siren): shape + colour, ink outline ---- */
+.dir-pip { position: absolute; left: 0; top: 0; width: 40px; height: 40px; margin-left: -20px; margin-top: -20px; --icon-stroke: var(--ink); --icon-fill: var(--snow); }
+.dir-pip--damage { --icon-fill: var(--danger); }
+.dir-pip--gunfire { --icon-fill: var(--alert); }
+.dir-pip--whistle { --icon-fill: var(--gold); }
+.dir-pip--siren { --icon-fill: var(--brand); }

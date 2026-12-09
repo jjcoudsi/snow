@@ -47,7 +47,8 @@
     background-color: rgba(22, 22, 26, 0.06);
 }
 .menu-row--selected { border-color: var(--ink); background-color: var(--gold); }
-.menu-row--disabled { opacity: 0.45; }
+/* dim only the title (inactive control); the reason stays full ink 0.70 on paper (6.4:1) */
+.menu-row--disabled .menu-row-title { opacity: 0.45; }
 .menu-row--static { background-color: rgba(0, 0, 0, 0); padding: 4px 18px; margin-bottom: 2px; }
 .menu-row-title { color: var(--ink); -unity-font-style: bold; font-size: var(--fs-body); }
 .menu-row-sub { color: rgba(22, 22, 26, 0.70); font-size: var(--fs-small); white-space: normal; }

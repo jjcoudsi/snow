@@ -15,6 +15,10 @@ namespace Snow.Game
   using Snow.Sim.UI;
   using static ViewKit;
 
+  public enum PipKind { Damage, Gunfire, Whistle, Siren }
+
+  struct DirPip { public PipKind Kind; public Vector3 Source; public float Left, Life; }
+
   public sealed class HudView
   {
     public const int EyePool = 16;
@@ -55,11 +59,17 @@ namespace Snow.Game
     readonly int[] _noteKey = new int[NoteFeed.Max];
     // banner, captions, saved
     readonly VisualElement _bannerWrap, _captionWrap, _saved;
-    readonly Label _banner, _caption;
-    float _captionLeft, _savedLeft;
-    string _captionId;
+    readonly Label _banner;
+    readonly Label[] _captions = new Label[NoteFeed.Max];
+    readonly int[] _captionKey = new int[NoteFeed.Max];
+    float _savedLeft;
     int _captionSize = -1;
     bool _captionsOn = true;
+    // direction pips (damage, gunfire, whistle, siren) on a ring around the screen centre
+    public const int PipPool = 8;
+    readonly ShapeIcon[] _pips = new ShapeIcon[PipPool];
+    readonly DirPip[] _pipData = new DirPip[PipPool];
+    float _dmgShown;
     // health
     readonly VisualElement _health, _healthFill;
     int _hp = -1;
@@ -136,7 +146,14 @@ namespace Snow.Game
       _bannerWrap = El(Root, "banner-wrap");
       _banner = Txt(_bannerWrap, "search-banner");
       _captionWrap = El(Root, "caption-wrap");
-      _caption = Txt(_captionWrap, "caption", "txt caption--medium");
+      for (int i = 0; i < _captions.Length; i++) { _captions[i] = Txt(_captionWrap, null, "txt caption caption--medium"); _captions[i].style.display = DisplayStyle.None; }
+      var pips = El(Root, "pips", "layer");
+      for (int i = 0; i < PipPool; i++)
+      {
+        _pips[i] = Add(pips, new ShapeIcon(ShapeIcon.Kind.Chevron), "dir-pip");
+        _pips[i].usageHints = UsageHints.DynamicTransform;
+        _pips[i].style.display = DisplayStyle.None;
+      }
       _saved = El(Root, "saved");
       Add(_saved, new ShapeIcon(ShapeIcon.Kind.Disc), "saved-disc");
       var savedLabel = Txt(_saved, "saved-label");
@@ -187,10 +204,15 @@ namespace Snow.Game
 
     // ---- captions + saved disc (called by the game through HudOwner) -------------------------------
 
-    public void Caption(string id, float seconds)
+    /// <summary>A direction pip toward a world source (damage, gunfire, whistle, siren) for a few seconds.
+    /// The same kind refreshes its pip instead of stacking.</summary>
+    public void Pip(PipKind kind, Vector3 source, float seconds)
     {
-      _captionId = id; _captionLeft = seconds;
-      SetText(_caption, id != null ? _ids.Get(id) : "");
+      int slot = -1;
+      for (int i = 0; i < PipPool; i++) if (_pipData[i].Left > 0f && _pipData[i].Kind == kind) { slot = i; break; }
+      if (slot < 0) for (int i = 0; i < PipPool; i++) if (_pipData[i].Left <= 0f) { slot = i; break; }
+      if (slot < 0) slot = 0;
+      _pipData[slot] = new DirPip { Kind = kind, Source = source, Left = seconds, Life = seconds };
     }
 
     public void CaptionSettings(bool on, int size)
@@ -198,22 +220,27 @@ namespace Snow.Game
       _captionsOn = on;
       if (size == _captionSize) return;
       _captionSize = size;
-      Class(_caption, "caption--small", size == 0);
-      Class(_caption, "caption--medium", size == 1);
-      Class(_caption, "caption--large", size >= 2);
+      for (int i = 0; i < _captions.Length; i++)
+      {
+        Class(_captions[i], "caption--small", size == 0);
+        Class(_captions[i], "caption--medium", size == 1);
+        Class(_captions[i], "caption--large", size >= 2);
+      }
     }
 
     public void FlashSaved(float seconds = 2f) => _savedLeft = seconds;
 
     // ---- per frame --------------------------------------------------------------------------------
 
-    public void Tick(HudSnapshot s, float dt, bool phoneUp)
+    public void Tick(HudSnapshot s, float dt, bool phoneUp, NoteFeed captions, bool reduceFlash)
     {
       if (s == null) return;
       TickHeat(s);
       TickCompass(s);
       TickCentre(phoneUp);
-      TickEyes(s);
+      TickEyes(s, reduceFlash);
+      TickPips(dt, reduceFlash);
+      TickCaptions(captions);
       TickNotes(s);
       TickBottom(s);
 
@@ -221,13 +248,14 @@ namespace Snow.Game
       Show(_bannerWrap, stop);
       if (stop) SetText(_banner, _ids.Get(PoliceText.Stop)); // requested: a dedicated search-banner id
 
-      _captionLeft -= dt;
-      Show(_captionWrap, _captionsOn && _captionId != null && _captionLeft > 0f);
       _savedLeft -= dt;
       Class(_saved, "saved--on", _savedLeft > 0f);
 
+      // reduce flashing: no flash, a slow steady fade instead (A8)
       float flash = _x.Combat != null ? Mathf.Clamp01(_x.Combat.DamageFlash) : 0f;
-      Opacity(_dmgL, flash); Opacity(_dmgR, flash);
+      if (reduceFlash) { float target = flash > 0f ? 0.45f : 0f; _dmgShown = Mathf.MoveTowards(_dmgShown, target, dt * 0.9f); }
+      else _dmgShown = flash;
+      Opacity(_dmgL, _dmgShown); Opacity(_dmgR, _dmgShown);
     }
 
     void TickHeat(HudSnapshot s)
@@ -331,13 +359,14 @@ namespace Snow.Game
           Class(_hit, "hit--kill", kind == 2);
           Opacity(_hit, Mathf.Clamp01((total - t) / HitFade));
           float sc = kind == 2 ? Mathf.Lerp(KillPopScale, 1f, Mathf.Clamp01(t / KillPop)) : 1f;
-          float inner = 12f * sc, len = 12f * sc, w = 3f * (kind == 2 ? 1.25f : 1f);
+          // head hits get longer arms, kills thicker ones: shape differs, not only colour
+          float inner = 12f * sc, len = (kind == 1 ? 18f : 12f) * sc, w = 3f * (kind == 2 ? 1.5f : 1f);
           Place(_hitArms[0], inner, -w / 2, len, w); Place(_hitArms[1], -inner - len, -w / 2, len, w);
           Place(_hitArms[2], -w / 2, inner, w, len); Place(_hitArms[3], -w / 2, -inner - len, w, len);
         }
       }
 
-      // InteractionSystem.Prompt builds its string each call (not ours; see report); we set it only when it changed
+      // set only when the prompt text changed
       string pr = _x.Interact != null ? _x.Interact.Prompt() : null;
       float packT = _x.Interact != null ? _x.Interact.PackProgress : 0f;
       bool showPrompt = !string.IsNullOrEmpty(pr);
@@ -355,7 +384,58 @@ namespace Snow.Game
       st.left = x; st.top = y; st.width = w; st.height = h;
     }
 
-    void TickEyes(HudSnapshot s)
+    void TickCaptions(NoteFeed feed)
+    {
+      int n = _captionsOn && feed != null ? feed.Notes.Count : 0;
+      Show(_captionWrap, n > 0);
+      for (int i = 0; i < _captions.Length; i++)
+      {
+        var l = _captions[i];
+        if (i >= n) { Show(l, false); _captionKey[i] = 0; continue; }
+        var c = feed.Notes[n - 1 - i]; // oldest on top, newest nearest the hotbar
+        Show(l, true);
+        int key;
+        unchecked { key = (c.Id != null ? c.Id.GetHashCode() : 1) * 31 + (c.From != null ? c.From.GetHashCode() : 0) * 7 + c.Count * 131 + 1; }
+        if (key != _captionKey[i])
+        {
+          _captionKey[i] = key;
+          string body = _ids.Get(c.Id);
+          // speaker prefix "Cop: ..." (requested: a caption-speaker id); sound captions have no speaker
+          l.text = c.From != null ? HudPresenter.FromName(c.From) + ": " + body : body;
+        }
+        Opacity(l, Mathf.Clamp01((c.Life - c.Age) * 2f));
+      }
+    }
+
+    void TickPips(float dt, bool reduceFlash)
+    {
+      float heading = _x.Look != null ? _x.Look.Yaw : 0f;
+      Vector3 pos = _x.Motor != null ? _x.Motor.Pos : Vector3.zero;
+      float pw = Root.layout.width, ph = Root.layout.height;
+      float rx = pw > 0f ? pw * 0.5f - 70f : 400f, ry = ph > 0f ? ph * 0.5f - 70f : 300f;
+      for (int i = 0; i < PipPool; i++)
+      {
+        ref var d = ref _pipData[i];
+        var icon = _pips[i];
+        if (d.Left <= 0f) { Show(icon, false); continue; }
+        d.Left -= dt;
+        float ang = Mathf.Atan2(d.Source.x - pos.x, d.Source.z - pos.z);
+        float rel = Mathf.DeltaAngle(heading * Mathf.Rad2Deg, ang * Mathf.Rad2Deg); // 0 = ahead, +90 = right
+        float rad = rel * Mathf.Deg2Rad;
+        Show(icon, true);
+        Class(icon, "dir-pip--damage", d.Kind == PipKind.Damage);
+        Class(icon, "dir-pip--gunfire", d.Kind == PipKind.Gunfire);
+        Class(icon, "dir-pip--whistle", d.Kind == PipKind.Whistle);
+        Class(icon, "dir-pip--siren", d.Kind == PipKind.Siren);
+        icon.style.translate = new Translate(pw * 0.5f + Mathf.Sin(rad) * rx, ph * 0.5f - Mathf.Cos(rad) * ry);
+        icon.style.rotate = new Rotate(rel);
+        float a = Mathf.Clamp01(d.Left / Mathf.Max(0.2f, d.Life * 0.3f));
+        if (!reduceFlash && d.Kind == PipKind.Siren) a *= 0.7f + 0.3f * Mathf.Sin(_x.T * 6f);
+        Opacity(icon, a);
+      }
+    }
+
+    void TickEyes(HudSnapshot s, bool reduceFlash)
     {
       var cam = _x.Cam;
       var panel = Root.panel;
@@ -377,7 +457,7 @@ namespace Snow.Game
         icon.State = e.State;
         icon.Fill01 = e.Fill01;
         icon.style.translate = new Translate(p.x, p.y);
-        float sc = e.State == EyeState.Chasing ? pulse : 1f;
+        float sc = e.State == EyeState.Chasing && !reduceFlash ? pulse : 1f;
         icon.style.scale = new Scale(new Vector2(sc, sc));
       }
     }

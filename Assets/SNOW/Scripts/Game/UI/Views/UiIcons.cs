@@ -346,7 +346,7 @@ namespace Snow.Game
   /// <summary>Small static shapes: heart (health), diamond (compass marker), phone (badge chip), disc (saved).</summary>
   public sealed class ShapeIcon : UiIcon
   {
-    public enum Kind { Heart, Diamond, Phone, Disc }
+    public enum Kind { Heart, Diamond, Phone, Disc, Chevron }
     readonly Kind _kind;
 
     public ShapeIcon(Kind kind) { _kind = kind; }
@@ -376,6 +376,13 @@ namespace Snow.Game
           FillStroke(p, Fill, 2.5f);
           RoundRect(p, r.x + r.width * 0.18f, r.y + r.height * 0.14f, r.width * 0.64f, r.height * 0.62f, 3f);
           p.fillColor = Accent; p.Fill();
+          break;
+        case Kind.Chevron: // points up; rotated toward the source
+          p.BeginPath();
+          p.MoveTo(new Vector2(c.x, r.y + 2f)); p.LineTo(new Vector2(r.xMax - 2f, r.yMax - 4f));
+          p.LineTo(new Vector2(c.x, r.yMax - s * 0.3f)); p.LineTo(new Vector2(r.x + 2f, r.yMax - 4f));
+          p.ClosePath();
+          FillStroke(p, Fill, 3f);
           break;
         case Kind.Disc:
           Circle(p, c, s * 0.46f);

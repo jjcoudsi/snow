@@ -26,7 +26,12 @@ namespace Snow.Game
 
     /// <summary>SnowGame.OnGUI asks this before drawing the IMGUI HUD. True when there is no owner, the views
     /// are off (F9 or init failed), or the scene has no new view yet (title, summary, end screens).</summary>
-    public static bool DrawImgui(SnowGame.Scene scene) => Current == null || !Current.ViewsOn || !Covers(scene);
+    public static bool DrawImgui(SnowGame.Scene scene) => Current == null || !Current.ViewsOn || !Covers(scene) || Current.LegacyInteractive(scene);
+
+    /// <summary>Until the game drives <see cref="Router"/> (RouterDriven), the phone and pause stay on IMGUI so
+    /// they keep working with the keyboard: while either is up, IMGUI draws and the views hide.</summary>
+    bool LegacyInteractive(SnowGame.Scene scene) =>
+      !RouterDriven && (scene == SnowGame.Scene.Pause || (_x != null && _x.Hud != null && (_x.Hud.PhoneOpen || _x.Hud.PhoneRaise > 0.02f)));
 
     static bool Covers(SnowGame.Scene scene) => scene == SnowGame.Scene.Play || scene == SnowGame.Scene.Pause;
 
@@ -58,6 +63,12 @@ namespace Snow.Game
     /// <summary>Copy today's IMGUI phone open/close and the pause scene into <see cref="Router"/> (until the
     /// game routes input into the router itself; then set false).</summary>
     public bool MirrorLegacy = true;
+    /// <summary>Set true by the game once UiRouter.Handle is called every frame and its intents are acted on.
+    /// Until then the phone and pause are drawn by IMGUI (see DrawImgui) and the views show the HUD only.</summary>
+    public bool RouterDriven;
+    /// <summary>Caption lane (GAME_PLAN 11.2; A6): sound-designer pushes caption ids here (From = speaker id or null).</summary>
+    public readonly NoteFeed Captions = new NoteFeed();
+    MoodDirector _mood;
     /// <summary>Contacts app rows (name.* ids). M1's regulars plus Pike's card.</summary>
     public IReadOnlyList<string> Contacts = new[] { "brenda", "jo", "walt", "pike" };
 
@@ -74,6 +85,7 @@ namespace Snow.Game
     {
       _x = x;
       _game = GetComponent<SnowGame>();
+      _mood = GetComponent<MoodDirector>();
       Current = this;
       Ready = TryBuild();
       ViewsOn = Ready;
@@ -153,7 +165,10 @@ namespace Snow.Game
     // ---- game-facing API ----------------------------------------------------------------------------
 
     /// <summary>Shows a caption (string id) on the captions line for a few seconds.</summary>
-    public void Caption(string id, float seconds = 3f) { if (_hud != null) _hud.Caption(id, seconds); }
+    public void Caption(string id, string speakerId = null) => Captions.Push(id, NoteKind.Info, speakerId);
+
+    /// <summary>A direction pip at the screen edge toward a world source (damage, gunfire, whistle, siren).</summary>
+    public void Pip(PipKind kind, Vector3 source, float seconds = 2f) { if (_hud != null) _hud.Pip(kind, source, seconds); }
 
     /// <summary>Captions on/off and size (0 small, 1 medium, 2 large) from SettingsData.</summary>
     public void CaptionSettings(bool on, int size) { if (_hud != null) _hud.CaptionSettings(on, size); }
@@ -198,19 +213,22 @@ namespace Snow.Game
       if (!ViewsOn || _x == null || _game == null || _x.Sim == null || _x.Sim.State == null) return;
       _watch.Restart();
       var scene = _game.scene;
-      bool covered = Covers(scene);
+      bool covered = Covers(scene) && !LegacyInteractive(scene);
       ViewKit.Show(_root, covered);
       if (!covered) { LastTickMs = 0; return; }
 
       float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
       var snap = _x.Hud != null ? _x.Hud.Snapshot : null;
-      if (MirrorLegacy) Mirror(scene);
+      if (MirrorLegacy && !RouterDriven) Mirror(scene);
+      Captions.Tick(dt);
+      bool reduceFlash = _mood != null && _mood.ReduceFlashing;
+      AutoSiren(snap);
 
       var phoneModel = Router.Phone;
       bool phoneOpen = phoneModel.IsOpen;
       float raise = MirrorLegacy && _x.Hud != null ? _x.Hud.PhoneRaise : (_raise += ((phoneOpen ? 1f : 0f) - _raise) * (1f - Mathf.Exp(-12f * dt)));
 
-      _hud.Tick(snap, dt, raise >= 0.5f);
+      _hud.Tick(snap, dt, raise >= 0.5f, Captions, reduceFlash);
 
       var gate = snap == null || snap.SaveBlockedId == null ? SaveGateResult.Calm : SaveGateResult.No(snap.SaveBlockedId);
       var story = _x.Sim.Story;
@@ -230,6 +248,27 @@ namespace Snow.Game
       _menu.Tick(Router.Menus);
       _watch.Stop();
       LastTickMs = _watch.Elapsed.TotalMilliseconds;
+    }
+
+    float _sirenT;
+
+    /// <summary>At 2+ stars, a siren pip toward the nearest chasing cop every second (the 3D siren is from 2 stars).</summary>
+    void AutoSiren(HudSnapshot snap)
+    {
+      if (snap == null || snap.Stars < 2 || _x.Motor == null) return;
+      _sirenT -= Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+      if (_sirenT > 0f) return;
+      _sirenT = 1f;
+      var eyes = snap.Eyes; var pos = _x.Motor.Pos;
+      float best = float.MaxValue; Vector3 src = default; bool any = false;
+      for (int i = 0; i < eyes.Count; i++)
+      {
+        if (eyes[i].State != EyeState.Chasing && eyes[i].State != EyeState.Lost) continue;
+        var p = GameContext.ToUnity(eyes[i].Pos);
+        float d = (p - pos).sqrMagnitude;
+        if (d < best) { best = d; src = p; any = true; }
+      }
+      if (any) _hud.Pip(PipKind.Siren, src, 1.4f);
     }
 
     /// <summary>Today's phone and pause live in HudPresenter and SnowGame.scene; reflect them into the router.</summary>
