@@ -346,10 +346,13 @@ namespace Snow.Game
   /// <summary>Small static shapes: heart (health), diamond (compass marker), phone (badge chip), disc (saved).</summary>
   public sealed class ShapeIcon : UiIcon
   {
-    public enum Kind { Heart, Diamond, Phone, Disc, Chevron }
-    readonly Kind _kind;
+    public enum Kind { Heart, Diamond, Phone, Disc, Chevron, Burst, Whistle, Siren }
+    Kind _kind;
 
     public ShapeIcon(Kind kind) { _kind = kind; }
+
+    /// <summary>Changes the shape (pooled direction pips); repaints only on change.</summary>
+    public void SetKind(Kind kind) { if (kind == _kind) return; _kind = kind; MarkDirtyRepaint(); }
 
     protected override void Draw(Painter2D p, Rect r)
     {
@@ -383,6 +386,38 @@ namespace Snow.Game
           p.LineTo(new Vector2(c.x, r.yMax - s * 0.3f)); p.LineTo(new Vector2(r.x + 2f, r.yMax - 4f));
           p.ClosePath();
           FillStroke(p, Fill, 3f);
+          break;
+        case Kind.Burst: // gunfire: 8-point spiky burst
+          p.BeginPath();
+          for (int i = 0; i < 16; i++)
+          {
+            float a = (-90f + i * 22.5f) * Mathf.Deg2Rad, rad = (i & 1) == 0 ? s * 0.48f : s * 0.22f;
+            var v = new Vector2(c.x + Mathf.Cos(a) * rad, c.y + Mathf.Sin(a) * rad);
+            if (i == 0) p.MoveTo(v); else p.LineTo(v);
+          }
+          p.ClosePath();
+          FillStroke(p, Fill, 2.5f);
+          break;
+        case Kind.Whistle: // whistle: circle with two sound arcs above
+          Circle(p, new Vector2(c.x, c.y + s * 0.14f), s * 0.24f);
+          FillStroke(p, Fill, 2.5f);
+          p.lineWidth = 3.5f;
+          for (int k = 0; k < 2; k++)
+          {
+            p.strokeColor = Stroke;
+            p.BeginPath(); p.Arc(new Vector2(c.x, c.y + s * 0.14f), s * (0.34f + k * 0.12f), Angle.Degrees(-135f), Angle.Degrees(-45f)); p.Stroke();
+            p.strokeColor = Fill; p.lineWidth = 2f;
+            p.BeginPath(); p.Arc(new Vector2(c.x, c.y + s * 0.14f), s * (0.34f + k * 0.12f), Angle.Degrees(-135f), Angle.Degrees(-45f)); p.Stroke();
+            p.lineWidth = 3.5f;
+          }
+          break;
+        case Kind.Siren: // siren: dome lamp on a base bar
+          p.BeginPath();
+          p.Arc(new Vector2(c.x, c.y + s * 0.12f), s * 0.3f, Angle.Degrees(180f), Angle.Degrees(360f));
+          p.ClosePath();
+          FillStroke(p, Fill, 2.5f);
+          RoundRect(p, c.x - s * 0.44f, c.y + s * 0.14f, s * 0.88f, s * 0.2f, 3f);
+          FillStroke(p, Fill, 2.5f);
           break;
         case Kind.Disc:
           Circle(p, c, s * 0.46f);

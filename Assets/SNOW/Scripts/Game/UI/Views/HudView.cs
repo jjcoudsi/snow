@@ -423,12 +423,15 @@ namespace Snow.Game
         float rel = Mathf.DeltaAngle(heading * Mathf.Rad2Deg, ang * Mathf.Rad2Deg); // 0 = ahead, +90 = right
         float rad = rel * Mathf.Deg2Rad;
         Show(icon, true);
+        // shape per kind (not colour only): chevron, burst, whistle, siren dome
+        icon.SetKind(d.Kind == PipKind.Damage ? ShapeIcon.Kind.Chevron : d.Kind == PipKind.Gunfire ? ShapeIcon.Kind.Burst
+                   : d.Kind == PipKind.Whistle ? ShapeIcon.Kind.Whistle : ShapeIcon.Kind.Siren);
         Class(icon, "dir-pip--damage", d.Kind == PipKind.Damage);
         Class(icon, "dir-pip--gunfire", d.Kind == PipKind.Gunfire);
         Class(icon, "dir-pip--whistle", d.Kind == PipKind.Whistle);
         Class(icon, "dir-pip--siren", d.Kind == PipKind.Siren);
         icon.style.translate = new Translate(pw * 0.5f + Mathf.Sin(rad) * rx, ph * 0.5f - Mathf.Cos(rad) * ry);
-        icon.style.rotate = new Rotate(rel);
+        icon.style.rotate = new Rotate(d.Kind == PipKind.Damage ? rel : 0f); // only the chevron points; the others stay upright to read
         float a = Mathf.Clamp01(d.Left / Mathf.Max(0.2f, d.Life * 0.3f));
         if (!reduceFlash && d.Kind == PipKind.Siren) a *= 0.7f + 0.3f * Mathf.Sin(_x.T * 6f);
         Opacity(icon, a);
