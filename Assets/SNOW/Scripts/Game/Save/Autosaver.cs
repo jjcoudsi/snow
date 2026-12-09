@@ -10,6 +10,7 @@ namespace Snow.Game
   using Snow.Sim.Save;
   using Snow.Game.Save;
   using Snow.Sim.UI;
+  using Snow.Sim.Text;
 
   public sealed class Autosaver
   {
@@ -21,7 +22,13 @@ namespace Snow.Game
     /// <summary>New run: a pending autosave from the old run is dropped.</summary>
     public void ResetRun() { _policy = new AutosavePolicy(); }
 
-    SaveGateInput Frame() => SaveGateInput.From(_x.Sim.State, false, false, false, _x.Motor.OnGround);
+    // the router knows the live sale / talk / caller facts; without the views, a sale is still a sale
+    SaveGateInput Frame()
+    {
+      var o = HudOwner.Current;
+      return o != null ? o.Router.BuildGateInput(_x.Sim.State, _x.Motor.OnGround)
+                       : SaveGateInput.From(_x.Sim.State, _x.Street.SaleOpen, false, false, _x.Motor.OnGround);
+    }
 
     /// <summary>The 06:00 day start (summary screen → next morning).</summary>
     public void OnDayStart() { var f = Frame(); _policy.OnTrigger(AutosaveTrigger.DayStart, _x.Sim.State, f); }
@@ -58,6 +65,60 @@ namespace Snow.Game
       var o = HudOwner.Current; if (o != null) o.FlashSaved();
       return true;
     }
+
+    // ---- load ---------------------------------------------------------------------------------
+
+    /// <summary>What is on disk for every menu slot (exists + label), for the Load list and Continue.</summary>
+    public void RefreshSlots(MenuModel menus)
+    {
+      string root = Application.persistentDataPath;
+      for (int i = 0; i < MenuModel.SlotIds.Length; i++)
+      {
+        string id = MenuModel.SlotIds[i], path, err;
+        long? t = SaveStore.TrySlotPath(root, id, out path, out err) ? SaveStore.LastWriteTicks(path) : null;
+        menus.SetSlot(id, t.HasValue, t.HasValue ? new System.DateTime(t.Value, System.DateTimeKind.Utc).ToLocalTime().ToString("g") : null);  // loc-ok: date label
+      }
+    }
+
+    /// <summary>The most recently written slot, or null (Continue).</summary>
+    public string LatestSlot()
+    {
+      string root = Application.persistentDataPath, best = null; long bestT = long.MinValue;
+      for (int i = 0; i < MenuModel.SlotIds.Length; i++)
+      {
+        string path, err;
+        if (!SaveStore.TrySlotPath(root, MenuModel.SlotIds[i], out path, out err)) continue;
+        long? t = SaveStore.LastWriteTicks(path);
+        if (t.HasValue && t.Value > bestT) { bestT = t.Value; best = MenuModel.SlotIds[i]; }
+      }
+      return best;
+    }
+
+    /// <summary>Reads a slot (SaveStore.Load → SaveCodec.Load at the M1 day length; a damaged file falls back to
+    /// its .bak). Says why in a note when it fails. The caller adopts r.Data.State (SimHost.LoadM1).</summary>
+    public LoadResult TryLoad(string slot)
+    {
+      string path, err;
+      if (slot == null || !SaveStore.TrySlotPath(Application.persistentDataPath, slot, out path, out err))
+      { _x.Hud.NoteId("ui.load.none", Palette.Bad); return LoadResult.Fail(SaveReason.Io, "no slot"); }
+      double daySec = _x.Sim.M1DaySec; int hz = _x.Sim.Ticker.Hz;
+      var r = SaveStore.Load(path, text => SaveCodec.Load(text, daySec, hz));
+      if (r.Ok) return r;
+      Debug.LogWarning("SNOW load " + slot + " refused: " + r.ReasonKey + " " + r.Detail);  // loc-ok: dev log
+      if (r.ReasonKey == SaveReason.Newer || r.ReasonKey == SaveReason.Migrate) _x.Hud.NoteId("ui.load.newer", Palette.Bad);
+      else _x.Hud.NoteId("ui.save.fail", Palette.Bad);  // writer: a plain "that save can't be read" id would fit better
+      return r;
+    }
+
+    /// <summary>After a load from a .bak: say so, with the backup's day and time (ui.load.fail).</summary>
+    public void NoteLoaded(LoadResult r)
+    {
+      if (r == null || !r.Ok || !r.FromBackup) return;
+      var clock = r.Data.State.Clock;
+      _x.Hud.Note(Loc.Format("ui.load.fail", _args.Clear().Set("day", clock.Day).Set("time", clock.MinuteOfDay)), Palette.Alert);
+    }
+
+    readonly LocArgs _args = new LocArgs(2);
 
     void Write(string reason)
     {

@@ -161,7 +161,24 @@ namespace Snow.Game
     void NewGameM1(SnowConfig c)
     {
       if (Defs == null) Defs = LoadDefs();
-      State = M1Run.NewGame((ulong)Mathf.Max(0, c.seed), Defs);
+      AdoptM1(M1Run.NewGame((ulong)Mathf.Max(0, c.seed), Defs), true);
+    }
+
+    /// <summary>The M1 day length (DayRules), for SaveCodec.Load so a loaded clock keeps the M1 day.</summary>
+    public double M1DaySec { get { if (Defs == null) Defs = LoadDefs(); return DayRules.FromDefs(Defs).DaySec; } }
+
+    /// <summary>Load: a state SaveCodec rebuilt becomes the live M1 run (no opening Start: it is mid-run).</summary>
+    public void LoadM1(SnowConfig c, GameState loaded)
+    {
+      BuildRules(c);
+      Mode = SimMode.M1;
+      if (Defs == null) Defs = LoadDefs();
+      AdoptM1(loaded, false);
+    }
+
+    void AdoptM1(GameState state, bool start)
+    {
+      State = state;
       M1 = new M1Run(State, Defs, new SidewalkCopNav(Graph));
       Law = M1.Police; Econ = M1.Econ; Orders = M1.Orders; Opening = M1.Opening;
       Bench = M1.Bench; Wallet = M1.Wallet; Bag = M1.Bag;
@@ -173,7 +190,7 @@ namespace Snow.Game
       foreach (var st in State.World.Stashes) _stashes[st.Id] = new Stash(st);
       Events.Clear(); _mod.Clear();
       Ticker.Reset();
-      M1.Start(Events);
+      if (start) M1.Start(Events);
     }
 
     /// <summary>Brain fallback spot (backup spawn, stuck reposition, despawn walk): outside the station door.</summary>

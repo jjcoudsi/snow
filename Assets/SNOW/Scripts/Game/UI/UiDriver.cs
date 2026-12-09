@@ -15,7 +15,10 @@ namespace Snow.Game
 
   public sealed class UiDriver
   {
-    public enum Act { None, Pause, Resume, NewGame, Title, Quit }
+    public enum Act { None, Pause, Resume, NewGame, Title, Quit, Loaded }
+
+    /// <summary>The save read by the last Act.Loaded (SnowGame adopts it, then clears it).</summary>
+    public Snow.Sim.Save.LoadResult Loaded;
 
     GameContext _x;
     public void Init(GameContext x) { _x = x; }
@@ -51,22 +54,31 @@ namespace Snow.Game
       switch (res.Menu.Kind)
       {
         case MenuIntentKind.Resume:
-        case MenuIntentKind.Continue:
           r.Menus.CloseAll(); r.Sync(); return Act.Resume;
-        case MenuIntentKind.Save: _x.Save.WriteSlot(res.Menu.SlotId); break;
-        case MenuIntentKind.Load:
-          // no runtime loader yet (SimHost has no apply-a-LoadResult path): say so rather than pretend
-          Debug.LogWarning("SNOW: load from " + res.Menu.SlotId + " is not wired yet");  // loc-ok: dev log
-          _x.Sfx.Play("uiDeny");  // writer: a "loading isn't in this build yet" note id would help
-          break;
+        case MenuIntentKind.Continue: { var a = Load(_x.Save.LatestSlot()); if (a == Act.None) break; r.Menus.CloseAll(); r.Sync(); return a; }
+        case MenuIntentKind.Save: _x.Save.WriteSlot(res.Menu.SlotId); _x.Save.RefreshSlots(r.Menus); break;
+        case MenuIntentKind.Load: { var a = Load(res.Menu.SlotId); if (a != Act.None) { r.Menus.CloseAll(); r.Sync(); return a; } break; }
         case MenuIntentKind.NewGame: r.Menus.CloseAll(); r.Sync(); return Act.NewGame;
         case MenuIntentKind.QuitToMenu: r.Menus.CloseAll(); r.Sync(); return Act.Title;
         case MenuIntentKind.QuitToDesktop: return Act.Quit;
       }
+      if (res.Paused || res.Phone.Kind == PhoneIntentKind.OpenLoad || res.Phone.Kind == PhoneIntentKind.OpenSave) _x.Save.RefreshSlots(r.Menus);
       if (res.Paused) return Act.Pause;
       if (scene == SnowGame.Scene.Pause && !r.Menus.IsOpen) { r.Sync(); return Act.Resume; }
       return Act.None;
     }
+
+    /// <summary>Reads a slot; Act.Loaded with <see cref="Loaded"/> set, or None (the note says why).</summary>
+    public Act Load(string slot)
+    {
+      var lr = _x.Save.TryLoad(slot);
+      if (!lr.Ok) { _x.Sfx.Play("uiDeny"); return Act.None; }
+      Loaded = lr;
+      return Act.Loaded;
+    }
+
+    /// <summary>Title screen: the newest save, if any.</summary>
+    public Act Continue() => _x.Save.LatestSlot() != null ? Load(_x.Save.LatestSlot()) : Act.None;
 
     static UiCommand Read(UiLayer top)
     {

@@ -158,6 +158,7 @@ namespace Snow.Game
 
     void OnDestroy()
     {
+      if (_appliedFrom != null) _appliedFrom.Changed -= OnSettingsChanged;
       if (Current == this) Current = null;
       TearDown();
     }
@@ -181,6 +182,39 @@ namespace Snow.Game
 
     /// <summary>UI scale 0.8..1.5 from SettingsData.</summary>
     public void SetUiScale(float scale) { if (_panel != null) _panel.scale = Mathf.Clamp(scale, 0.8f, 1.5f); }
+
+    int _settingsFrame = -1;
+
+    /// <summary>The Settings screen's keys for this frame. UiDriver should call this right before UiRouter.Handle
+    /// and skip Handle when it returns true (row focus, value edits, bindings page). If nobody calls it, LateUpdate
+    /// does (then Q/Esc on the bindings page leaves Settings outright instead of going back one page).</summary>
+    public bool HandleSettingsInput()
+    {
+      _settingsFrame = Time.frameCount;
+      return Ready && ViewsOn && _menu != null && _menu.Settings.Handle(Router.Menus);
+    }
+
+    SettingsController _appliedFrom;
+    bool _settingsDirty = true;
+    void OnSettingsChanged() => _settingsDirty = true;
+
+    /// <summary>UI scale and caption on/size from SettingsController.Current (on change only).</summary>
+    void ApplySettings()
+    {
+      var sc = SettingsController.Current;
+      if (sc != _appliedFrom)
+      {
+        if (_appliedFrom != null) _appliedFrom.Changed -= OnSettingsChanged;
+        _appliedFrom = sc;
+        if (sc != null) sc.Changed += OnSettingsChanged;
+        _settingsDirty = true;
+      }
+      if (sc == null || !_settingsDirty) return;
+      _settingsDirty = false;
+      var d = sc.Data;
+      SetUiScale(d.UiScale);
+      CaptionSettings(d.Captions, d.CaptionSize);
+    }
 
     /// <summary>Text tables changed (language switch): rebuild every cached label.</summary>
     public void InvalidateText()
@@ -221,7 +255,10 @@ namespace Snow.Game
       var snap = _x.Hud != null ? _x.Hud.Snapshot : null;
       if (MirrorLegacy && !RouterDriven) Mirror(scene);
       Captions.Tick(dt);
-      bool reduceFlash = _mood != null && _mood.ReduceFlashing;
+      ApplySettings();
+      if (_settingsFrame != Time.frameCount) HandleSettingsInput();
+      var scData = SettingsController.Current != null ? SettingsController.Current.Data : null;
+      bool reduceFlash = (_mood != null && _mood.ReduceFlashing) || (scData != null && scData.ReduceFlashing);
       AutoSiren(snap);
 
       var phoneModel = Router.Phone;

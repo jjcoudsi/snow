@@ -36,6 +36,8 @@ namespace Snow.Game
 
     public bool PhoneOpen;
     public float PhoneRaise;
+    /// <summary>A save exists (title shows Continue on C). Set by SnowGame on the title.</summary>
+    public bool TitleCanContinue;
     int _phoneApp, _phoneSel;
     /// <summary>The job list and compass job from the last <see cref="RefreshJobs"/> (pooled; read only).</summary>
     public IReadOnlyList<Job> Jobs;
@@ -643,6 +645,7 @@ namespace Snow.Game
       for (int i = 0; i < TITLE_LINES.Length; i++) Label(Loc.Get(TITLE_LINES[i]), VW / 2, 378 + i * 38, 17, Shapes.Hex("#e6ebf5"), TextAnchor.MiddleCenter);
       Label(Loc.Format("ui.legacy.title.goal", _args.Clear().Set("amount", Sim.Legacy.DebtTotal()).Set("days", Sim.Legacy.Days)), VW / 2, 540, 18, Palette.Gold, TextAnchor.MiddleCenter, true);
       Label(Loc.Get("ui.legacy.title.start"), VW / 2, 640, 28, Color.white, TextAnchor.MiddleCenter, true);
+      if (TitleCanContinue) Label(Loc.Get("ui.menu.continue"), VW / 2, 682, 20, Palette.Gold, TextAnchor.MiddleCenter, true);  // C (writer: a "{continue:key} Continue" id)
     }
 
     void DrawSummary()

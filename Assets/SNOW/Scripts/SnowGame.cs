@@ -74,7 +74,7 @@ namespace Snow
       Snow.Game.DevTools.DevPanel.Attach(gameObject, _x);
 #endif
       ResetRun();
-      scene = Scene.Title;
+      scene = Scene.Title; _x.Hud.TitleCanContinue = _x.Save.LatestSlot() != null;
       Time.timeScale = 0f;  // physics (shells, mags, bodies) only runs in Play
     }
 
@@ -102,21 +102,17 @@ namespace Snow
     // clicking back into the window (or the editor's Game view) must not also fire
     void OnApplicationFocus(bool focused) { if (focused && _x != null) _x.LockClick = true; }
 
-    void OnGUI()
-    {
-      if (_x == null || _x.Sim.State == null) return;
-      if (HudOwner.DrawImgui(scene)) _x.Hud.Draw(scene);
-      if (scene == Scene.Play) ArrestRing.Draw(_x);
-    }
+    void OnGUI() { if (_x == null || _x.Sim.State == null) return; if (HudOwner.DrawImgui(scene)) _x.Hud.Draw(scene); if (scene == Scene.Play) ArrestRing.Draw(_x); }
 
     // ---- run flow -------------------------------------------------------------------------------
 
-    void ResetRun()
+    /// <summary>A fresh run, or (with <paramref name="loaded"/>) the run a save rebuilt; the world resets either way.</summary>
+    void ResetRun(Snow.Sim.Save.LoadResult loaded = null)
     {
       _x.Fx.Clear();
       _x.Cops.Clear();
       _x.View.ResetRun();
-      _x.Sim.NewGame(_x.C);
+      if (loaded == null) _x.Sim.NewGame(_x.C); else _x.Sim.LoadM1(_x.C, loaded.Data.State);
       if (_x.Sim.IsM1) _x.M1.ResetRun();
       _x.Interact.ResetRun();
       _x.Street.ResetRun();
@@ -126,6 +122,7 @@ namespace Snow
       _x.Motor.PlaceAtMotel();
       _x.Cops.SpawnPatrols();
       _x.T = 0;
+      _x.Save.NoteLoaded(loaded);
     }
 
     /// <summary>Summary screen → the next morning.</summary>
@@ -158,7 +155,8 @@ namespace Snow
       Time.timeScale = locked ? 1f : 0f;
       _x.Sim.Ticker.Paused = !locked;
       if (s != Scene.Play && s != Scene.Pause) _x.Sfx.SetMusicState("silent");
-      if (s != Scene.Play) SnowInput.ClearToggles();  // no latched sprint/crouch/aim across menus
+      if (s != Scene.Play) SnowInput.ClearToggles();
+      if (s == Scene.Title) _x.Hud.TitleCanContinue = _x.Save.LatestSlot() != null;  // no latched sprint/crouch/aim across menus
     }
 
     void OnUi(UiDriver.Act a)
@@ -170,6 +168,7 @@ namespace Snow
         case UiDriver.Act.NewGame: RestartRun(); break;
         case UiDriver.Act.Title: GoTo(Scene.Title); break;
         case UiDriver.Act.Quit: Application.Quit(); break;
+        case UiDriver.Act.Loaded: ResetRun(_x.Ui.Loaded); _x.Ui.Loaded = null; GoTo(Scene.Play); break;
       }
     }
 
@@ -201,6 +200,7 @@ namespace Snow
         case Scene.Title:
           _x.T += dt; _x.Look.Orbit(_x.T);
           if (SnowInput.Pressed(K.Enter) || SnowInput.Pressed(K.Space)) { ResetRun(); GoTo(Scene.Play); }
+          else if (SnowInput.Pressed(K.C)) OnUi(_x.Ui.Continue());  // newest save (title line: ui.menu.continue)
           break;
         case Scene.Play:
           if (legacyUi && (SnowInput.Pressed(K.P) || SnowInput.Pressed(K.Escape))) { GoTo(Scene.Pause); break; }
