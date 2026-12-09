@@ -1,0 +1,84 @@
+/* SNOW overlay (M1-17): the phone (5 apps) and the street sale panel. Phone screen is neutral #101318
+   (navy stays police-only); product pink only on the product line. */
+
+/* ---- phone ---- */
+#phone {
+    position: absolute;
+    right: 120px; bottom: 0;
+    width: 420px; height: 760px;
+    padding: 18px;
+    background-color: #1b1d22;
+    border-radius: 54px;
+    border-width: var(--stroke);
+    border-color: var(--ink);
+}
+#phone-screen {
+    flex-grow: 1;
+    background-color: var(--screen);
+    border-radius: 38px;
+    padding: 18px 20px;
+    overflow: hidden;
+}
+#phone-status { flex-direction: row; justify-content: space-between; margin-bottom: 10px; }
+#phone-clock { font-size: var(--fs-small); color: var(--muted); }
+#phone-title { font-size: var(--fs-head); margin-bottom: 12px; }
+#phone-body { flex-grow: 1; }
+#phone-hint { font-size: var(--fs-small); color: var(--dim); -unity-text-align: middle-center; margin-top: 8px; }
+
+.home-grid { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
+.app-tile {
+    width: 46%; height: 150px;
+    margin-bottom: 14px;
+    border-radius: var(--r-lg);
+    background-color: rgba(234, 247, 255, 0.08);
+    border-width: var(--stroke);
+    border-color: rgba(0, 0, 0, 0);
+    align-items: center; justify-content: center;
+}
+.app-tile--selected { border-color: var(--gold); background-color: rgba(234, 247, 255, 0.16); }
+.app-icon { width: 64px; height: 64px; --icon-fill: var(--snow); --icon-stroke: var(--ink); --icon-accent: var(--brand); }
+.app-label { margin-top: 8px; font-size: var(--fs-small); }
+
+.row {
+    padding: 10px 14px;
+    margin-bottom: 8px;
+    border-radius: var(--r-md);
+    background-color: rgba(234, 247, 255, 0.06);
+    border-width: var(--stroke);
+    border-color: rgba(0, 0, 0, 0);
+}
+.row--selected { border-color: var(--gold); background-color: rgba(234, 247, 255, 0.14); }
+.row--disabled { opacity: 0.5; }
+.row-title { font-size: var(--fs-body); white-space: normal; }
+.row-sub { font-size: var(--fs-small); color: var(--muted); white-space: normal; }
+.row-sub--warn { color: var(--alert); }
+.row--msg { background-color: rgba(47, 127, 224, 0.28); }
+.row--empty { background-color: rgba(0, 0, 0, 0); }
+.row--empty .row-title { color: var(--muted); -unity-font-style: normal; }
+
+.pips { flex-direction: row; margin-top: 6px; }
+.pip { width: 18px; height: 18px; border-radius: 9px; margin-right: 6px; background-color: rgba(234, 247, 255, 0.18); }
+.pip--on { background-color: var(--gold); }
+
+/* ---- sale panel ---- */
+#sale-wrap { position: absolute; left: 0; right: 0; bottom: 200px; align-items: center; }
+#sale {
+    width: 600px;
+    padding: 20px 26px;
+    background-color: var(--panel-strong);
+    border-radius: var(--r-lg);
+    border-width: var(--stroke);
+    border-color: var(--ink);
+}
+#sale-title { font-size: var(--fs-head); }
+#sale-product { color: var(--product); margin-top: 6px; }
+#sale-ask { font-size: var(--fs-big); color: var(--good); margin-top: 8px; -unity-text-align: middle-center; }
+#sale-counter { color: var(--gold); -unity-text-align: middle-center; }
+.sale-row { flex-direction: row; align-items: center; margin-top: 10px; }
+#sale-patience-label { font-size: var(--fs-small); color: var(--muted); margin-right: 10px; }
+#sale-actions { flex-direction: row; justify-content: space-between; margin-top: 16px; }
+.sale-action { font-size: var(--fs-small); background-color: rgba(234, 247, 255, 0.10); border-radius: var(--r-sm); padding: 6px 12px; }
+.sale-action--main { background-color: var(--brand); }
+#sale-outcome { font-size: var(--fs-head); -unity-text-align: middle-center; margin-top: 12px; }
+.sale--sold #sale-outcome { color: var(--good); }
+.sale--walked #sale-outcome { color: var(--alert); }

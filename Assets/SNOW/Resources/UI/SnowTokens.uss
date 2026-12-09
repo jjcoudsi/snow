@@ -1,0 +1,37 @@
+/* SNOW UI tokens (M1-17). Art bible §4 palette as USS variables; GAME_PLAN 11.2 look rules.
+   Navy (#1d-#2d hue 205-235, dark) is police-only, so panels use the neutral phone-screen dark.
+   Hot pink (--product) is contraband only: product icons and the sale panel's product line.
+   Sizes are in reference pixels at 1920x1080 (PanelSettings scales them). Minimum text 21 px. */
+:root {
+    --ink: #16161a;
+    --panel: rgba(16, 19, 24, 0.72);
+    --panel-strong: rgba(16, 19, 24, 0.88);
+    --screen: #101318;
+    --paper: #fff3d1;
+    --snow: #eaf7ff;
+    --white: #ffffff;
+    --muted: rgba(234, 247, 255, 0.70);
+    --dim: rgba(234, 247, 255, 0.40);
+    --brand: #2f7fe0;
+    --brand-deep: #1d559c;
+    --gold: #ffd34d;
+    --good: #5ee6a0;
+    --warn: #e9a23b;
+    --alert: #ff7b54;
+    --danger: #e2574c;
+    --grey: #9aa3ad;
+    --product: #ff6fa8;
+    --skin: #f2c49b;
+    --cash: #6fcf6f;
+
+    --r-sm: 10px;
+    --r-md: 16px;
+    --r-lg: 28px;
+    --stroke: 3px;
+    --outline: 2px;
+
+    --fs-small: 21px;
+    --fs-body: 24px;
+    --fs-head: 32px;
+    --fs-big: 44px;
+}

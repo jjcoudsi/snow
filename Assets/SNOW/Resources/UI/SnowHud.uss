@@ -1,0 +1,218 @@
+/* SNOW HUD (M1-17; GAME_PLAN 11.2 layout). Tokens come from SnowTokens.uss.
+   HUD text sits on a dark panel or carries a 2 px ink outline (contrast >= 4.5:1). */
+
+.snow-root {
+    position: absolute;
+    left: 0; top: 0; right: 0; bottom: 0;
+    color: var(--snow);
+    font-size: var(--fs-body);
+}
+
+.layer {
+    position: absolute;
+    left: 0; top: 0; right: 0; bottom: 0;
+}
+
+.txt {
+    -unity-font-style: bold;
+    -unity-text-outline-width: var(--outline);
+    -unity-text-outline-color: var(--ink);
+    color: var(--snow);
+    margin: 0; padding: 0;
+}
+
+.chip {
+    background-color: var(--panel);
+    border-radius: var(--r-md);
+    padding: 6px 14px;
+}
+
+/* ---- heat: stars, hide ring, Known, clock (top-left) ---- */
+#heat {
+    position: absolute;
+    left: 36px; top: 30px;
+}
+.heat-row { flex-direction: row; align-items: center; }
+.star { width: 46px; height: 46px; margin-right: 4px; }
+.star { --icon-fill: rgba(234, 247, 255, 0.18); --icon-stroke: var(--ink); }
+.star--on { --icon-fill: var(--gold); }
+.star--grey { --icon-fill: var(--grey); }
+.hide-ring { width: 40px; height: 40px; margin-left: 10px; --icon-fill: var(--good); --icon-stroke: rgba(234, 247, 255, 0.25); }
+#known {
+    margin-top: 10px;
+    flex-direction: row;
+    align-items: center;
+    background-color: var(--panel);
+    border-radius: var(--r-sm);
+    padding: 4px 12px;
+}
+#known-label { color: var(--alert); font-size: var(--fs-small); }
+.bar {
+    height: 10px;
+    border-radius: 5px;
+    background-color: rgba(234, 247, 255, 0.18);
+    overflow: hidden;
+}
+.bar-fill { height: 100%; border-radius: 5px; }
+#known-bar { width: 120px; margin-left: 12px; }
+#known-fill { background-color: var(--alert); }
+#clock { margin-top: 10px; font-size: var(--fs-small); color: var(--muted); }
+
+/* ---- compass + objective (top-centre) ---- */
+#compass-wrap {
+    position: absolute;
+    left: 0; right: 0; top: 22px;
+    align-items: center;
+}
+#compass {
+    width: 620px; height: 40px;
+    background-color: var(--panel);
+    border-radius: 20px;
+    overflow: hidden;
+}
+.compass-letter {
+    position: absolute;
+    left: 310px; top: 3px;
+    width: 40px; margin-left: -20px;
+    -unity-text-align: middle-center;
+    font-size: var(--fs-small);
+}
+.compass-letter--north { color: var(--gold); }
+.compass-mark { position: absolute; left: 310px; top: 6px; width: 28px; height: 28px; margin-left: -14px; --icon-fill: var(--gold); --icon-stroke: var(--ink); }
+#objective { margin-top: 8px; align-items: center; }
+#objective-title { color: var(--gold); font-size: var(--fs-body); -unity-text-align: middle-center; }
+#objective-sub { color: var(--muted); font-size: var(--fs-small); -unity-text-align: middle-center; }
+.objective--hot #objective-title { color: var(--alert); }
+
+/* ---- crosshair + prompt (centre) ---- */
+#crosshair { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.ch-dot { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 3px; background-color: rgba(255, 255, 255, 0.95); }
+.ch-arm { position: absolute; background-color: rgba(255, 255, 255, 0.9); }
+.ch-arm--h { width: 12px; height: 3px; top: -1.5px; left: 0; }
+.ch-arm--v { width: 3px; height: 12px; left: -1.5px; top: 0; }
+#hitmark { position: absolute; left: 0; top: 0; width: 0; height: 0; rotate: 45deg; }
+.hit-arm { position: absolute; background-color: var(--white); }
+.hit--head .hit-arm { background-color: var(--gold); }
+.hit--kill .hit-arm { background-color: var(--danger); }
+
+#prompt-wrap { position: absolute; left: 0; right: 0; top: 50%; margin-top: 64px; align-items: center; }
+#prompt { background-color: var(--panel); border-radius: var(--r-md); padding: 8px 18px; font-size: var(--fs-small); }
+#pack-bar { width: 300px; margin-top: 10px; }
+#pack-fill { background-color: var(--brand); }
+
+/* ---- cop eyes (world to screen) ---- */
+.eye { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin-left: -17px; margin-top: -17px; }
+.eye { --icon-fill: var(--white); --icon-stroke: var(--ink); --icon-accent: var(--gold); }
+.eye--wants { --icon-fill: var(--gold); }
+.eye--chasing { --icon-fill: var(--danger); --icon-accent: var(--white); }
+.eye--lost { --icon-fill: var(--grey); --icon-accent: var(--white); }
+
+/* ---- notes (right) ---- */
+#notes { position: absolute; right: 36px; top: 140px; align-items: flex-end; }
+.note {
+    background-color: var(--panel);
+    border-radius: var(--r-sm);
+    padding: 6px 14px;
+    margin-bottom: 8px;
+    font-size: var(--fs-small);
+    max-width: 640px;
+    white-space: normal;
+}
+.note--good { color: var(--good); }
+.note--gold { color: var(--gold); }
+.note--alert { color: var(--alert); }
+
+/* ---- search banner, captions, saved disc ---- */
+#banner-wrap { position: absolute; left: 0; right: 0; bottom: 210px; align-items: center; }
+#search-banner {
+    background-color: var(--panel-strong);
+    border-radius: var(--r-md);
+    border-width: var(--stroke);
+    border-color: var(--alert);
+    padding: 8px 22px;
+    color: var(--alert);
+}
+#caption-wrap { position: absolute; left: 0; right: 0; bottom: 270px; align-items: center; }
+#caption {
+    background-color: var(--panel-strong);
+    border-radius: var(--r-sm);
+    padding: 6px 16px;
+    max-width: 1100px;
+    white-space: normal;
+    -unity-text-align: middle-center;
+    -unity-font-style: normal;
+}
+.caption--small { font-size: 21px; }
+.caption--medium { font-size: 26px; }
+.caption--large { font-size: 34px; }
+#saved {
+    position: absolute; right: 36px; top: 30px;
+    flex-direction: row; align-items: center;
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 0.3s;
+}
+#saved.saved--on { opacity: 1; }
+.saved-disc { width: 30px; height: 30px; margin-right: 8px; --icon-fill: var(--good); --icon-stroke: var(--ink); }
+
+/* ---- health (bottom-left) ---- */
+#health {
+    position: absolute; left: 36px; bottom: 40px;
+    flex-direction: row; align-items: center;
+    background-color: var(--panel);
+    border-radius: var(--r-md);
+    padding: 8px 14px;
+}
+.heart { width: 30px; height: 30px; --icon-fill: #ff5d73; --icon-stroke: var(--ink); }
+#health-bar { width: 260px; height: 14px; margin-left: 12px; border-radius: 7px; }
+#health-fill { background-color: var(--good); border-radius: 7px; }
+.health--low #health-fill { background-color: var(--danger); }
+
+/* ---- hotbar (bottom-centre) ---- */
+#hotbar-wrap { position: absolute; left: 0; right: 0; bottom: 36px; align-items: center; }
+#hotbar { flex-direction: row; transition-property: opacity; transition-duration: 0.4s; }
+#hotbar.hotbar--idle { opacity: 0.4; }
+.slot {
+    width: 96px; height: 96px;
+    margin: 0 6px;
+    background-color: var(--panel);
+    border-radius: var(--r-md);
+    border-width: var(--stroke);
+    border-color: rgba(0, 0, 0, 0);
+    align-items: center;
+    justify-content: center;
+}
+.slot--selected { border-color: var(--gold); background-color: rgba(255, 255, 255, 0.22); }
+.slot--empty { opacity: 0.55; }
+.slot--locked { opacity: 0.45; }
+.slot-glyph { width: 56px; height: 44px; --icon-fill: var(--snow); --icon-stroke: var(--ink); --icon-accent: var(--product); }
+.slot-key { position: absolute; left: 8px; top: 4px; font-size: var(--fs-small); color: var(--muted); }
+.slot-count { position: absolute; bottom: 2px; left: 0; right: 0; -unity-text-align: middle-center; font-size: var(--fs-small); }
+
+/* ---- cash + phone badge (bottom-right) ---- */
+#cash {
+    position: absolute; right: 36px; bottom: 40px;
+    flex-direction: row; align-items: flex-end;
+}
+#cash-box { background-color: var(--panel); border-radius: var(--r-md); padding: 8px 16px; align-items: flex-end; }
+#cash-dirty { color: var(--good); font-size: var(--fs-head); }
+#cash-clean { color: var(--muted); font-size: var(--fs-small); }
+#phone-chip {
+    width: 64px; height: 76px; margin-left: 12px;
+    background-color: var(--panel); border-radius: var(--r-md);
+    align-items: center; justify-content: center;
+}
+.phone-glyph { width: 30px; height: 48px; --icon-fill: var(--snow); --icon-stroke: var(--ink); --icon-accent: var(--screen); }
+.badge {
+    position: absolute; right: -8px; top: -8px;
+    min-width: 30px; height: 30px; border-radius: 15px;
+    background-color: var(--danger);
+    -unity-text-align: middle-center;
+    font-size: var(--fs-small);
+    padding: 0 6px;
+}
+
+/* ---- damage edges ---- */
+.damage-edge { position: absolute; top: 0; bottom: 0; width: 90px; background-color: rgba(226, 87, 76, 0.30); opacity: 0; }
+#damage-l { left: 0; }
+#damage-r { right: 0; }
