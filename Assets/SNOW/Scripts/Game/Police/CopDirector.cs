@@ -24,6 +24,10 @@ namespace Snow.Game
     public bool Aiming; public float AimDist;
     public bool Tumbling;
     public CopMode LastMode;
+    // M1: the brain's latest intent (per fixed tick) and the cached NavMesh path towards its MoveTo
+    public CopIntent Intent; public bool HasIntent;
+    public readonly List<Vector3> Path = new List<Vector3>(16);
+    public int PathIdx; public Vector3 PathGoal; public bool PathOk;
     public CopMode Mode => Rec.Mode;
     public bool Down => Rec.Mode == CopMode.Down;
   }
@@ -53,6 +57,7 @@ namespace Snow.Game
     {
       Clear();
       Sim.Police.Cops.Clear();
+      if (Sim.IsM1) { int b = Sim.M1.Brain != null ? Sim.M1.Brain.Tuning.Baseline(Sim.Clock.Day) : 3; for (int k = 0; k < b; k++) TopUpPatrol(); return; }
       var C = _x.C; var nodes = _x.Town.nodes;
       int n = Mathf.Min(C.copMax, Mathf.FloorToInt(C.copsStart + (Sim.Clock.Day - 1) * C.copsPerDay));
       for (int k = 0; k < n; k++) Spawn(nodes[(k * 13 + 5) % nodes.Count], CopMode.Patrol, -1);
@@ -154,7 +159,8 @@ namespace Snow.Game
         c.Rec.Pos = GameContext.ToSim(c.Pos);
         if (c.Down) { c.Rec.Sees = false; c.Rec.ClearLine = false; continue; }
         c.Rec.ClearLine = !_x.LineBlocked(c.Pos, p);
-        c.Rec.Sees = c.Rec.ClearLine && InView(c, p);
+        if (Sim.IsM1) c.Rec.WallsToPlayer = c.Rec.ClearLine ? 0 : WallsTo(c.Pos, p);  // Sees is a Sim output in M1
+        else c.Rec.Sees = c.Rec.ClearLine && InView(c, p);
         c.Rec.Facing = new V2(Mathf.Sin(c.Yaw), Mathf.Cos(c.Yaw));
       }
     }
@@ -170,6 +176,9 @@ namespace Snow.Game
         ProductInHand = slot == 2 || slot == 3,
         GunInHand = slot == 0,
         Crouched = _x.Motor.Crouch > 0.5f,
+        Aiming = slot == 0 && SnowInput.AimHeld(),
+        AimDir = new V2(_x.Look.Forward.x, _x.Look.Forward.z),
+        Still = _x.Motor.Speed < 0.1f,
       };
     }
 
@@ -265,6 +274,7 @@ namespace Snow.Game
         }
         Vector3 tgt = c.Pos; float speed = C.copWalk; bool move = true;
         m.aiming = false; c.Aiming = false;
+        if (Sim.IsM1 && c.Mode != CopMode.Raid) { MoveM1(c, dt); continue; }
         switch (c.Mode)
         {
           case CopMode.Patrol: tgt = c.Target; if (Vector3.Distance(tgt, c.Pos) < 0.6f) c.Target = NextNode(c); break;
@@ -325,9 +335,162 @@ namespace Snow.Game
       float chance = Mathf.Max(0.08f, C.copAccuracy - d * 0.012f - (moving > 5 ? 0.22f : moving > 2 ? 0.1f : 0) - _x.Motor.Crouch * 0.1f);
       _x.Sfx.PlayAt("copShot", c.Pos + Vector3.up * 1.4f);
       if (_x.Mood != null) _x.Mood.NotifyShot();
+      HudPresenter.Pip(PipKind.Gunfire, c.Pos, 1.5f);
       _x.Fx.Tracer(c.Pos + Vector3.up * 1.4f, pos + new Vector3((_x.Rng() - 0.5f) * 1.5f, 1.2f, (_x.Rng() - 0.5f) * 1.5f), "#ffe08a");
-      if (rng.Next01() < chance) _x.Combat.TakeHit(CopAttack.Damage(Sim.CombatRules, HitSource.CopPistol), HitMath.PipAngleDeg(GameContext.ToSim(pos), GameContext.ToSim(cam.transform.forward), GameContext.ToSim(c.Pos)));
+      if (rng.Next01() < chance) { _x.Combat.TakeHit(CopAttack.Damage(Sim.CombatRules, HitSource.CopPistol), HitMath.PipAngleDeg(GameContext.ToSim(pos), GameContext.ToSim(cam.transform.forward), GameContext.ToSim(c.Pos))); HudPresenter.Pip(PipKind.Damage, c.Pos); }
       else if (_x.Rng() < 0.6f) _x.Sfx.PlayAt("nearMiss", cam.transform.position + cam.transform.right * (_x.Rng() - 0.5f) * 2f);
+    }
+
+    // ---- M1: CopBrain intents (docs/studio/wave3/M1-10-adapter.md) ------------------------------------
+
+    sealed class CameraCopView : ICopView
+    {
+      public GameContext X;
+      /// <summary>Could the player's camera see this ground point (head height, 5% margin, 120 m, not occluded).</summary>
+      public bool InView(V2 p)
+      {
+        var cam = X.Cam; var w = new Vector3(p.X, 1.0f, p.Z);
+        var v = cam.WorldToViewportPoint(w);
+        if (v.z <= 0f || v.x < -0.05f || v.x > 1.05f || v.y < -0.05f || v.y > 1.05f) return false;
+        if (v.z > 120f) return false;
+        return !Physics.Linecast(cam.transform.position, w, X.WorldMask, QueryTriggerInteraction.Ignore);
+      }
+    }
+
+    CameraCopView _view;
+    readonly RaycastHit[] _wallHits = new RaycastHit[4];
+
+    /// <summary>The camera view test the brain uses for fair spawns and despawns.</summary>
+    public ICopView View => _view ?? (_view = new CameraCopView { X = _x });
+
+    /// <summary>Highest cuff progress over all cops this tick (0..1), for the arrest ring.</summary>
+    public float Arrest01;
+
+    CopAgent Find(int id) { for (int i = 0; i < Agents.Count; i++) if (Agents[i].Id == id) return Agents[i]; return null; }
+
+    int WallsTo(Vector3 from, Vector3 to)
+    {
+      Vector3 a = from + Vector3.up * 1.5f, d = to + Vector3.up * 1.2f - a;
+      int n = Physics.RaycastNonAlloc(a, d.normalized, _wallHits, d.magnitude, _x.WorldMask, QueryTriggerInteraction.Ignore);
+      return Mathf.Min(2, n);
+    }
+
+    /// <summary>One fixed tick of brain output: despawns, teleports, fire, damage feedback; movement is per frame.</summary>
+    public void ApplyIntents(IReadOnlyList<CopIntent> intents)
+    {
+      Arrest01 = 0;
+      Vector3 pos = _x.Motor.Pos; var cam = _x.Cam;
+      for (int i = 0; i < intents.Count; i++)
+      {
+        var it = intents[i];
+        var c = Find(it.CopId); if (c == null) continue;
+        if (it.Despawn)
+        {
+          if (c.Model != null) Object.Destroy(c.Model.gameObject);
+          Sim.Hits.Remove(c.Id); Agents.Remove(c);
+          continue;
+        }
+        if (it.Teleport) { c.Pos = GameContext.ToUnity(it.TeleportTo); c.Path.Clear(); c.PathOk = false; }
+        if (it.Repath) { c.Path.Clear(); c.PathOk = false; }
+        c.Intent = it; c.HasIntent = true;
+        Arrest01 = Mathf.Max(Arrest01, it.Arrest01);
+        if (it.Fire)
+        {
+          Vector3 muzzle = c.Pos + Vector3.up * 1.4f;
+          _x.Sfx.PlayAt("copShot", muzzle);
+          if (_x.Mood != null) _x.Mood.NotifyShot();
+          HudPresenter.Pip(PipKind.Gunfire, c.Pos, 1.5f);
+          float dist = Vector3.Distance(c.Pos, pos);
+          Vector3 end = it.Hit ? pos + Vector3.up * 1.2f : muzzle + new Vector3(it.TracerDir.X, 0, it.TracerDir.Z) * (dist + 4f);
+          _x.Fx.Tracer(muzzle, end, "#ffe08a");
+          if (!it.Hit && _x.Rng() < 0.6f) _x.Sfx.PlayAt("nearMiss", cam.transform.position + cam.transform.right * (_x.Rng() - 0.5f) * 2f);
+        }
+        if (it.Melee) _x.Sfx.PlayAt("punchHit", c.Pos + Vector3.up * 1.4f);
+        if (it.Damage > 0) { _x.Combat.HitFeedback(HitMath.PipAngleDeg(GameContext.ToSim(pos), GameContext.ToSim(cam.transform.forward), GameContext.ToSim(c.Pos))); HudPresenter.Pip(PipKind.Damage, c.Pos); }
+        // the bark's sound and caption come from SfxBridge (SimEvent.Sound); a stop or notice also points a whistle pip
+        if (it.Bark != null && (it.Bark.StartsWith("cop.stop", System.StringComparison.Ordinal) || it.Bark.StartsWith("cop.notice", System.StringComparison.Ordinal)))
+          HudPresenter.Pip(PipKind.Whistle, c.Pos);
+      }
+    }
+
+    /// <summary>Backup the brain asked for, at its chosen spot.</summary>
+    public void SpawnBackupAt(V3 at)
+    {
+      int id = Sim.State.World.AllocateId();
+      Sim.M1.AddCop(id, at, true);
+      Spawn(GameContext.ToUnity(at), CopMode.Hostile, id);
+    }
+
+    /// <summary>One baseline patrol on a graph node, preferably out of the camera's view.</summary>
+    public void TopUpPatrol()
+    {
+      var g = Sim.Graph; int n = g.NodeCount; if (n == 0) return;
+      var rng = Sim.State.Rng.Police; var view = View;
+      int node = 0;
+      for (int tries = 0; tries < 8; tries++) { node = (int)(rng.Next01() * n) % n; if (!view.InView(g.Pos(node))) break; }
+      V2 p = g.Pos(node);
+      int id = Sim.State.World.AllocateId();
+      Sim.M1.AddCop(id, new V3(p.X, 0, p.Z), false);
+      Spawn(new Vector3(p.X, 0, p.Z), CopMode.Patrol, id);
+    }
+
+    /// <summary>Per-frame movement along the cached intent: NavMesh path (straight-line fallback) to MoveTo at
+    /// Speed, stopping within StopAt; Face overrides the heading; aiming pose.</summary>
+    void MoveM1(CopAgent c, float dt)
+    {
+      var C = _x.C; var m = c.Model; float sp = 0;
+      if (c.HasIntent)
+      {
+        var it = c.Intent;
+        m.aiming = it.Aiming;
+        if (it.Move)
+        {
+          Vector3 goal = GameContext.ToUnity(it.MoveTo); goal.y = 0;
+          if (!c.PathOk || (goal - c.PathGoal).sqrMagnitude > 1f)
+          {
+            c.PathGoal = goal; c.PathIdx = 0;
+            c.PathOk = _x.Nav != null && _x.Nav.IsBaked && _x.Nav.TryPath(c.Pos, goal, c.Path) && c.Path.Count > 0;
+            if (!c.PathOk) c.Path.Clear();
+            c.PathOk = true;  // retry only when the goal moves or the brain repaths
+          }
+          Vector3 next = goal;
+          while (c.PathIdx < c.Path.Count)
+          {
+            Vector3 corner = c.Path[c.PathIdx]; corner.y = 0;
+            if ((corner - c.Pos).sqrMagnitude < 0.25f) { c.PathIdx++; continue; }
+            next = corner; break;
+          }
+          float toGoal = Vector3.Distance(new Vector3(goal.x, 0, goal.z), new Vector3(c.Pos.x, 0, c.Pos.z));
+          if (toGoal > Mathf.Max(0.3f, it.StopAt))
+          {
+            Vector3 dv = next - c.Pos; dv.y = 0; float d = dv.magnitude;
+            if (d > 0.01f)
+            {
+              float step = Mathf.Min(d, it.Speed * dt);
+              Vector3 mv = dv / d * step;
+              if (!_x.Blocked(c.Pos + mv, 0.35f)) c.Pos += mv;
+              else if (!_x.Blocked(c.Pos + new Vector3(mv.x, 0, 0), 0.35f)) c.Pos += new Vector3(mv.x, 0, 0);
+              else if (!_x.Blocked(c.Pos + new Vector3(0, 0, mv.z), 0.35f)) c.Pos += new Vector3(0, 0, mv.z);
+              c.Yaw = Mathf.Atan2(dv.x, dv.z); sp = it.Speed;
+            }
+          }
+        }
+        if (it.Face) { Vector3 f = GameContext.ToUnity(it.FaceAt) - c.Pos; if (f.x * f.x + f.z * f.z > 0.0001f) c.Yaw = Mathf.Atan2(f.x, f.z); }
+      }
+      c.Rec.Pos = GameContext.ToSim(c.Pos);
+      c.Flinch = Mathf.Max(0, c.Flinch - dt * 4f);
+      float fl = Mathf.Min(1f, c.Flinch);
+      m.transform.position = c.Pos + Vector3.up * 0.25f;
+      m.transform.rotation = Quaternion.Euler(-fl * C.copFlinchPitch, c.Yaw * Mathf.Rad2Deg + fl * c.FlinchYaw, fl * 8f);
+      m.Animate(sp * (c.Flinch > 0.3f ? 0.3f : 1f), dt);
+    }
+
+    /// <summary>Nearest cop to p (any mode), or null.</summary>
+    public CopAgent Nearest(Vector3 p)
+    {
+      CopAgent best = null; float bd = float.MaxValue;
+      for (int i = 0; i < Agents.Count; i++) { var c = Agents[i]; float d = (c.Pos - p).sqrMagnitude; if (d < bd) { bd = d; best = c; } }
+      return best;
     }
 
     /// <summary>Nearest hostile cop to p, or null.</summary>

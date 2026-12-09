@@ -32,13 +32,31 @@ namespace Snow.Game
       var sim = _x.Sim; var s = sim.State;
       if (s == null) return;
       var f = Frame();
-      if (sim.Opening != null && sim.Opening.AutosaveDue)
+      bool due = sim.IsM1 ? sim.M1.AutosaveDue : sim.Opening != null && sim.Opening.AutosaveDue;
+      if (due)
       {
-        sim.Opening.AutosaveDue = false;
+        if (sim.IsM1) sim.M1.ClearAutosave(); else sim.Opening.AutosaveDue = false;
         _policy.OnTrigger(AutosaveTrigger.StoryBeat, s, f, "story");
       }
       string reason;
       if (_policy.TryTake(s, f, out reason)) Write(reason);
+    }
+
+    /// <summary>A manual save from the phone or pause menu (slot1..slot3). Gated like the menu row was.</summary>
+    public bool WriteSlot(string slot)
+    {
+      string root = Application.persistentDataPath, path, err;
+      var attempt = SaveFlow.TryBuild(_x.Sim.State, slot, SaveKind.Manual, Frame(), System.DateTime.UtcNow.ToString("o"));
+      if (!attempt.Ok) { _x.Hud.NoteId(attempt.ReasonId ?? "ui.save.fail", Palette.Bad); return false; }
+      if (!SaveStore.TrySlotPath(root, slot, out path, out err) || !SaveStore.TryWrite(path, attempt.Text, out err))
+      {
+        Debug.LogWarning("SNOW save " + slot + " failed: " + err);
+        _x.Hud.NoteId("ui.save.fail", Palette.Bad);
+        return false;
+      }
+      _x.Hud.NoteId("ui.save.done", Palette.Good);
+      var o = HudOwner.Current; if (o != null) o.FlashSaved();
+      return true;
     }
 
     void Write(string reason)

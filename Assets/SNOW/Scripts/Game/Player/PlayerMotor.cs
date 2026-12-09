@@ -36,6 +36,14 @@ namespace Snow.Game
       _cc.enabled = false; _cc.transform.position = Pos; _cc.enabled = true;
     }
 
+    /// <summary>Moves the player to p (caught at the station, scripted spots) with the feel state cleared.</summary>
+    public void Teleport(Vector3 p)
+    {
+      Pos = new Vector3(p.x, 0, p.z); Vel = Vector3.zero; SprintBlend = 0; Sprinting = false;
+      _x.Combat.ResetFeel();
+      _cc.enabled = false; _cc.transform.position = Pos; _cc.enabled = true;
+    }
+
     /// <summary>One frame of movement. packing: holding F at an owned bench (no walking).</summary>
     public void Tick(float dt, bool packing)
     {

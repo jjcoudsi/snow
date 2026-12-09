@@ -61,8 +61,12 @@ namespace Snow
       camGo.tag = "MainCamera";
       _x.Mood = gameObject.AddComponent<MoodDirector>(); _x.Mood.Init(_x);  // M1-21: sun, ambient, fog, sky, volumes
       _x.Save = new Autosaver(); _x.Save.Init(_x);
+      _x.M1 = new M1Driver(); _x.M1.Init(_x);
+      _x.Street = new StreetController(); _x.Street.Init(_x);
+      _x.Ui = new UiDriver(); _x.Ui.Init(_x);
       _x.Feel.Init(_x);  // view models hang off the camera
       _x.Sfx = new Sfx(gameObject, C.volume);
+      _x.Settings = SettingsController.Boot(_x);  // M1-18: after Sfx and Mood, before PlayerMotor.Init
       _x.Fx.Init(_x); _x.Look.Init(_x); _x.Combat.Init(_x); _x.Cops.Init(_x); _x.Interact.Init(_x); _x.Hud.Init(_x);
       HudOwner.Attach(gameObject, _x);  // M1-17 UI Toolkit views (IMGUI stays as the fallback)
       _x.Motor.Init(_x);
@@ -98,7 +102,12 @@ namespace Snow
     // clicking back into the window (or the editor's Game view) must not also fire
     void OnApplicationFocus(bool focused) { if (focused && _x != null) _x.LockClick = true; }
 
-    void OnGUI() { if (_x != null && _x.Sim.State != null && HudOwner.DrawImgui(scene)) _x.Hud.Draw(scene); }
+    void OnGUI()
+    {
+      if (_x == null || _x.Sim.State == null) return;
+      if (HudOwner.DrawImgui(scene)) _x.Hud.Draw(scene);
+      if (scene == Scene.Play) ArrestRing.Draw(_x);
+    }
 
     // ---- run flow -------------------------------------------------------------------------------
 
@@ -108,7 +117,9 @@ namespace Snow
       _x.Cops.Clear();
       _x.View.ResetRun();
       _x.Sim.NewGame(_x.C);
+      if (_x.Sim.IsM1) _x.M1.ResetRun();
       _x.Interact.ResetRun();
+      _x.Street.ResetRun();
       _x.Hud.ResetRun();
       _x.Save.ResetRun();
       _x.Combat.Reset();
@@ -135,6 +146,9 @@ namespace Snow
       _x.Combat.ResetHealth();
     }
 
+    /// <summary>Dev: start a fresh run now (after a mode switch).</summary>
+    public void RestartRun() { ResetRun(); GoTo(Scene.Play); }
+
     void GoTo(Scene s)
     {
       scene = s;
@@ -144,6 +158,19 @@ namespace Snow
       Time.timeScale = locked ? 1f : 0f;
       _x.Sim.Ticker.Paused = !locked;
       if (s != Scene.Play && s != Scene.Pause) _x.Sfx.SetMusicState("silent");
+      if (s != Scene.Play) SnowInput.ClearToggles();  // no latched sprint/crouch/aim across menus
+    }
+
+    void OnUi(UiDriver.Act a)
+    {
+      switch (a)
+      {
+        case UiDriver.Act.Pause: GoTo(Scene.Pause); break;
+        case UiDriver.Act.Resume: GoTo(Scene.Play); break;
+        case UiDriver.Act.NewGame: RestartRun(); break;
+        case UiDriver.Act.Title: GoTo(Scene.Title); break;
+        case UiDriver.Act.Quit: Application.Quit(); break;
+      }
     }
 
     /// <summary>The Sim ended the day or the run: show the right screen.</summary>
@@ -167,6 +194,8 @@ namespace Snow
       // the click that captured the cursor (or focused the window) stays swallowed until it is released
       if (_x.LockClick && !SnowInput.FireHeld()) _x.LockClick = false;
       if (SnowInput.Pressed(K.M)) _x.Sfx.muted = !_x.Sfx.muted;
+      OnUi(_x.Ui.Frame(scene));  // views on: phone, pause and sale go through the UiRouter
+      bool legacyUi = !_x.Ui.Driving;
       switch (scene)
       {
         case Scene.Title:
@@ -174,7 +203,7 @@ namespace Snow
           if (SnowInput.Pressed(K.Enter) || SnowInput.Pressed(K.Space)) { ResetRun(); GoTo(Scene.Play); }
           break;
         case Scene.Play:
-          if (SnowInput.Pressed(K.P) || SnowInput.Pressed(K.Escape)) { GoTo(Scene.Pause); break; }
+          if (legacyUi && (SnowInput.Pressed(K.P) || SnowInput.Pressed(K.Escape))) { GoTo(Scene.Pause); break; }
           // the click that captures the cursor is swallowed so it doesn't fire
           if (!_x.Locked && SnowInput.FirePressed()) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; _x.LockClick = true; }
           PlayFrame(dt);
@@ -182,7 +211,7 @@ namespace Snow
           _x.Feel.PoseViewModel(dt);
           break;
         case Scene.Pause:
-          if (SnowInput.Pressed(K.P) || SnowInput.Pressed(K.Escape)) GoTo(Scene.Play);
+          if (legacyUi && (SnowInput.Pressed(K.P) || SnowInput.Pressed(K.Escape))) GoTo(Scene.Play);
           break;
         case Scene.Summary:
           _x.T += dt; _x.Look.Orbit(_x.T);
@@ -198,6 +227,7 @@ namespace Snow
       bool play = scene == Scene.Play;
       if (play) { _x.Hud.RefreshJobs(); _x.Hud.TickRouter(); }
       _x.View.Tick(play ? _x.Hud.Active : null, play);
+      _x.Sfx.Tick(_x);  // SfxBridge reads this frame's events before the drain (SfxDriver's fallback then skips)
       DrainEvents();
     }
 
@@ -213,22 +243,25 @@ namespace Snow
       // a stop-and-search freezes you (and the clock) until the cop is done
       if (!sim.Police.InStop)
       {
-        hud.TickPhone(dt);
+        bool sale = _x.Street.SaleOpen, driven = _x.Ui.Driving;  // M1 sale panel: E/Q/WASD go to the panel, the player stands still
+        if (!sale || driven) hud.TickPhone(dt, driven);
+        bool busy = hud.PhoneOpen || sale;
         _x.Look.Tick(dt, hud.PhoneOpen);
-        _x.Combat.TickFireInput(dt, hud.PhoneOpen);
+        _x.Combat.TickFireInput(dt, busy);
         _x.Interact.UpdateTarget();
-        _x.Motor.Tick(dt, _x.Interact.Packing);
-        _x.Interact.TickInput(hud.PhoneOpen);
-        _x.Combat.Tick(dt, hud.PhoneOpen);
+        if (!sale) _x.Motor.Tick(dt, _x.Interact.Packing);
+        if (!sale) _x.Interact.TickInput(hud.PhoneOpen); else if (!driven) _x.Street.TickSaleInput();
+        _x.Combat.Tick(dt, busy);
       }
       else _x.Interact.Packing = false;
 
       int ticks = sim.Ticker.Advance(dt);
-      for (int i = 0; i < ticks && sim.Run.Playing; i++) FixedStep();
+      for (int i = 0; i < ticks && sim.Playing; i++) FixedStep();
 
       _x.Cops.Tick(dt);
+      _x.Street.Tick(dt);
       _x.View.AnimatePeople(dt);
-      if (!sim.Police.InStop && sim.Run.Playing && _x.Combat.TickHealth(dt)) Blackout();
+      if (!sim.Police.InStop && sim.Playing && _x.Combat.TickHealth(dt)) Blackout();
       _x.View.TickMood(dt);
       _x.Save.Tick();
       CheckPhase();
@@ -239,6 +272,7 @@ namespace Snow
     void FixedStep()
     {
       var sim = _x.Sim; float dt = sim.TickDt;
+      if (sim.IsM1) { _x.M1.FixedStep(dt); return; }  // M1Run owns the whole tick (stops included)
       // during a stop only the stop timer runs: no clock, no orders (W2-08 review)
       if (sim.Police.InStop) { _x.Cops.FixedTick(dt); return; }
       long before = sim.Clock.TotalSeconds;

@@ -100,7 +100,7 @@ namespace Snow.Game
       PunchT = Mathf.Max(0, PunchT - dt);
       // until the mag seats, sprinting or swapping away abandons the reload (firing with rounds left: TryFire)
       if (sprinting || Slot != 0) Fighter.CancelReload();
-      Fighter.Tick(dt);
+      if (!_x.Sim.IsM1) Fighter.Tick(dt);  // M1: M1Run ticks the fighter on the 20 Hz step
       if (SnowInput.Pressed(K.R)) StartReload(sprinting);
       bool ready = !phoneOpen && _x.Locked && _x.Motor.SprintBlend < C.sprintFireBlock;
       if (Slot == 0)
@@ -207,12 +207,21 @@ namespace Snow.Game
       Fighter.TakeHit(dmg, pipDeg); DamageFlash = 1; _x.Sfx.Play("hurt");
     }
 
+    /// <summary>M1: the brain already applied the damage in the Sim; this is only the flash, sound and pip.</summary>
+    public void HitFeedback(double pipDeg)
+    {
+      LastPipDeg = (float)pipDeg; DamageFlash = 1; _x.Sfx.Play("hurt");
+    }
+
+    /// <summary>Direction of the last hit (degrees, 0 = ahead), for a damage pip.</summary>
+    public float LastPipDeg;
+
     /// <summary>The damage flash, and the Sim's health copied to the player state. True when health ran out (black out).</summary>
     public bool TickHealth(float dt)
     {
       DamageFlash = Mathf.Max(0, DamageFlash - dt * 2);
       _x.Sim.Player.Health = Fighter.HealthInt;
-      return Fighter.IsDown;
+      return !_x.Sim.IsM1 && Fighter.IsDown;  // M1: KO is a Caught outcome inside M1Run
     }
   }
 }

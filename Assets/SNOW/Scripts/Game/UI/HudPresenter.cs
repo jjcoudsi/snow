@@ -164,13 +164,24 @@ namespace Snow.Game
       bool stop = Sim.Police.InStop;
       if (stop == _routerStop) return;
       _routerStop = stop;
-      if (stop) { router.StopStarted(); if (PhoneOpen) OpenPhone(false); }
+      if (stop)
+      {
+        router.StopStarted(); if (PhoneOpen && !owner.RouterDriven) OpenPhone(false);
+        var c = _x.Cops.Nearest(_x.Motor.Pos); if (c != null) Pip(PipKind.Whistle, c.Pos);  // the cop who called the stop
+      }
       else router.StopEnded();
     }
 
     /// <summary>Builds the job list (pooled) and the compass job once per frame.</summary>
     public void RefreshJobs()
     {
+      if (Sim.IsM1)
+      {
+        Jobs = Sim.M1.BuildJobs();
+        Active = Sim.M1.Jobs.ActiveTarget(Sim.Story);
+        BuildSnapshot();
+        return;
+      }
       var raid = Sim.Raids.Active; var dex = Sim.Dex.State;
       var inputs = new JobInputs
       {
@@ -220,9 +231,23 @@ namespace Snow.Game
     }
 
     /// <summary>Phone and hotbar input for one play frame (before look and movement).</summary>
-    public void TickPhone(float dt)
+    /// <summary>Hotbar keys (1-5, wheel) and, when the views are off, the IMGUI phone. With <paramref name="driven"/>
+    /// the UiRouter owns the phone (UiDriver): PhoneOpen only mirrors it, so gameplay locks the same way.</summary>
+    public void TickPhone(float dt, bool driven = false)
     {
       var cb = _x.Combat;
+      if (driven)
+      {
+        var owner = HudOwner.Current;
+        PhoneOpen = owner != null && owner.Router.Phone.IsOpen;
+        PhoneRaise += ((PhoneOpen ? 1 : 0) - PhoneRaise) * (1f - Mathf.Exp(-12f * dt));
+        if (PhoneOpen || _x.Street.SaleOpen) return;
+        for (int k = 0; k < 5; k++)
+          if (SnowInput.Pressed(DIGITS[k]) && cb.Select(k)) _x.Sfx.Play(k == 0 ? "equipPistol" : k == 1 ? "equipFists" : "click");
+        float w = SnowInput.Scroll();
+        if (w != 0) cb.Cycle(w < 0 ? 1 : -1);
+        return;
+      }
       if (SnowInput.Pressed(K.Tab)) OpenPhone(!PhoneOpen);
       PhoneRaise += ((PhoneOpen ? 1 : 0) - PhoneRaise) * (1f - Mathf.Exp(-12f * dt));
       float wheel = SnowInput.Scroll();
@@ -234,7 +259,7 @@ namespace Snow.Game
         int n = Jobs != null ? Jobs.Count : 0;
         if (SnowInput.Pressed(K.Up) || wheel > 0) { _phoneSel = Mathf.Max(0, _phoneSel - 1); _x.Sfx.Play("click"); }
         if (SnowInput.Pressed(K.Down) || wheel < 0) { _phoneSel = Mathf.Min(Mathf.Max(0, n - 1), _phoneSel + 1); _x.Sfx.Play("click"); }
-        if (_phoneApp == 1 && (SnowInput.Pressed(K.Enter) || _x.FireClick()) && _phoneSel < n && Sim.Run.Board.Select(Sim.Story, _phoneSel))
+        if (_phoneApp == 1 && (SnowInput.Pressed(K.Enter) || _x.FireClick()) && _phoneSel < n && Sim.Board.Select(Sim.Story, _phoneSel))
         { string job = JobTitle(Jobs[_phoneSel]); Note(Loc.Format("ui.legacy.note.jobSet", _args.Clear().Set("job", job)), Palette.Gold); _x.Sfx.Play("pop"); }
       }
       else
@@ -247,6 +272,19 @@ namespace Snow.Game
           }
         if (wheel != 0) cb.Cycle(wheel < 0 ? 1 : -1);
       }
+    }
+
+    /// <summary>The phone map's job pick (UiRouter SetWaypoint): the board's active job and a note.</summary>
+    public void SelectJob(int i)
+    {
+      if (Jobs == null || i < 0 || i >= Jobs.Count || !Sim.Board.Select(Sim.Story, i)) return;
+      Note(Loc.Format("ui.legacy.note.jobSet", _args.Clear().Set("job", JobTitle(Jobs[i]))), Palette.Gold); _x.Sfx.Play("pop");
+    }
+
+    /// <summary>A direction pip on the views' HUD (no-op without them).</summary>
+    public static void Pip(PipKind kind, Vector3 source, float seconds = 2f)
+    {
+      var o = HudOwner.Current; if (o != null) o.Pip(kind, source, seconds);
     }
 
     // ---- drawing --------------------------------------------------------------------------------

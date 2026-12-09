@@ -1,0 +1,88 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// M1 switch part 3: the game drives the views' UiRouter (Sim/UI) instead of mirroring the IMGUI phone and
+// pause. Once per frame in Play and Pause, while the UI Toolkit views are on: BeginFrame, one UiCommand read
+// from SnowInput, UiRouter.Handle, then the result is acted on (pause, resume, phone sounds, the map's job
+// pick, save to a slot, new game, quit). With the views off (F9) everything falls back to the legacy IMGUI
+// paths in SnowGame/HudPresenter. HudOwner.RouterDriven follows ViewsOn.
+//
+// Keys: Esc/P pause or close; Tab (or 6 in gameplay) phone. Above gameplay only: E/Enter select, Q back,
+// arrows/WASD move, wheel up/down. In gameplay those keys stay with movement and interaction.
+using UnityEngine;
+
+namespace Snow.Game
+{
+  using Snow.Sim.UI;
+
+  public sealed class UiDriver
+  {
+    public enum Act { None, Pause, Resume, NewGame, Title, Quit }
+
+    GameContext _x;
+    public void Init(GameContext x) { _x = x; }
+
+    /// <summary>True while the router owns phone/pause/sale input (views on, Play or Pause).</summary>
+    public bool Driving { get; private set; }
+
+    public Act Frame(SnowGame.Scene scene)
+    {
+      var o = HudOwner.Current;
+      if (o != null) { o.RouterDriven = o.ViewsOn; o.MirrorLegacy = !o.ViewsOn; }
+      Driving = o != null && o.ViewsOn && (scene == SnowGame.Scene.Play || scene == SnowGame.Scene.Pause);
+      if (!Driving) return Act.None;
+      var r = o.Router; var hud = _x.Hud;
+      r.Reads = hud.Reads;  // one set of read marks for the badge and the Messages app
+      r.BeginFrame();
+      r.Sync();
+      var top = r.Focus.Top;
+      // the scene and the stack agree: Pause without a menu resumes, Play under a menu pauses
+      if (scene == SnowGame.Scene.Pause && top != UiLayer.Menu) return Act.Resume;
+
+      var cmd = Read(top);
+      if (cmd == UiCommand.None) return Act.None;
+      var snap = hud.Snapshot;
+      var gate = snap == null || snap.SaveBlockedId == null ? SaveGateResult.Calm : SaveGateResult.No(snap.SaveBlockedId);
+      int jobs = hud.Jobs != null ? hud.Jobs.Count : 0;
+      var res = r.Handle(cmd, _x.Sim.Story.Inbox, jobs, o.Contacts.Count, gate);
+
+      if (res.PhoneToggled) _x.Sfx.Play(r.Phone.IsOpen ? "phoneOpen" : "phoneClose");
+      else if (top != UiLayer.Gameplay && cmd != UiCommand.Escape) _x.Sfx.Play("click");
+      if (res.Phone.Kind == PhoneIntentKind.SetWaypoint) hud.SelectJob(res.Phone.Index);
+
+      switch (res.Menu.Kind)
+      {
+        case MenuIntentKind.Resume:
+        case MenuIntentKind.Continue:
+          r.Menus.CloseAll(); r.Sync(); return Act.Resume;
+        case MenuIntentKind.Save: _x.Save.WriteSlot(res.Menu.SlotId); break;
+        case MenuIntentKind.Load:
+          // no runtime loader yet (SimHost has no apply-a-LoadResult path): say so rather than pretend
+          Debug.LogWarning("SNOW: load from " + res.Menu.SlotId + " is not wired yet");  // loc-ok: dev log
+          _x.Sfx.Play("uiDeny");  // writer: a "loading isn't in this build yet" note id would help
+          break;
+        case MenuIntentKind.NewGame: r.Menus.CloseAll(); r.Sync(); return Act.NewGame;
+        case MenuIntentKind.QuitToMenu: r.Menus.CloseAll(); r.Sync(); return Act.Title;
+        case MenuIntentKind.QuitToDesktop: return Act.Quit;
+      }
+      if (res.Paused) return Act.Pause;
+      if (scene == SnowGame.Scene.Pause && !r.Menus.IsOpen) { r.Sync(); return Act.Resume; }
+      return Act.None;
+    }
+
+    static UiCommand Read(UiLayer top)
+    {
+      if (SnowInput.Pressed(K.Escape) || SnowInput.Pressed(K.P)) return UiCommand.Escape;
+      if (SnowInput.Pressed(K.Tab)) return UiCommand.Phone;
+      if (top == UiLayer.Gameplay) return SnowInput.Pressed(K.D6) ? UiCommand.Phone : UiCommand.None;
+      if (SnowInput.Pressed(K.E) || SnowInput.Pressed(K.Enter)) return UiCommand.Select;
+      if (SnowInput.Pressed(K.Q)) return UiCommand.Back;
+      if (SnowInput.Pressed(K.Up) || SnowInput.Pressed(K.W)) return UiCommand.Up;
+      if (SnowInput.Pressed(K.Down) || SnowInput.Pressed(K.S)) return UiCommand.Down;
+      if (SnowInput.Pressed(K.Left) || SnowInput.Pressed(K.A)) return UiCommand.Left;
+      if (SnowInput.Pressed(K.Right) || SnowInput.Pressed(K.D)) return UiCommand.Right;
+      float w = SnowInput.Scroll();
+      if (w > 0) return UiCommand.Up;
+      if (w < 0) return UiCommand.Down;
+      return UiCommand.None;
+    }
+  }
+}

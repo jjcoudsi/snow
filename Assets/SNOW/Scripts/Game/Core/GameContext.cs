@@ -27,6 +27,10 @@ namespace Snow.Game
     public HudPresenter Hud;
     public MoodDirector Mood;
     public Autosaver Save;
+    public M1Driver M1;
+    public StreetController Street;
+    public UiDriver Ui;
+    public SettingsController Settings;
 
     /// <summary>Cosmetic randomness (spread jitter, flashes, puffs, shells). Never saved.</summary>
     public Pcg32 FxRng;

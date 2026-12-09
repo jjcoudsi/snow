@@ -47,6 +47,7 @@ namespace Snow.Game
       Vector3 fwd = _x.Look.Forward, pos = _x.Motor.Pos;
       Spot best = null; float bestScore = 1e9f;
       foreach (var s in _x.View.Spots) Score(s, pos, fwd, ref best, ref bestScore);
+      if (Sim.IsM1 && _x.Street.CanDeal) { var peds = _x.Street.Spots; for (int i = 0; i < peds.Count; i++) Score(peds[i], pos, fwd, ref best, ref bestScore); }
       var open = Sim.Orders.Open;  // index loop: no boxed enumerator (review F2)
       for (int i = 0; i < open.Count; i++)
       {
@@ -175,6 +176,7 @@ namespace Snow.Game
             if (!Sim.Player.Pistol.Owned) return Loc.Format("lefty.prompt.pistol", _args.Clear().Set("interact", KeyE).Set("amount", cr.PistolPrice));
             return Loc.Format("lefty.prompt.ammo", _args.Clear().Set("interact", KeyE).Set("count", cr.AmmoRounds).Set("amount", cr.AmmoPrice));
           }
+        case "ped": return Loc.Format("prompt.deal", _args.Clear().Set("interact", KeyE));
         case "drop":
           {
             var o = Sim.Orders.Find(TargetOrderId); if (o == null) return null;
@@ -293,12 +295,14 @@ namespace Snow.Game
             var o = Sim.Orders.Find(TargetOrderId); if (o == null) return;
             string name = CustomerName(o.CustomerId);
             int packs = o.Packs, min = o.MinMix;
-            var r = Sim.Run.Deliver(o.Id, Sim.Bag, Sim.Wallet, Sim.Events);
+            bool m1 = Sim.IsM1;  // M1: the run reports seen-dealing itself before the hand-over
+            var r = m1 ? Sim.M1.Deliver(o.Id, Sim.Events) : Sim.Run.Deliver(o.Id, Sim.Bag, Sim.Wallet, Sim.Events);
             if (!r.Ok) { hud.Note(Loc.Format("legacy.drop.wants", _args.Clear().Set("name", name).Set("count", packs).Set("mix", min)), Palette.Bad); sfx.Play("uiDeny"); return; }
             hud.Note(Loc.Format("note.order.done", _args.Clear().Set("amount", r.Pay).Set("name", name)), Palette.Gold); sfx.Play("cash");
-            if (_x.Cops.ReportDeal()) hud.NoteId("note.order.copSaw", Palette.Alert);
+            if (!m1 && _x.Cops.ReportDeal()) hud.NoteId("note.order.copSaw", Palette.Alert);
             return;
           }
+        case "ped": _x.Street.StartDeal(s); return;
       }
     }
   }

@@ -2,6 +2,9 @@
 // W2-09: owns the plain-C# Sim for the Runtime. Builds today's (legacy) rules from SnowConfig so the
 // inspector tuning still works, holds the one GameState, the 20 Hz FixedTicker and the event queue,
 // and exposes the commands the controllers call. All game rules run in Sim/**; nothing here decides.
+// Two modes (M1 switch-on): Legacy (today's game: LegacyRun + legacy police) and M1 (M1Run owns the
+// clock, police, cop brains, combat, Dex, orders and the street; the legacy objects stay as inert views).
+// The mode is picked at NewGame from SimHost.NextMode (dev panel toggle); default Legacy.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -13,8 +16,20 @@ namespace Snow.Game
   using Snow.Sim.Police;
   using Snow.Sim.Story;
 
+  public enum SimMode { Legacy, M1 }
+
   public sealed class SimHost
   {
+    /// <summary>Mode for the next NewGame (dev panel toggles it; the run restarts to apply).</summary>
+    public static SimMode NextMode = SimMode.Legacy;
+    /// <summary>This run's mode.</summary>
+    public SimMode Mode { get; private set; }
+    /// <summary>The M1 orchestrator (M1 mode only, else null).</summary>
+    public M1Run M1;
+    /// <summary>Data defs (Resources/Data/*.json), loaded once on the first M1 game.</summary>
+    public GameDefs Defs;
+    public bool IsM1 => M1 != null;
+
     /// <summary>The town sidewalk graph (M1-11), built once; static for the whole session.</summary>
     public readonly SidewalkGraph Graph = SidewalkGraph.BuildTown();
     public readonly FixedTicker Ticker = new FixedTicker();
@@ -107,6 +122,9 @@ namespace Snow.Game
     public void NewGame(SnowConfig c)
     {
       BuildRules(c);
+      Mode = NextMode;
+      M1 = null;
+      if (Mode == SimMode.M1) { NewGameM1(c); return; }
       State = GameState.NewGame((ulong)Mathf.Max(0, c.seed), null, Econ);
       State.Clock = Legacy.NewClock(Ticker.Hz);
       foreach (var p in State.Players) p.Wallet.LimitsDay = State.Clock.Day;
@@ -128,6 +146,43 @@ namespace Snow.Game
       Ticker.Reset();
       Run.NewGame(Events);
     }
+
+    static GameDefs LoadDefs()
+    {
+      var defs = DefsLoader.Load(name => { var ta = Resources.Load<TextAsset>("Data/" + name); return ta != null ? ta.text : null; });
+      foreach (var e in defs.Errors) Debug.LogWarning("SNOW defs: " + e);
+      return defs;
+    }
+
+    /// <summary>M1: M1Run builds the state and every module; the shared fields point at its instances so the
+    /// controllers keep working. LegacyRun / Dealer / RaidSystem are built over the same state as views only
+    /// (inbox, stats, job board fallback); they are never ticked.</summary>
+    void NewGameM1(SnowConfig c)
+    {
+      if (Defs == null) Defs = LoadDefs();
+      State = M1Run.NewGame((ulong)Mathf.Max(0, c.seed), Defs);
+      M1 = new M1Run(State, Defs, new SidewalkCopNav(Graph));
+      Law = M1.Police; Econ = M1.Econ; Orders = M1.Orders; Opening = M1.Opening;
+      Bench = M1.Bench; Wallet = M1.Wallet; Bag = M1.Bag;
+      Fighter = M1.Fighter; Hits = M1.Hits; CombatRules = M1.CombatRules;
+      Run = new LegacyRun(State, State.Story, Legacy, Econ, Orders);
+      Raids = new RaidSystem(State.Raids, RaidRules);
+      Dex = new Dealer(State.Dealer, RaidRules);
+      _stashes.Clear();
+      foreach (var st in State.World.Stashes) _stashes[st.Id] = new Stash(st);
+      Events.Clear(); _mod.Clear();
+      Ticker.Reset();
+      M1.Start(Events);
+    }
+
+    /// <summary>Brain fallback spot (backup spawn, stuck reposition, despawn walk): outside the station door.</summary>
+    public void SetPoliceDoor(V3 door) { if (M1 != null && M1.Brain != null) M1.Brain.Tuning.PoliceDoor = door; }
+
+    /// <summary>The run is live (legacy: until the summary / end screen; M1 has no run end yet).</summary>
+    public bool Playing => IsM1 || Run.Playing;
+
+    /// <summary>The phone's job list owner (selection and the compass job).</summary>
+    public JobBoard Board => IsM1 ? M1.Jobs : Run.Board;
 
     public Stash Stash(string id) { Stash s; return id != null && _stashes.TryGetValue(id, out s) ? s : null; }
     public IEnumerable<Stash> Stashes => _stashes.Values;
@@ -247,7 +302,7 @@ namespace Snow.Game
 
     // ---- view helpers ---------------------------------------------------------------------------
 
-    public bool Wanted => Police.Wanted;
+    public bool Wanted => IsM1 ? Police.StarLevel > 0 : Police.Wanted;
     public float Suspicion01 => Police.Suspicion / 100f;
     public float HourOfDay => (float)Clock.HourOfDay;
 
@@ -259,6 +314,7 @@ namespace Snow.Game
     /// <summary>Buys the pistol (loaded); on success records the spend and fires opening beat 16.</summary>
     public CombatBuy BuyPistol()
     {
+      if (IsM1) return M1.BuyPistol(Events);
       var r = Fighter.BuyPistol(Wallet, LeftyOpen);
       if (r == CombatBuy.Ok) { Run.RecordSpent(CombatRules.PistolPrice); Opening.OnPistolBought(Clock, Events); }
       return r;
@@ -266,6 +322,7 @@ namespace Snow.Game
 
     public CombatBuy BuyAmmo()
     {
+      if (IsM1) return M1.BuyAmmo();
       var r = Fighter.BuyAmmo(Wallet);
       if (r == CombatBuy.Ok) Run.RecordSpent(CombatRules.AmmoPrice);
       return r;
