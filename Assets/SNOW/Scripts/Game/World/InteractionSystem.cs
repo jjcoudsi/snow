@@ -175,9 +175,10 @@ namespace Snow.Game
     /// <summary>Mix keys and E, after movement.</summary>
     public void TickInput(bool phoneOpen)
     {
-      if (SnowInput.Pressed(K.Z)) { Sim.Bench.MixDown(Sim.Player); _x.Sfx.Play("click"); }
-      if (SnowInput.Pressed(K.X)) { Sim.Bench.MixUp(Sim.Player); _x.Sfx.Play("click"); }
-      if (!Packing) Sim.Bench.Cancel();
+      // bench through M1Run only (TD sign-off)
+      if (SnowInput.Pressed(K.Z)) { Sim.M1.MixDown(); _x.Sfx.Play("click"); }
+      if (SnowInput.Pressed(K.X)) { Sim.M1.MixUp(); _x.Sfx.Play("click"); }
+      if (!Packing) Sim.M1.CancelPack();
       if (!phoneOpen && SnowInput.Pressed(K.E) && Target != null) Interact(Target);
     }
 

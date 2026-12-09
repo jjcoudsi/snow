@@ -225,11 +225,10 @@ namespace Snow.Game
     /// <summary>Direction of the last hit (degrees, 0 = ahead), for a damage pip.</summary>
     public float LastPipDeg;
 
-    /// <summary>The damage flash, and the Sim's health copied to the player state. True when health ran out (black out).</summary>
+    /// <summary>The damage flash fade. PlayerState.Health is M1Run.Mirror's (TD sign-off).</summary>
     public bool TickHealth(float dt)
     {
       DamageFlash = Mathf.Max(0, DamageFlash - dt * 2);
-      _x.Sim.Player.Health = Fighter.HealthInt;
       return false;  // KO is a Caught outcome inside M1Run (M1Driver wakes you)
     }
   }

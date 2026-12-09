@@ -283,10 +283,13 @@ namespace Snow.Game
       var go = c.Model.gameObject;
       go.layer = GameContext.IgnoreRaycast;
       foreach (Transform t2 in go.GetComponentsInChildren<Transform>()) t2.gameObject.layer = GameContext.IgnoreRaycast;
-      var col = go.AddComponent<CapsuleCollider>();
+      // pooled cop models (CopDirector) keep these between lives, switched off: reuse them
+      var col = go.GetComponent<CapsuleCollider>(); if (col == null) col = go.AddComponent<CapsuleCollider>();
+      col.enabled = true;
       col.center = new Vector3(0, 1.05f, 0); col.height = 2.2f; col.radius = 0.4f;
       Physics.IgnoreCollision(col, _x.Motor.Controller);
-      var rb = go.AddComponent<Rigidbody>();
+      var rb = go.GetComponent<Rigidbody>(); if (rb == null) rb = go.AddComponent<Rigidbody>();
+      rb.isKinematic = false;
       rb.mass = 70; rb.interpolation = RigidbodyInterpolation.Interpolate;
       Vector3 push = new Vector3(dir.x, 0, dir.z).normalized * (head ? C.tumbleHead : C.tumbleBody) + Vector3.up * 2.5f;
       rb.AddForce(push, ForceMode.VelocityChange);
