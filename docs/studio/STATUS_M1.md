@@ -28,4 +28,20 @@ Checks available without opening Unity: `tests/run.cmd` (Sim unit tests) and `te
 | W2-09 split SnowGame into controllers | unity-specialist | lead-programmer | done (conditional PASS, F1/F2/F4 fixed) | 556dcf1 |
 | W2-10 Input System only | unity-specialist | lead-programmer | done (activeInputHandler 1; asset in Resources) | 61b16c5 |
 | W2-11 save skeleton | lead-programmer + engine-programmer | security-engineer | review (security-engineer + engine-programmer) | 16c1bf6 |
-| Wave 3 M1-02..M1-27 | per ROADMAP | per ROADMAP | waiting (Wave 2) | |
+| M1-04 opening, beats 0-17, stage-2 gate | gameplay-programmer | narrative-director | built; review waiting | 894c4b8 |
+| M1-05 Loc lint + strings | localization-lead + writer | narrative-director | lint in, ratchet 129 -> 42, 806 ids | |
+| M1-10 cop brain + accuracy | ai-programmer | qa-lead | done (qa-lead fixes in); Game port working | c42dee2 |
+| M1-11 navigation | engine-programmer | ai-programmer / qa-lead | done (qa-lead PASS); pier check in Unity | |
+| M1-12 combat | gameplay-programmer (2nd) | qa-tester | done (qa-tester PASS); Game wired | 9e13da5 |
+| M1-15 save/load | engine-programmer | security-engineer | built; review waiting | 0ac5539 |
+| M1-16 UI models | ui-programmer | ux-designer | done (fixes in) | 037a2ca |
+| M1-17 UI Toolkit views | unity-ui-specialist | accessibility-specialist | review | |
+| M1-18 input + settings | unity-specialist (2nd) | accessibility-specialist | working | |
+| M1-19 audio call sites (part 2) | sound-designer | audio-director | working | |
+| M1-20 art (part 2) | technical-artist | art-director | working | |
+| M1-21 mood + night | unity-shader-specialist | technical-artist | done (fixes in; R1 via M1-18) | 3c312f2 |
+| M1-22 street events | live-ops-designer | analytics-engineer | built; review waiting | 03c5d40 |
+| M1-23 dev panel | tools-programmer | qa-tester | done (fix in) | c2e80f3 |
+| M1 switch-on (M1Run) | gameplay-programmer | qa-lead | working | |
+| M1-24 1,000-run balance | economy-designer + analytics-engineer | producer | waiting (M1Run) | |
+| M1-25/26/27 release, perf, sign-off | per ROADMAP | per ROADMAP | waiting | |
