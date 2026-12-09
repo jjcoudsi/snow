@@ -112,7 +112,6 @@ namespace Snow.Sim.Story
     readonly EventQueue _scratch = new EventQueue(256);
     M1Input _last;
     bool _autosave, _copNoticed;
-    Conversation _paybackTalk, _gateTalk;
     int _lastStars;
 
     /// <summary>The open street sale panel (null = none). Panels are not saved (GAME_PLAN 6.2).</summary>
@@ -287,10 +286,9 @@ namespace Snow.Sim.Story
       if (!_copNoticed && CopEyeFilling(ps)) { _copNoticed = true; Opening.OnCopNoticed(pin.ProductInHand, Clock, q); } // beat 7
       if (!CopEyeFilling(ps)) _copNoticed = false;
       if (Dex.State.FirstFrontRepaid && !Opening.Fired(Beat.PayDex))   // review F3: squared by the take cut
-        _paybackTalk = Opening.OnTabSquared(Regulars, Clock, q) ?? _paybackTalk;
+        Opening.OnTabSquared(Regulars, Clock, q);
       Opening.OnOrdersOpen(Orders.Open.Count, q);
-      Conversation gate = Gate.Check(Opening, Dex.State, Regulars, Clock, q);
-      if (gate != null) _gateTalk = gate;                               // review F4a: played at Dex's lot
+      Gate.Check(Opening, Dex.State, Regulars, Clock, q); // beat 17; the talk is derived from saved state (GateTalkPending)
 
       // 9. street events (wiring: StreetContext + the events stream). Never on a tick the player was caught,
       // busted or passed out (analytics review of M1-22): those ticks count as blocked.
@@ -493,14 +491,18 @@ namespace Snow.Sim.Story
     {
       Conversation c = Opening.TalkToDex(events);
       if (c != null) return c;
-      if (_paybackTalk != null) { c = _paybackTalk; _paybackTalk = null; return c; }
+      if (PaybackTalkPending) { Opening.State.PaybackTalkShown = true; return Conversation.Payback; }
       // Review F4c: the gate talk is "sunset at the motel lot": held until Dex is talked to from 17:00.
-      if (_gateTalk != null && Opening.State.GateChoice == 0 && Clock.MinuteOfDay >= GateTalkFromMinute) return _gateTalk;
+      if (GateTalkPending && Clock.MinuteOfDay >= GateTalkFromMinute) return Conversation.Gate;
       return null;
     }
 
-    /// <summary>The sunset gate talk is waiting for the player at Dex's lot (beat 17 fired, not yet finished).</summary>
-    public bool GateTalkPending => _gateTalk != null && Opening.State.GateChoice == 0;
+    /// <summary>The sunset gate talk is waiting for the player at Dex's lot (beat 17 fired, not yet finished).
+    /// Derived from saved state, so it survives a save/load (wiring review C2).</summary>
+    public bool GateTalkPending => Opening.Fired(Beat.StageGate) && Opening.State.GateChoice == 0;
+
+    /// <summary>Beat 12 fired (by payment or the take cut) and the payback talk has not been handed out yet.</summary>
+    public bool PaybackTalkPending => Opening.Fired(Beat.PayDex) && !Opening.State.PaybackTalkShown;
 
     /// <summary>Review F4c: the gate talk plays from this minute (sunset).</summary>
     public const int GateTalkFromMinute = 17 * 60;
@@ -509,7 +511,6 @@ namespace Snow.Sim.Story
     public void FinishGate(int choice, EventQueue events)
     {
       Opening.FinishGate(choice, events);
-      if (Opening.State.GateChoice != 0) _gateTalk = null;
     }
 
     /// <summary>Review F5: the number args of a talk's lines (Loc arg name and value), appended to
@@ -547,7 +548,7 @@ namespace Snow.Sim.Story
     {
       DexPayResult paid = Dex.Pay(Wallet, amount, Clock, Game.World, events);
       talk = paid.Result == DexResult.Ok ? Opening.OnDexPaid(paid, Regulars, Clock, events) : null;
-      if (talk != null) _paybackTalk = null;
+      if (talk != null) Opening.State.PaybackTalkShown = true;
       return paid;
     }
 
@@ -614,7 +615,7 @@ namespace Snow.Sim.Story
     {
       if (Deal == null) return StreetDealPhase.Walked;
       StreetDealPhase ph = Street.Ask(Deal, Street.SnapAsk(ask), Game.Rng.Street);
-      if (ph == StreetDealPhase.Sold) Settle(events);
+      if (ph == StreetDealPhase.Sold) SettleSale(Deal, _last.Police, events);
       else if (Deal.Closed) Deal = null;
       return ph;
     }
@@ -622,7 +623,7 @@ namespace Snow.Sim.Story
     public bool AcceptCounter(EventQueue events)
     {
       if (Deal == null || !Street.AcceptCounter(Deal)) return false;
-      Settle(events);
+      SettleSale(Deal, _last.Police, events);
       return true;
     }
 
@@ -635,19 +636,26 @@ namespace Snow.Sim.Story
       if (Deal.Closed) Deal = null; // a caller keeps dialling: the panel stays until the call ends
     }
 
-    void Settle(EventQueue events)
+    /// <summary>
+    /// Books a sold street deal (wiring review M3: the one place a street sale is settled): the pack leaves the
+    /// bag, then StreetDeal.Settle (cash, Dex's cut, saturation, seen-dealing), the sale note, Opening.OnSale
+    /// (first sale, beat 5), the director beat and regulars' conversion. If the pack is no longer in the bag the
+    /// buyer walks off and nothing is booked. Returns whether a cop saw the sale.
+    /// </summary>
+    public bool SettleSale(StreetDealState d, in PolicePlayerInput pin, EventQueue events)
     {
-      StreetDealState d = Deal;
-      Deal = null;
+      if (d == null) return false;
+      if (d == Deal) Deal = null;
       string pid = d.ProductId; int mix = d.Mix;
-      if (!Bag.TryTake(p => p.ProductId == pid && p.Mix == mix, 1, null)) return; // the pack left the bag: no sale
+      if (!Bag.TryTake(p => p.ProductId == pid && p.Mix == mix, 1, null)) { Street.WalkAway(d, WalkReason.PlayerLeft); return false; }
       long now = Clock.TotalSeconds;
-      Street.Settle(d, Wallet, Saturation, Game.Street, now, Police, Game.Police, _last.Police, events, Dex, Game.World);
+      bool seen = Street.Settle(d, Wallet, Saturation, Game.Street, now, Police, Game.Police, pin, events, Dex, Game.World);
       events?.Push(new SimEvent(SimEventKind.Note, _player, null, d.DexShare > 0 ? "note.sale.dexCut" : "note.sale",
         cue: d.ProductId, value: (int)Math.Min(int.MaxValue, d.Price - d.DexShare)));
       Opening.OnSale(Clock, events);
       Director.NoteBeat(Game.Customers.Events, Game.PlaySeconds); // wiring: street sales are beats
       Opening.OnRegularUnlocked(Regulars.OnStreetSale(d.ZoneId, Game.PlaySeconds, now), Clock, events);
+      return seen;
     }
 
     // ---- orders, packing, money, gear ----------------------------------------------------------------

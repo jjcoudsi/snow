@@ -4,6 +4,7 @@ using NUnit.Framework;
 using Snow.Sim.Events;
 using Snow.Sim.Police;
 using Snow.Sim.Runner;
+using Snow.Sim.Save;
 using Snow.Sim.Story;
 
 namespace Snow.Sim.Tests.Story
@@ -134,6 +135,42 @@ namespace Snow.Sim.Tests.Story
       t.NoEventsBeforeSec = 0; t.RollAfterQuietSec = 0; t.ForceAfterQuietSec = 0; t.NoTenseBeforeSec = 0;
       t.ForceRelaxesNoRepeat = true;
       return r;
+    }
+
+    /// <summary>Wiring review C2: beat 17 autosaves at once; after a load the sunset talk is still offered and
+    /// FinishGate completes chapter one. L1: the payback talk is offered once, even across a load.</summary>
+    [Test]
+    public void GateAndPaybackTalks_SurviveSaveAndLoad()
+    {
+      M1Run r = NewRun();
+      var q = new EventQueue();
+      r.Start(q);
+      for (int i = 0; i < 20 * 12; i++) r.Tick(Calm(), q);       // opening texts
+      r.TalkToDex(q);
+      Assert.That(r.FinishIntro(1, q), Is.EqualTo(DexResult.Ok));
+      // Square the tab, a trusted regular, Day 2 at 17:30: the gate opens on the next tick.
+      r.Dex.State.Owed = 0; r.Dex.State.OpeningOwed = 0; r.Dex.State.FirstFrontRepaid = true;
+      r.Regulars.Unlock("skater_jo", r.Clock.TotalSeconds);
+      r.Regulars.Get("skater_jo").Trust = 45;
+      Assert.That(r.Clock.SkipToAbsolute(GameClock.AbsoluteSeconds(2, 17 * 60 + 30)), Is.True);
+      r.Tick(Calm(), q);
+      Assert.That(r.StageTwoReached, Is.True);
+      Assert.That(r.GateTalkPending && r.PaybackTalkPending, Is.True);
+
+      string text = SaveCodec.Write(SaveCodec.Capture(r.Game), out string err);
+      Assert.That(err, Is.Null);
+      LoadResult lr = SaveCodec.Load(text, DayRules.FromDefs(Defs()).DaySec);
+      Assert.That(lr.Ok, Is.True, lr.ReasonKey + " " + lr.Detail);
+      var loaded = new M1Run(lr.Data.State, Defs());
+
+      Assert.That(loaded.GateTalkPending, Is.True, "gate talk lost on load");
+      Assert.That(loaded.TalkToDex(q), Is.SameAs(Conversation.Payback), "payback talk first, once");
+      Assert.That(loaded.TalkToDex(q), Is.SameAs(Conversation.Gate));
+      Assert.That(loaded.TalkToDex(q), Is.SameAs(Conversation.Gate), "offered again until finished");
+      loaded.FinishGate(1, q);
+      Assert.That(loaded.GateTalkPending, Is.False);
+      Assert.That(loaded.TalkToDex(q), Is.Null);
+      Assert.That(loaded.Opening.State.GateChoice, Is.EqualTo(1));
     }
 
     [Test]

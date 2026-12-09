@@ -111,6 +111,9 @@ namespace Snow.Sim.Story
     public int Approaches;
     public bool LostStarsSent, StarsUp;
     public int GateChoice;
+    /// <summary>Dex's payback talk (beat 12) has been handed to the player (saved, so a load before the talk
+    /// still offers it; wiring review L1).</summary>
+    public bool PaybackTalkShown;
     /// <summary>Real play seconds of the last ambient story text (−1e9 = none).</summary>
     public double LastStoryTextSec = -1e9;
     public List<PendingText> Pending = new List<PendingText>();

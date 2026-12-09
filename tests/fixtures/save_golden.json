@@ -560,9 +560,10 @@
       "LostStarsSent": false,
       "StarsUp": false,
       "GateChoice": 0,
+      "PaybackTalkShown": false,
       "LastStoryTextSec": -1000000000,
       "Pending": []
     }
   },
-  "crc32": "ba9e775d"
+  "crc32": "b2227f3a"
 }
