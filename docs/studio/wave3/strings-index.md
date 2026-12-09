@@ -1,6 +1,6 @@
 # Strings index (M1-05, writer)
 
-File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 863 ids. Beat numbers are GAME_PLAN §4.3.
+File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 865 ids. Beat numbers are GAME_PLAN §4.3.
 
 ## Placeholders
 - `{name}`, `{name2}`, `{product}`, `{place}`, `{tier}`, `{action}`: plain text the caller passes in, usually from a `name.*`, `product.<snake_id>`, `place.*`, `tier.*` or `action.*` id.
@@ -89,6 +89,7 @@ File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` ma
 | `cap.*` | sound captions (M1-19-captions.md); `cap.stars.up/down` use a `{count}` star plural | captions line |
 | `input.action.<Name>` | rebinding labels, one per `SettingsRules.RebindableActions` (K keys + Fire, Aim) | settings bindings page |
 | `ui.settings.degrees`, `world.sign.staff` | FOV value; Lefty's STAFF plate (`SnowArt.cs`) | settings, world |
+| `ui.load.unreadable`, `ui.title.continue` | unity-specialist: save could not be read; title-screen continue prompt (key glyph first, like other prompts) | main menu, load |
 | `marco.closed`, `scanner.raid.empty` | **reserved**, kept from old code; Marco is M2, raids are off in M1 | — |
 
 ## Kept lines from the old code (9)

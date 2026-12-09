@@ -861,5 +861,7 @@
   "input.action.D5": "Slot 5",
   "input.action.D6": "Slot 6",
   "input.action.Fire": "Attack / fire",
-  "input.action.Aim": "Aim"
+  "input.action.Aim": "Aim",
+  "ui.load.unreadable": "Couldn't read that save.",
+  "ui.title.continue": "{interact:key} Continue"
 }
