@@ -26,15 +26,11 @@ namespace Snow.Sim.Tests.Text
     // ---- ratchets ------------------------------------------------------------------------------
 
     /// <summary>Player-facing literals counted on 2026-12-08. Lower it as code moves to Loc; never raise it.</summary>
-    const int LiteralRatchet = 129;
+    const int LiteralRatchet = 42;
 
     /// <summary>Ids code references that en.json lacks, as of 2026-12-08 (writer adds them, then delete here).</summary>
-    static readonly HashSet<string> KnownMissing = new HashSet<string>(StringComparer.Ordinal)
+    internal static readonly HashSet<string> KnownMissing = new HashSet<string>(StringComparer.Ordinal)
     {
-      "cop.dropIt.a", "cop.patrol.a",                                   // Sim/Police/CopBrain.cs (en.json has cop.3.dropIt.*)
-      "note.pikeFiled",                                                 // Sim/Police/Known.cs
-      "dex.intro", "dex.payback", "dex.gate",                           // Sim/Story/Opening.cs
-      "event.lunch.spotted", "event.lunch.coffee", "event.jackpot.tip", "event.jackpot.grab", "event.frisk.nod", // Sim/Events/StreetEventRules.cs
     };
 
     // ---- scope -----------------------------------------------------------------------------------

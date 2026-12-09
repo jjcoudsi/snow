@@ -224,7 +224,7 @@ namespace Snow.Sim.Tests.Text
           {
             string id = m.Groups[2].Value;
             bool ok = m.Groups[1].Value == "Pick" ? (t.VariantCount(id) > 0 || t.Has(id)) : t.Has(id);
-            if (!ok) missing.Add(rel + ":" + (i + 1) + " " + id);
+            if (!ok && !LocLintTests.KnownMissing.Contains(id)) missing.Add(rel + ":" + (i + 1) + " " + id); // writer backlog (M1-05)
           }
       }
       Assert.That(missing, Is.Empty, "ids not in en.json:\n" + string.Join("\n", missing));

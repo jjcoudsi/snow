@@ -68,6 +68,7 @@ namespace Snow.Sim.Story
       if (defs == null) return r;
       Tuning t = defs.Data;
       r.StoryTextGapSec = t.Double("tuning.story.minSecBetweenStoryTexts", r.StoryTextGapSec);
+      r.UncleRayDebt = t.Long("tuning.story.uncleRayDebt", r.UncleRayDebt);
       if (defs.Clock.DaySec > 0) r.GameSecPerRealSec = GameClock.SecondsPerDay / defs.Clock.DaySec;
       if (defs.Rest.SleepFrom > 0) r.SleepHintMinute = defs.Rest.SleepFrom;
       if (defs.Rest.SleepTo > 0) r.SleepTo = defs.Rest.SleepTo;
