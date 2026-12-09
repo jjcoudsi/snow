@@ -64,6 +64,7 @@ namespace Snow
       _x.Feel.Init(_x);  // view models hang off the camera
       _x.Sfx = new Sfx(gameObject, C.volume);
       _x.Fx.Init(_x); _x.Look.Init(_x); _x.Combat.Init(_x); _x.Cops.Init(_x); _x.Interact.Init(_x); _x.Hud.Init(_x);
+      HudOwner.Attach(gameObject, _x);  // M1-17 UI Toolkit views (IMGUI stays as the fallback)
       _x.Motor.Init(_x);
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
       Snow.Game.DevTools.DevPanel.Attach(gameObject, _x);
@@ -97,7 +98,7 @@ namespace Snow
     // clicking back into the window (or the editor's Game view) must not also fire
     void OnApplicationFocus(bool focused) { if (focused && _x != null) _x.LockClick = true; }
 
-    void OnGUI() { if (_x != null && _x.Sim.State != null) _x.Hud.Draw(scene); }
+    void OnGUI() { if (_x != null && _x.Sim.State != null && HudOwner.DrawImgui(scene)) _x.Hud.Draw(scene); }
 
     // ---- run flow -------------------------------------------------------------------------------
 
@@ -195,7 +196,7 @@ namespace Snow
           break;
       }
       bool play = scene == Scene.Play;
-      if (play) _x.Hud.RefreshJobs();
+      if (play) { _x.Hud.RefreshJobs(); _x.Hud.TickRouter(); }
       _x.View.Tick(play ? _x.Hud.Active : null, play);
       DrainEvents();
     }

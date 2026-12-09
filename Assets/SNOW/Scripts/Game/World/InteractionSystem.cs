@@ -88,10 +88,61 @@ namespace Snow.Game
 
     // ---- prompt ---------------------------------------------------------------------------------
 
+    Spot _promptSpot;
+    int _promptKey;
+    string _prompt;
+
+    /// <summary>The prompt for the current target. Cached: rebuilt only when the target or a value it shows changes
+    /// (no per-frame string building).</summary>
     public string Prompt()
     {
       var s = Target;
       if (s == null) return null;
+      int key = PromptKey(s);
+      if (s == _promptSpot && key == _promptKey) return _prompt;
+      _promptSpot = s; _promptKey = key;
+      _prompt = BuildPrompt(s);
+      return _prompt;
+    }
+
+    static int Mix(int h, long v) => unchecked(h * 31 + (int)v ^ (int)(v >> 32));
+
+    /// <summary>A hash of every value the prompt text for s depends on (no allocation).</summary>
+    int PromptKey(Spot s)
+    {
+      int h = 17;
+      switch (s.kind)
+      {
+        case "stash":
+          {
+            var sh = Sim.Stash(s.id);
+            h = Mix(h, sh.State.Owned ? 1 : 0); h = Mix(h, Sim.Econ.GaragePrice); h = Mix(h, Sim.Player.PackMix);
+            h = Mix(h, Sim.Bag.IsEmpty ? 1 : 0); h = Mix(h, sh.IsEmpty ? 1 : 0);
+            break;
+          }
+        case "supplier": h = Mix(h, Sim.Clock.MinuteOfDay >= Sim.Econ.SupplierClosesMinute ? 1 : 0); h = Mix(h, Sim.Econ.BagCost); break;
+        case "police": h = Mix(h, Sim.Bribed ? 1 : 0); break;
+        case "vend": h = Mix(h, Sim.Wallet.LaunderRoom(s.id)); break;
+        case "dealer":
+          {
+            var d = Sim.Dex.State;
+            h = Mix(h, d.Jailed ? 1 : 0); h = Mix(h, d.Hired ? 1 : 0); h = Mix(h, Sim.Orders.Rep); h = Mix(h, d.Box); h = Mix(h, d.Stock.Count);
+            break;
+          }
+        case "gunshop": h = Mix(h, Sim.LeftyOpen ? 1 : 0); h = Mix(h, Sim.Wanted ? 1 : 0); h = Mix(h, Sim.Player.Pistol.Owned ? 1 : 0); break;
+        case "drop":
+          {
+            h = Mix(h, TargetOrderId);
+            var o = Sim.Orders.Find(TargetOrderId);
+            if (o != null) { h = Mix(h, o.Packs); h = Mix(h, o.MinMix); }
+            break;
+          }
+      }
+      return h;
+    }
+
+    string BuildPrompt(Spot s)
+    {
       switch (s.kind)
       {
         case "stash":
