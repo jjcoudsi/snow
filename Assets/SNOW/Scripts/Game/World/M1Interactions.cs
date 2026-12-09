@@ -1,5 +1,5 @@
 // PROTOTYPE - NOT FOR PRODUCTION
-// M1 mode's E actions (qa triage N1): InteractionSystem asks this first while SimHost.IsM1. Everything goes
+// M1 E actions (qa triage N1): InteractionSystem asks this first for the kinds it owns. Everything goes
 // through M1Run: Dex (intro talk → FinishIntro, mercy front, pay back → payback talk, bag shop, sunset gate
 // talk → FinishGate), Room 7's bed (Sleep), Pike's filing fee (BribePike), laundering (Launder), and Marco
 // (not in M1: the pier stall opens at M2, so no prompt). Lefty, the drops, peds and the bench keep their

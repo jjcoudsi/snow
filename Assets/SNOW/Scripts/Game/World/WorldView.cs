@@ -86,14 +86,13 @@ namespace Snow.Game
     {
       var town = _x.Town; var dyn = _x.Dynamic;
       Spots.Clear();
-      bool m1 = _x.Sim.IsM1;
       // Room 7 (M1-20 p2): built once behind the motel facade; door left open (no door prompt yet)
       if (Room7 == null) { Room7 = SnowArt.BuildMotelRoom7(town.buildings["motel"], town.buildings["motel"].root); if (Room7 != null) Room7.SetDoorOpen(true); }
       var motelBench = MakeStashSpot(StashState.MotelId, town.buildings["motel"]);
-      if (m1 && Room7 != null && Room7.bench != null) { motelBench.pos = Room7.bench.position; motelBench.cans.position = Room7.bench.position + Vector3.up * 0.9f; motelBench.cans.parent.gameObject.SetActive(false); motelBench.cans.SetParent(_x.Dynamic, true); }
+      if (Room7 != null && Room7.bench != null) { motelBench.pos = Room7.bench.position; motelBench.cans.position = Room7.bench.position + Vector3.up * 0.9f; motelBench.cans.parent.gameObject.SetActive(false); motelBench.cans.SetParent(_x.Dynamic, true); }
       Spots.Add(motelBench);
-      if (m1 && Room7 != null && Room7.bed != null) Spots.Add(new Spot { id = "bed", kind = "bed", name = "", pos = Room7.bed.position, y = 0.8f });
-      if (!m1) Spots.Add(MakeStashSpot(StashState.GarageId, town.buildings["garage"]));  // the garage is M2
+      if (Room7 != null && Room7.bed != null) Spots.Add(new Spot { id = "bed", kind = "bed", name = "", pos = Room7.bed.position, y = 0.8f });
+      // no garage spot: the garage is M2
       var marco = Person.Make(dyn, new PersonLook { name = "marco", shirt = "#e8a23c", hat = "wide", big = true, skin = "#c98e62" });
       marco.transform.position = new Vector3(120, 0.4f, Town.Shore + 3);
       var crates = new GameObject("crates").transform; crates.SetParent(dyn, false); crates.position = new Vector3(122, 0.4f, Town.Shore + 4);
@@ -108,14 +107,9 @@ namespace Snow.Game
       Spots.Add(MakeVend("v2", new Vector3(Town.RX[3] + o, 0.25f, Town.RZ[0] + o), 45));
       Spots.Add(MakeVend("v3", new Vector3(Town.RX[4] - o, 0.25f, Town.RZ[2] - o), -135));
       var dex = Person.Make(dyn, new PersonLook { name = "dex", shirt = "#7b4fd6", hat = "cap", hatColor = "#111111", backpack = true, skin = "#8d5a3b" });
-      dex.transform.position = new Vector3(Town.RX[3] - Town.ROAD / 2 - 1.5f, 0.25f, Town.RZ[2] + Town.ROAD / 2 + 1.5f);
-      dex.transform.rotation = Quaternion.Euler(0, -135, 0);
-      if (m1)  // D26: Dex waits in the motel lot in M1
-      {
-        var md = town.buildings["motel"];
-        dex.transform.position = md.door + new Vector3(-6f, 0.25f, 4f * md.outward);
-        dex.transform.rotation = Quaternion.LookRotation(new Vector3(6f, 0, -4f * md.outward));
-      }
+      var md = town.buildings["motel"];  // D26: Dex waits in the motel lot in M1
+      dex.transform.position = md.door + new Vector3(-6f, 0.25f, 4f * md.outward);
+      dex.transform.rotation = Quaternion.LookRotation(new Vector3(6f, 0, -4f * md.outward));
       Spots.Add(new Spot { id = "dex", kind = "dealer", name = Loc.Get("name.dex"), pos = dex.transform.position, y = 1.6f, model = dex });
       // Lefty at the Pixel Arcade's back door (pistol and ammo, GAME_PLAN D4)
       var arc = town.buildings["arcade"];
@@ -209,13 +203,13 @@ namespace Snow.Game
 
     void Face(Transform tr) { Vector3 d = _x.Motor.Pos - tr.position; d.y = 0; if (d.sqrMagnitude > 0.01f) tr.rotation = Quaternion.LookRotation(d); }
 
-    /// <summary>Customers face you and bounce, the others face you, Dex sways once hired (play only).</summary>
+    /// <summary>Customers face you and bounce, the others (Dex too) face you (play only).</summary>
     public void AnimatePeople(float dt)
     {
       foreach (var kv in _orderModels) { if (kv.Value == null) continue; Face(kv.Value.transform); kv.Value.Bounce(_x.T + kv.Key); }
       foreach (var s in Spots) if (s.model != null && s.kind != "dealer") Face(s.model.transform);
       var dex = SpotById("dex");
-      if (dex != null) { dex.model.gameObject.SetActive(!_x.Sim.Dex.State.Jailed); dex.model.Animate(_x.Sim.Dex.State.Hired ? 1.2f : 0, dt); }
+      if (dex != null) { Face(dex.model.transform); dex.model.Animate(0, dt); }
     }
 
     /// <summary>Marker, palms, sea, sky and sun, bench stock. active = the compass job (play only).</summary>

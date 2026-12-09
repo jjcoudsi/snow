@@ -27,7 +27,6 @@ namespace Snow.EditorTools
     [MenuItem(Root + "Toggle Panel (F1)", false, 0)] static void Toggle() { if (Live) DevPanel.Instance.Toggle(); }
     [MenuItem(Root + "Toggle Panel (F1)", true)] static bool ToggleOk() => Live;
     [MenuItem(Root + "Command Window...", false, 1)] static void Window() => SnowDevWindow.ShowWindow();
-    [MenuItem(Root + "Toggle Rules (Legacy / M1)", false, 2)] static void Mode() { if (Live) DevPanel.Instance.ToggleMode(); }
 
     [MenuItem(Root + "Stars 0", false, 20)] static void Stars0() => Run("stars 0");
     [MenuItem(Root + "Stars 3", false, 21)] static void Stars3() => Run("stars 3");

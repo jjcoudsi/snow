@@ -39,10 +39,10 @@ namespace Snow.Game
       var sim = _x.Sim; var s = sim.State;
       if (s == null) return;
       var f = Frame();
-      bool due = sim.IsM1 ? sim.M1.AutosaveDue : sim.Opening != null && sim.Opening.AutosaveDue;
+      bool due = sim.M1.AutosaveDue;
       if (due)
       {
-        if (sim.IsM1) sim.M1.ClearAutosave(); else sim.Opening.AutosaveDue = false;
+        sim.M1.ClearAutosave();
         _policy.OnTrigger(AutosaveTrigger.StoryBeat, s, f, "story");
       }
       string reason;
@@ -95,13 +95,13 @@ namespace Snow.Game
     }
 
     /// <summary>Reads a slot (SaveStore.Load → SaveCodec.Load at the M1 day length; a damaged file falls back to
-    /// its .bak). Says why in a note when it fails. The caller adopts r.Data.State (SimHost.LoadM1).</summary>
+    /// its .bak). Says why in a note when it fails. The caller adopts r.Data.State (SimHost.Load).</summary>
     public LoadResult TryLoad(string slot)
     {
       string path, err;
       if (slot == null || !SaveStore.TrySlotPath(Application.persistentDataPath, slot, out path, out err))
       { _x.Hud.NoteId("ui.load.none", Palette.Bad); return LoadResult.Fail(SaveReason.Io, "no slot"); }
-      double daySec = _x.Sim.M1DaySec; int hz = _x.Sim.Ticker.Hz;
+      double daySec = _x.Sim.DaySec; int hz = _x.Sim.Ticker.Hz;
       var r = SaveStore.Load(path, text => SaveCodec.Load(text, daySec, hz));
       if (r.Ok) return r;
       Debug.LogWarning("SNOW load " + slot + " refused: " + r.ReasonKey + " " + r.Detail);  // loc-ok: dev log

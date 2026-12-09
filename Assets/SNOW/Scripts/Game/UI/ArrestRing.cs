@@ -16,7 +16,7 @@ namespace Snow.Game
     /// <summary>OnGUI, Play scene. Does nothing while no arrest is in progress.</summary>
     public static void Draw(GameContext x)
     {
-      if (x == null || x.Cops == null || x.Sim == null || !x.Sim.IsM1) return;
+      if (x == null || x.Cops == null || x.Sim == null || x.Sim.M1 == null) return;
       float f = Mathf.Clamp01(x.Cops.Arrest01);
       if (f <= 0.001f || Event.current.type != EventType.Repaint) return;
       if (_tex == null) { _tex = new Texture2D(1, 1); _tex.SetPixel(0, 0, Color.white); _tex.Apply(); _tex.hideFlags = HideFlags.HideAndDontSave; }

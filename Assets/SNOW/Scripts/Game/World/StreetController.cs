@@ -59,7 +59,6 @@ namespace Snow.Game
       foreach (var l in Loot) if (l.cans != null) Object.Destroy(l.cans.gameObject);
       Loot.Clear(); _loot.Clear();
       if (Sale != null) Sale.Close();
-      if (!Sim.IsM1) return;
       for (int i = 0; i < Pool; i++)
       {
         var p = new Ped { Model = Person.Make(_x.Dynamic, LOOKS[i % LOOKS.Length]), Id = Sim.State.World.AllocateId() };
@@ -105,7 +104,6 @@ namespace Snow.Game
 
     public void Tick(float dt)
     {
-      if (!Sim.IsM1) return;
       var g = Sim.Graph; Vector3 me = _x.Motor.Pos;
       for (int i = 0; i < _peds.Count; i++)
       {
@@ -137,7 +135,7 @@ namespace Snow.Game
     }
 
     /// <summary>The sale panel has focus (gameplay input pauses).</summary>
-    public bool SaleOpen => Sim.IsM1 && Sale != null && Sale.IsOpen;
+    public bool SaleOpen => Sale != null && Sale.IsOpen;
 
     /// <summary>Panel keys when the views are off (F9) and UiDriver is not routing: E offer/take, Q walk, A/D ask, W/S product.</summary>
     public void TickSaleInput()
@@ -158,7 +156,7 @@ namespace Snow.Game
     }
 
     /// <summary>The player carries a sellable pack (the "make a deal" prompt shows).</summary>
-    public bool CanDeal => Sim.IsM1 && Sim.M1.Deal == null && (Sale == null || !Sale.IsOpen) && HasPack && !Sim.Wanted && !Sim.Police.InStop;
+    public bool CanDeal => Sim.M1.Deal == null && (Sale == null || !Sale.IsOpen) && HasPack && !Sim.Wanted && !Sim.Police.InStop;
 
     /// <summary>E on a pedestrian: the Sim rolls the customer and opens the deal; the panel takes focus.</summary>
     public void StartDeal(Spot spot)

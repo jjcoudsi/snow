@@ -76,14 +76,6 @@ namespace Snow.Game.DevTools
 
     public void Toggle() { if (_open) Close(); else Open(); }
 
-    /// <summary>Flips Legacy / M1 rules and restarts the run (the mode is fixed per run).</summary>
-    public void ToggleMode()
-    {
-      SimHost.NextMode = SimHost.NextMode == SimMode.M1 ? SimMode.Legacy : SimMode.M1;
-      Log("mode: " + SimHost.NextMode + " (restarting)"); // loc-ok: dev log
-      if (_game != null) _game.RestartRun();
-    }
-
     // ---- binding --------------------------------------------------------------------------------
 
     DevCommands Bound()
@@ -243,7 +235,6 @@ namespace Snow.Game.DevTools
       GUILayout.BeginHorizontal();
       bool raids = cmd != null && cmd.Context.Raids != null && cmd.Context.Raids.RaidsEnabled;
       if (GUILayout.Button(raids ? "raids off" : "raids on")) Run(raids ? "raids off" : "raids on"); // loc-ok: dev panel
-      if (GUILayout.Button("rules: " + (_x != null && _x.Sim.IsM1 ? "M1" : "Legacy") + " (switch, restarts)")) ToggleMode(); // loc-ok: dev panel
       foreach (var t in TimeCmds) if (GUILayout.Button(t)) Run(t);
       GUILayout.EndHorizontal();
       Row(GiveCmds);

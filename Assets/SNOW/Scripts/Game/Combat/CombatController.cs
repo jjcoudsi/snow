@@ -100,7 +100,7 @@ namespace Snow.Game
       PunchT = Mathf.Max(0, PunchT - dt);
       // until the mag seats, sprinting or swapping away abandons the reload (firing with rounds left: TryFire)
       if (sprinting || Slot != 0) Fighter.CancelReload();
-      if (!_x.Sim.IsM1) Fighter.Tick(dt);  // M1: M1Run ticks the fighter on the 20 Hz step
+      // M1Run ticks the fighter on the 20 Hz step
       if (SnowInput.Pressed(K.R)) StartReload(sprinting);
       bool ready = !phoneOpen && _x.Locked && _x.Motor.SprintBlend < C.sprintFireBlock;
       if (Slot == 0)
@@ -155,7 +155,7 @@ namespace Snow.Game
         double tt = System.Math.Min(th2, tb);
         if (tt < best) { best = tt; hitCop = c; head = th2 < HitMath.Miss; }
       }
-      int ped = _x.Sim.IsM1 ? _x.Street.RayTest(so, sd, ref best) : -1;  // H18: pedestrians and robbers
+      int ped = _x.Street.RayTest(so, sd, ref best);  // H18: pedestrians and robbers
       if (ped >= 0) hitCop = null;
       Vector3 hp = o + dir * (float)best;
       _x.Fx.Tracer(feel.MuzzlePos, hp, "#ffe08a");
@@ -189,7 +189,6 @@ namespace Snow.Game
         _x.Feel.OnHitCop(c, false, killed, f, at, true);
         return;
       }
-      if (!_x.Sim.IsM1) return;
       int ped = _x.Street.PunchTest(Rules, sp, sf, pos);  // H18
       if (ped < 0) return;
       double st; int d = Fighter.FistLanded(out st);
@@ -230,7 +229,7 @@ namespace Snow.Game
     {
       DamageFlash = Mathf.Max(0, DamageFlash - dt * 2);
       _x.Sim.Player.Health = Fighter.HealthInt;
-      return !_x.Sim.IsM1 && Fighter.IsDown;  // M1: KO is a Caught outcome inside M1Run
+      return false;  // KO is a Caught outcome inside M1Run (M1Driver wakes you)
     }
   }
 }

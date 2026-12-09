@@ -39,7 +39,7 @@ namespace Snow.Game
       if (c == null || c.Lines == null) return;
       _c = c; _done = done; _at = at; _line = 0; _choice = 0; _replying = false;
       _targs.Clear();
-      if (_x.Sim.IsM1) _x.Sim.M1.TalkArgs(c, _targs);
+      _x.Sim.M1.TalkArgs(c, _targs);
       var o = HudOwner.Current; if (o != null) o.Router.TalkStarted();
       _x.Sfx.Play("textDex");
     }

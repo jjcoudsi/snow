@@ -23,7 +23,7 @@ namespace Snow
     [Tooltip("Key and mouse bindings. Empty = Resources/Input/Snow.inputactions (editor and builds).")]
     public UnityEngine.InputSystem.InputActionAsset input;
 
-    public enum Scene { Title, Play, Pause, Summary, Over, Results }
+    public enum Scene { Title, Play, Pause }
     public Scene scene = Scene.Title;
 
     GameContext _x;
@@ -112,8 +112,8 @@ namespace Snow
       _x.Fx.Clear();
       _x.Cops.Clear();
       _x.View.ResetRun();
-      if (loaded == null) _x.Sim.NewGame(_x.C); else _x.Sim.LoadM1(_x.C, loaded.Data.State);
-      if (_x.Sim.IsM1) _x.M1.ResetRun();
+      if (loaded == null) _x.Sim.NewGame(_x.C); else _x.Sim.Load(loaded.Data.State);
+      _x.M1.ResetRun();
       _x.Interact.ResetRun();
       _x.Street.ResetRun();
       _x.Hud.ResetRun();
@@ -123,24 +123,6 @@ namespace Snow
       _x.Cops.SpawnPatrols();
       _x.T = 0;
       _x.Save.NoteLoaded(loaded);
-    }
-
-    /// <summary>Summary screen → the next morning.</summary>
-    void NextDay()
-    {
-      _x.Sim.NextDay();
-      _x.Save.OnDayStart();
-      _x.Motor.PlaceAtMotel();
-      _x.Combat.ResetHealth();
-      _x.Cops.SpawnPatrols();
-    }
-
-    /// <summary>Health ran out: Tess drags you home (the Sim takes the cash, bag and time).</summary>
-    void Blackout()
-    {
-      _x.Sim.Blackout();
-      _x.Motor.PlaceAtMotel();
-      _x.Combat.ResetHealth();
     }
 
     /// <summary>Dev: start a fresh run now (after a mode switch).</summary>
@@ -169,17 +151,6 @@ namespace Snow
         case UiDriver.Act.Title: GoTo(Scene.Title); break;
         case UiDriver.Act.Quit: Application.Quit(); break;
         case UiDriver.Act.Loaded: ResetRun(_x.Ui.Loaded); _x.Ui.Loaded = null; GoTo(Scene.Play); break;
-      }
-    }
-
-    /// <summary>The Sim ended the day or the run: show the right screen.</summary>
-    void CheckPhase()
-    {
-      switch (_x.Sim.Story.Phase)
-      {
-        case RunPhase.Summary: GoTo(Scene.Summary); break;
-        case RunPhase.Over: GoTo(Scene.Over); break;
-        case RunPhase.Won: GoTo(Scene.Results); break;
       }
     }
 
@@ -212,16 +183,6 @@ namespace Snow
           break;
         case Scene.Pause:
           if (legacyUi && (SnowInput.Pressed(K.P) || SnowInput.Pressed(K.Escape))) GoTo(Scene.Play);
-          break;
-        case Scene.Summary:
-          _x.T += dt; _x.Look.Orbit(_x.T);
-          if (SnowInput.Pressed(K.Enter) || SnowInput.Pressed(K.Space)) { NextDay(); GoTo(Scene.Play); }
-          break;
-        case Scene.Over:
-          if (SnowInput.Pressed(K.R) || SnowInput.Pressed(K.Enter)) { ResetRun(); GoTo(Scene.Play); }
-          break;
-        case Scene.Results:
-          if (SnowInput.Pressed(K.Enter)) { ResetRun(); GoTo(Scene.Play); }
           break;
       }
       bool play = scene == Scene.Play;
@@ -256,35 +217,14 @@ namespace Snow
       else _x.Interact.Packing = false;
 
       int ticks = sim.Ticker.Advance(dt);
-      for (int i = 0; i < ticks && sim.Playing; i++) FixedStep();
+      for (int i = 0; i < ticks; i++) _x.M1.FixedStep(sim.TickDt);  // M1Run owns the whole 20 Hz tick (stops included)
 
       _x.Cops.Tick(dt);
       _x.Street.Tick(dt);
       _x.View.AnimatePeople(dt);
-      if (!sim.Police.InStop && sim.Playing && _x.Combat.TickHealth(dt)) Blackout();
+      _x.Combat.TickHealth(dt);  // regen feel only: a KO is a Caught outcome in M1Run
       _x.View.TickMood(dt);
       _x.Save.Tick();
-      CheckPhase();
-    }
-
-    /// <summary>One 20 Hz Sim tick, in today's order: clock and day end, orders, bench, dealer, stash heat
-    /// and raids, police.</summary>
-    void FixedStep()
-    {
-      var sim = _x.Sim; float dt = sim.TickDt;
-      if (sim.IsM1) { _x.M1.FixedStep(dt); return; }  // M1Run owns the whole tick (stops included)
-      // during a stop only the stop timer runs: no clock, no orders (W2-08 review)
-      if (sim.Police.InStop) { _x.Cops.FixedTick(dt); return; }
-      long before = sim.Clock.TotalSeconds;
-      if (sim.Run.Tick(dt, sim.Events) || !sim.Run.Playing) return;
-      _x.Interact.FixedTick(dt);
-      var dex = _x.View.SpotById("dex");
-      var dealer = sim.TickDealer(dt, dex != null && _x.Cops.CopNear(dex.pos, (float)sim.RaidRules.DealerCopRadiusM));
-      if (dealer.Arrested) _x.Sfx.Play("alert");
-      var raid = sim.TickRaids(dt, sim.Clock.TotalSeconds - before);
-      if (sim.Raids.Despawned.Count > 0) _x.Cops.Despawn(sim.Raids.Despawned);
-      if (raid.SpawnSquad) _x.Cops.SpawnSquad();
-      _x.Cops.FixedTick(dt);
     }
 
     void DrainEvents()

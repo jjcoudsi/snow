@@ -52,15 +52,13 @@ namespace Snow.Game
       Agents.Clear();
     }
 
-    /// <summary>Morning patrols: copsStart + copsPerDay per day after the first, capped at copMax.</summary>
+    /// <summary>Morning patrols: CopBrain's baseline for the day, each on a node out of view if possible.</summary>
     public void SpawnPatrols()
     {
       Clear();
       Sim.Police.Cops.Clear();
-      if (Sim.IsM1) { int b = Sim.M1.Brain != null ? Sim.M1.Brain.Tuning.Baseline(Sim.Clock.Day) : 3; for (int k = 0; k < b; k++) TopUpPatrol(); return; }
-      var C = _x.C; var nodes = _x.Town.nodes;
-      int n = Mathf.Min(C.copMax, Mathf.FloorToInt(C.copsStart + (Sim.Clock.Day - 1) * C.copsPerDay));
-      for (int k = 0; k < n; k++) Spawn(nodes[(k * 13 + 5) % nodes.Count], CopMode.Patrol, -1);
+      int b = Sim.M1.Brain != null ? Sim.M1.Brain.Tuning.Baseline(Sim.Clock.Day) : 3;  // CopBrain's day baseline
+      for (int k = 0; k < b; k++) TopUpPatrol();
     }
 
     /// <summary>Adds a cop. id &lt; 0: a new Sim record; else the record already exists (raid squads).</summary>
@@ -99,30 +97,6 @@ namespace Snow.Game
       }
     }
 
-    /// <summary>The raid squad the Sim just created: models at the door, each walking to its spot.</summary>
-    public void SpawnSquad()
-    {
-      var raid = Sim.Raids.Active; if (raid == null) return;
-      var pd = _x.Town.buildings["police"];
-      var spot = _x.View.SpotPos(raid.StashId);
-      var ids = Sim.SpawnSquad(pd.door + new Vector3(0, 0, pd.outward), spot);
-      for (int k = 0; k < ids.Count; k++)
-      {
-        var rec = Sim.Police.Cop(ids[k]); if (rec == null) continue;
-        var c = Spawn(GameContext.ToUnity(rec.Pos), CopMode.Raid, ids[k]);
-        c.RaidTo = GameContext.ToUnity(raid.Targets[k]);
-      }
-    }
-
-    /// <summary>Removes the models of cops the Sim dropped (raid squads going home).</summary>
-    public void Despawn(IReadOnlyList<int> ids)
-    {
-      for (int i = Agents.Count - 1; i >= 0; i--)
-        if (Contains(ids, Agents[i].Id)) { Sim.Hits.Remove(Agents[i].Id); if (Agents[i].Model != null) Object.Destroy(Agents[i].Model.gameObject); Agents.RemoveAt(i); }
-    }
-
-    static bool Contains(IReadOnlyList<int> ids, int id) { for (int i = 0; i < ids.Count; i++) if (ids[i] == id) return true; return false; }
-
     Vector3 NextNode(CopAgent c)
     {
       _opts.Clear();
@@ -159,8 +133,7 @@ namespace Snow.Game
         c.Rec.Pos = GameContext.ToSim(c.Pos);
         if (c.Down) { c.Rec.Sees = false; c.Rec.ClearLine = false; continue; }
         c.Rec.ClearLine = !_x.LineBlocked(c.Pos, p);
-        if (Sim.IsM1) c.Rec.WallsToPlayer = c.Rec.ClearLine ? 0 : WallsTo(c.Pos, p);  // Sees is a Sim output in M1
-        else c.Rec.Sees = c.Rec.ClearLine && InView(c, p);
+        c.Rec.WallsToPlayer = c.Rec.ClearLine ? 0 : WallsTo(c.Pos, p);  // Sees is a Sim output (CopBrain)
         c.Rec.Facing = new V2(Mathf.Sin(c.Yaw), Mathf.Cos(c.Yaw));
       }
     }
@@ -189,55 +162,10 @@ namespace Snow.Game
       Sim.Law.ReportCrime(Sim.Police, kind, p, Sim.Events, victimCopId);
     }
 
-    /// <summary>A deal happened in view of the street. True if a cop saw it.</summary>
-    public bool ReportDeal()
-    {
-      FillPerception();
-      var p = PlayerInput();
-      return Sim.Law.ReportDeal(Sim.Police, p, Sim.Events);
-    }
-
     public void Downed(CopAgent c)
     {
       Sim.Law.CopDowned(Sim.Police, c.Id, Sim.Events);
       c.DownT = 0;
-    }
-
-    /// <summary>One fixed tick of the police rules; acts on a finished stop and on backup.</summary>
-    public void FixedTick(float dt)
-    {
-      FireStep(dt);
-      Sim.Hits.Tick(dt);  // staggers; knocked-out cops cart off after CopCartOffSec
-      FillPerception();
-      var p = PlayerInput();
-      var r = Sim.Law.Tick(Sim.Police, dt, p, Sim.Events);
-      if (r.StopDue) ResolveStop();
-      if (r.SpawnBackup) SpawnBackup();
-    }
-
-    void ResolveStop()
-    {
-      bool found = Sim.ResolveStop(_x.Motor.Pos);
-      if (found)
-      {
-        _x.Hud.NoteId("cop.search.found.a", Palette.Alert);  // strike count: writer to add cop.search.seized
-        _x.Sfx.Play("searchFound");
-      }
-      else
-      {
-        _x.Hud.NoteId(PoliceText.SearchClean, Palette.Good);
-        _x.Sfx.Play("searchClean");
-      }
-    }
-
-    /// <summary>Backup arrives close by (28-50 m from the player) when the fight thins out.</summary>
-    void SpawnBackup()
-    {
-      var t = Sim.Law.Tuning; Vector3 pos = _x.Motor.Pos;
-      _opts.Clear();
-      foreach (var n in _x.Town.nodes) { float d = Vector3.Distance(n, pos); if (d > t.BackupMinDist && d < t.BackupMaxDist) _opts.Add(n); }
-      Vector3 at = _opts.Count > 0 ? _opts[Sim.State.Rng.Police.NextInt(_opts.Count)] : _x.Town.buildings["police"].door;
-      Spawn(at, CopMode.Hostile, -1);
     }
 
     /// <summary>Any cop that is up within r metres of p.</summary>
@@ -274,7 +202,7 @@ namespace Snow.Game
         }
         Vector3 tgt = c.Pos; float speed = C.copWalk; bool move = true;
         m.aiming = false; c.Aiming = false;
-        if (Sim.IsM1 && c.Mode != CopMode.Raid) { MoveM1(c, dt); continue; }
+        if (c.Mode != CopMode.Raid) { MoveM1(c, dt); continue; }
         switch (c.Mode)
         {
           case CopMode.Patrol: tgt = c.Target; if (Vector3.Distance(tgt, c.Pos) < 0.6f) c.Target = NextNode(c); break;
@@ -312,33 +240,6 @@ namespace Snow.Game
         m.transform.position = c.Pos + Vector3.up * 0.25f; m.transform.rotation = Quaternion.Euler(-fl * C.copFlinchPitch, c.Yaw * Mathf.Rad2Deg + fl * c.FlinchYaw, fl * 8f);
         m.Animate(sp * (c.Flinch > 0.3f ? 0.3f : 1f), dt);
       }
-    }
-
-    /// <summary>Cop trigger timers and hit rolls at the Sim's 20 Hz, so the odds don't depend on frame rate.
-    /// Cooldown and hit draws come from the Sim combat stream; tracer/near-miss cosmetics stay on the FX RNG.</summary>
-    void FireStep(float dt)
-    {
-      var C = _x.C; var rng = Sim.State.Rng.Combat;
-      for (int i = 0; i < Agents.Count; i++)
-      {
-        var c = Agents[i];
-        if (!c.Aiming || c.Down || c.Mode != CopMode.Hostile) continue;
-        c.FireT -= dt;
-        if (c.FireT <= 0) { CopFire(c, c.AimDist); c.FireT = (float)CopAttack.PistolInterval(Sim.CombatRules, rng); }
-      }
-    }
-
-    void CopFire(CopAgent c, float d)
-    {
-      var C = _x.C; var rng = Sim.State.Rng.Combat; var cam = _x.Cam; Vector3 pos = _x.Motor.Pos;
-      float moving = _x.Motor.Speed;
-      float chance = Mathf.Max(0.08f, C.copAccuracy - d * 0.012f - (moving > 5 ? 0.22f : moving > 2 ? 0.1f : 0) - _x.Motor.Crouch * 0.1f);
-      _x.Sfx.PlayAt("copShot", c.Pos + Vector3.up * 1.4f);
-      if (_x.Mood != null) _x.Mood.NotifyShot();
-      HudPresenter.Pip(PipKind.Gunfire, c.Pos, 1.5f);
-      _x.Fx.Tracer(c.Pos + Vector3.up * 1.4f, pos + new Vector3((_x.Rng() - 0.5f) * 1.5f, 1.2f, (_x.Rng() - 0.5f) * 1.5f), "#ffe08a");
-      if (rng.Next01() < chance) { _x.Combat.TakeHit(CopAttack.Damage(Sim.CombatRules, HitSource.CopPistol), HitMath.PipAngleDeg(GameContext.ToSim(pos), GameContext.ToSim(cam.transform.forward), GameContext.ToSim(c.Pos))); HudPresenter.Pip(PipKind.Damage, c.Pos); }
-      else if (_x.Rng() < 0.6f) _x.Sfx.PlayAt("nearMiss", cam.transform.position + cam.transform.right * (_x.Rng() - 0.5f) * 2f);
     }
 
     // ---- M1: CopBrain intents (docs/studio/wave3/M1-10-adapter.md) ------------------------------------
