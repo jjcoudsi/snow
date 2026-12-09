@@ -72,15 +72,16 @@ namespace Snow.Sim.Tests.Customers
       Assert.That(r.Trust.Tiers.Select(t => t.Id), Is.EqualTo(new[] { "cold", "customer", "regular", "trusted" }));
     }
 
-    [TestCase(0, 0, 8)]
-    [TestCase(20, 0, 7)]   // 8 × 130/150 = 6.93
-    [TestCase(34, 0, 6)]   // 6.19
-    [TestCase(75, 0, 4)]
-    [TestCase(100, 0, 3)]  // 2.67
-    [TestCase(20, 1, 9)]
-    [TestCase(20, 3, 13)]  // extra capped at +6
-    [TestCase(20, 5, 13)]
-    [TestCase(20, -2, 7)]
+    // M1-24 tuning: +5 × (1 − Tr/150), +1 per extra can (max +3), half away from zero.
+    [TestCase(0, 0, 5)]
+    [TestCase(20, 0, 4)]   // 5 × 130/150 = 4.33
+    [TestCase(34, 0, 4)]   // 3.87
+    [TestCase(75, 0, 3)]   // 2.5 → 3
+    [TestCase(100, 0, 2)]  // 1.67
+    [TestCase(20, 1, 5)]
+    [TestCase(20, 3, 7)]   // extra capped at +3
+    [TestCase(20, 5, 7)]
+    [TestCase(20, -2, 4)]
     public void OnTimeGain(int tr, int extraCans, int gain) => Assert.That(T().OnTimeGainFor(tr, extraCans), Is.EqualTo(gain));
 
     [TestCase(0, 0, "cold")]
@@ -225,7 +226,7 @@ namespace Snow.Sim.Tests.Customers
       DealResult r = g.Deliver(Reg.Walt, Reg.At(2, 9, 30));
       Assert.That(r.Outcome, Is.EqualTo(DealOutcome.Delivered));
       Assert.That(r.Pay, Is.EqualTo(124));
-      Assert.That(g.S(Reg.Walt).Trust, Is.EqualTo(27));
+      Assert.That(g.S(Reg.Walt).Trust, Is.EqualTo(24)); // 20 + round(5 × 130/150 = 4.33)
     }
 
     [Test]
@@ -273,7 +274,7 @@ namespace Snow.Sim.Tests.Customers
       DealResult r = g.Deliver(Reg.Brenda, Reg.At(1, 19));
       Assert.That(r.Pay, Is.EqualTo(2 * 90)); // 10 + 2 × 38 × 1.05 = 89.8
       Assert.That(g.Wallet.Dirty, Is.EqualTo(180));
-      Assert.That(r.TrustDelta, Is.EqualTo(6)); // round(8 × 110/150 = 5.87)
+      Assert.That(r.TrustDelta, Is.EqualTo(4)); // round(5 × 110/150 = 3.67)
     }
 
     [Test]
@@ -284,7 +285,7 @@ namespace Snow.Sim.Tests.Customers
       g.Tick(Reg.At(1, 13));
       g.Give(Reg.SC, 1);
       DealResult r = g.Deliver(Reg.Jo, Reg.At(1, 14), copSaw: true);
-      Assert.That(r.TrustDelta, Is.EqualTo(7 - 5));
+      Assert.That(r.TrustDelta, Is.EqualTo(4 - 5));
       Assert.That(g.Drain().Any(e => e.Text == "jo.copSaw"), Is.True);
     }
 
@@ -299,7 +300,7 @@ namespace Snow.Sim.Tests.Customers
       Assert.That((svc.TrustOf(Reg.Jo), svc.TrustOf("nobody")), Is.EqualTo((20, -1)));
       g.Give(Reg.SC, 2);
       DealResult r = svc.Deliver(svc.Open[0].Id, g.Bag, g.Wallet, copSaw: true);
-      Assert.That((r.Ok, r.TrustDelta), Is.EqualTo((true, 9 - 5))); // mix 2 vs min 1: 7 + 2 extra, then cop −5
+      Assert.That((r.Ok, r.TrustDelta), Is.EqualTo((true, 5 - 5))); // mix 2 vs min 1: 4 + 1 extra, then cop −5
     }
   }
 
@@ -507,7 +508,7 @@ namespace Snow.Sim.Tests.Customers
         day++;
       }
       Assert.That(g.Regs.StageGateTrustMet(), Is.True);
-      Assert.That(orders, Is.LessThanOrEqualTo(4));
+      Assert.That(orders, Is.LessThanOrEqualTo(5)); // 20 → 24 → 28 → 32 → 36 → 40
     }
 
   }

@@ -14,6 +14,8 @@
       "beach_powder"
     ],
     "opensOn": "dex_repaid",
+    "_streetCutOpensOn": "M1-24 ruling: Street Cut bags are on sale from the front on (Beach Powder still waits for dex_repaid); atDeadlineStopsBagSales still applies",
+    "streetCutOpensOn": "front_received",
     "wallet": "dirty"
   },
   "front": {
@@ -30,6 +32,9 @@
       0.9
     ],
     "partialPayments": true,
+    "_paybackFrom": "M1-24 ruling: Dex takes no payment (full or partial) before this game day/time; the deadline is unchanged",
+    "paybackFromDay": 2,
+    "paybackFromTime": "07:00",
     "autosaveOnReceive": true
   },
   "late": {

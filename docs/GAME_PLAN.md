@@ -211,7 +211,7 @@ Room 7 is the one modelled M1 interior: bed (sleep/save), packing bench + stash 
 
 | Item | Price | Notes |
 |---|---|---|
-| Street Cut bag (Dex, after payback) | $130 dirty | always in stock |
+| Street Cut bag (Dex, from the front on) | $130 dirty | always in stock (not after a missed deadline until paid) |
 | Beach Powder bag (Dex, after payback) | $300 dirty | |
 | Pistol (Lefty) | **$400 dirty** | 12-round magazine loaded |
 | Pistol ammo | $15 per 12 rounds | reserve max 48 |
@@ -223,6 +223,7 @@ Median net worth at minute 45: **$650-950** (p10 ≥ $250, p90 ≤ $2,000). Pist
 
 ### 7.4 Dex's front and the mercy front [M1] *(James to confirm)*
 - **Front:** 1 Street Cut bag (pre-packed as 4 packs at mix 3), **$150 owed**. Partial payments allowed at Dex.
+- **Payback opens Day 2, 07:00** (Dex: "Tomorrow. I don't take motel money."). Before that he still sells Street Cut bags at $130, so the $200 start buys a restock, not an instant payoff. *Why:* with $200 in hand the $150 tab was paid at 0:15 in every M1-24 run, which skipped beat 12, the debt objective and the reminders; this keeps "fists and $200" and lands payback at ~10-14 min.
 - **Due:** Day 2, 22:00 ("tomorrow night"). Reminder texts at 50% and 90% of the time left. Soft deadline, never a game over:
 
 | When | Effect |
@@ -281,7 +282,7 @@ Never touched: clean cash, the stash, the pistol and its ammo, the save. Orders 
 
 - Orders arrive by text: product, packs, min mix, place, by-time (due = 3 game hours, or the window end). **One open order per customer; max 3 open.** No new orders if you hold no product and Dex isn't selling.
 - **Trust Tr 0-100**, starts at 20, shown as **5 pips** (floor(Tr/20)).
-  - On time, right product, mix ≥ asked: **+8 × (1 − Tr/150)**, +2 per special can above the minimum (max +6)
+  - On time, right product, mix ≥ asked: **+5 × (1 − Tr/150)**, +1 per special can above the minimum (max +3) (tuned from 8/2/6 by M1-24 so the stage-2 gate lands at ~30-35 min)
   - Late ≤ 1 game hour: +2 · Short, wrong or under-mix (refused, no packs taken): −6 · Missed: −15 · A cop sees the handover: −5
   - Idle 2 game days with no order filled: −3/day, never below 30 by idling
 - **Tiers:** Cold < 20 (1-pack orders, may snitch) · Customer 20 · **Regular 40** (packs = 1 + floor(Tr/30), max 3 in M1; pays ×1.05) · Trusted 60 (one referral [M2 names]) · Loyal 80 (favours, side jobs, tips ×1.15, forgives one late) [M2].

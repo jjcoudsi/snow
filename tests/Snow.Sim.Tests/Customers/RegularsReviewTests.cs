@@ -23,9 +23,9 @@ namespace Snow.Sim.Tests.Customers
       var t = TrustRules.FromDefs(Reg.Defs());
       for (int tr = 0; tr <= 100; tr++)
       {
-        int expect = (int)Math.Round(8.0 * (1 - tr / 150.0), MidpointRounding.AwayFromZero);
+        int expect = (int)Math.Round(5.0 * (1 - tr / 150.0), MidpointRounding.AwayFromZero); // M1-24 tuning
         Assert.That(t.OnTimeGainFor(tr, 0), Is.EqualTo(expect), "Tr " + tr);
-        for (int extra = 0; extra <= 5; extra++) Assert.That(t.OnTimeGainFor(tr, extra), Is.EqualTo(expect + Math.Min(6, 2 * extra)));
+        for (int extra = 0; extra <= 5; extra++) Assert.That(t.OnTimeGainFor(tr, extra), Is.EqualTo(expect + Math.Min(3, extra)));
       }
       // Real halves only appear with other tuning: +0.5 → 1, −0.5 → −1 (away from zero, not banker's).
       var h = TrustRules.Default();
@@ -320,7 +320,7 @@ namespace Snow.Sim.Tests.Customers
         day = clock.Day + 1;
       }
 
-      // Then fill Jo on time, no extras: 20 → 27 → 34 → 40 (gate).
+      // Then fill Jo on time, no extras: 20 → 24 → 28 → 32 → 36 → 40 (gate).
       foreach (var s in g.Regs.State.List) { s.Trust = 20; }
       int fills = 0;
       var c = AtAbs(Abs(day, 8));
@@ -338,7 +338,7 @@ namespace Snow.Sim.Tests.Customers
         }
       }
       Assert.That(g.Regs.StageGateTrustMet());
-      Assert.That(fills, Is.EqualTo(3));
+      Assert.That(fills, Is.EqualTo(5));
       Assert.That(g.S(Reg.Jo).Trust, Is.EqualTo(40));
     }
 
@@ -516,12 +516,26 @@ namespace Snow.Sim.Tests.Customers
     [Test]
     public void TwelveDaysOfRandomPlayKeepEveryRule([Values(1UL, 2UL, 3UL, 4UL)] ulong seed)
     {
-      var r = Simulate(seed, 12);
+      var r = Simulate(seed, 16); // 16 days since the M1-24 trust tuning (gate needs ~5 on-time fills)
       Assert.That(r.Fills, Is.GreaterThan(10));
       Assert.That(r.Refusals, Is.GreaterThan(0));
       Assert.That(r.Misses, Is.GreaterThan(0));
-      Assert.That(r.GateEver, Is.True, "stage gate reached in 12 days of mostly good play");
-      TestContext.WriteLine($"seed {seed}: fills {r.Fills} refusals {r.Refusals} misses {r.Misses} leaves {r.Leaves} winbacks {r.WinBacks} snitches {r.Snitches}");
+      TestContext.WriteLine($"seed {seed}: fills {r.Fills} refusals {r.Refusals} misses {r.Misses} leaves {r.Leaves} winbacks {r.WinBacks} snitches {r.Snitches} gate {r.GateEver}");
+    }
+
+    [Test]
+    public void MostlyGoodPlayUsuallyReachesTheGate()
+    {
+      // Since the M1-24 trust tuning (+5/+1/+3) this policy (1 order in 5 ignored, 15% wrong, 20% cop-seen)
+      // has a slightly negative trust drift, so not every seed reaches Regular (40) in 16 days. Most must.
+      int gates = 0;
+      for (ulong seed = 1; seed <= 8; seed++)
+      {
+        bool g = Simulate(seed, 16).GateEver;
+        TestContext.WriteLine($"seed {seed}: gate {g}");
+        if (g) gates++;
+      }
+      Assert.That(gates, Is.GreaterThanOrEqualTo(6), "stage gate reached in 16 days of mostly good play");
     }
 
     [Test]
