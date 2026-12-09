@@ -470,6 +470,29 @@ namespace Snow.Sim.Story
       }
     }
 
+    // ---- outfits (GAME_PLAN 10.3) ---------------------------------------------------------------------
+
+    /// <summary>Outfits in the Room 7 wardrobe: 0 Starter jacket, 1 Beach tee, 2 Night hoodie.</summary>
+    public const int OutfitCount = 3;
+
+    /// <summary>
+    /// Change outfit at the Room 7 wardrobe (the Runtime checks the place). <paramref name="seen"/>: a cop sees
+    /// the player now. Unseen: Known ×0.3 once per Known episode, and while Searching a one-off escape boost once
+    /// per wanted episode (Escape.OutfitChanged). Returns Invalid for a bad index, Same for the worn one.
+    /// </summary>
+    public OutfitResult ChangeOutfit(int index, bool seen, EventQueue events)
+    {
+      PlayerState p = Player;
+      if (index < 0 || index >= OutfitCount) return new OutfitResult(OutfitOutcome.Invalid, false, false);
+      if (index == p.Outfit) return new OutfitResult(OutfitOutcome.Same, false, false);
+      PoliceState ps = Game.Police;
+      float k = ps.Known;
+      p.Outfit = index;
+      bool escape = Police.Escape.OutfitChanged(ps, seen); // also runs Known.OutfitChanged
+      Mirror(ps);
+      return new OutfitResult(OutfitOutcome.Changed, ps.Known < k, escape);
+    }
+
     /// <summary>Sleep (Room 7 bed, 20:00-04:00, calm is the caller's check): skip to 08:00, heal, Known ×0.5
     /// (wiring), autosave.</summary>
     public SleepResult Sleep(EventQueue events)
@@ -706,6 +729,16 @@ namespace Snow.Sim.Story
   }
 
   /// <summary>ICopNav over the Sim/Nav sidewalk graph (corners are the intersections cops hold at 3 stars).</summary>
+  public enum OutfitOutcome { Changed, Same, Invalid }
+
+  /// <summary>An outfit change: whether Known dropped (×0.3) and whether the escape got its one-off boost.</summary>
+  public readonly struct OutfitResult
+  {
+    public readonly OutfitOutcome Outcome;
+    public readonly bool KnownCut, EscapeBoost;
+    public OutfitResult(OutfitOutcome outcome, bool knownCut, bool escapeBoost) { Outcome = outcome; KnownCut = knownCut; EscapeBoost = escapeBoost; }
+  }
+
   public sealed class SidewalkCopNav : ICopNav
   {
     readonly Snow.Sim.Nav.SidewalkGraph _g;

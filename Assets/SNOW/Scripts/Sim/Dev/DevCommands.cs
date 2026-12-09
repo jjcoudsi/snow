@@ -410,6 +410,11 @@ namespace Snow.Sim.Dev
       var dex = NewDex();
       if (!S.Dex.FirstFrontRepaid && S.Dex.Owed > 0)
       {
+        if (!dex.TakesPayment(S.Clock)) // M1-24: Dex takes payback from Day 2 07:00
+        {
+          SkipClockTo(GameClock.AbsoluteSeconds(_c.Dex.PaybackFromDay, _c.Dex.PaybackFromMinute));
+          Note(log, "clock to " + S.Clock); // loc-ok: dev diagnostic
+        }
         EnsureDexHours(dex, log);
         WalletState w = P.Wallet;
         if (w.Dirty < S.Dex.Owed) { Note(log, "+" + (S.Dex.Owed - w.Dirty) + " dirty to pay Dex"); w.Dirty = S.Dex.Owed; } // loc-ok: dev diagnostic

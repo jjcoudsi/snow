@@ -39,7 +39,7 @@ namespace Snow.Sim.Tests.Story
       Econ = EconomyRules.FromDefs(Defs);
       Inbox = new Inbox(Game.Story);
       Opening = new Opening(Game.Opening, OpeningRules.FromDefs(Defs), Game.World, Inbox);
-      var dr = DexRules.FromDefs(Defs);
+      var dr = DexRig.PayAnyTime(DexRules.FromDefs(Defs)); // script pays on Day 1 (window: DexTests.PaybackWindow*)
       Dex = new Dex(Game.Dex ?? (Game.Dex = Dex.NewState(dr)), dr, Econ);
       Regs = new Regulars(Game.Customers.Regulars, RegularsRules.FromDefs(Defs), Game.Rng.Street);
       Wallet = new Wallet(Game.Player(0).Wallet, Econ);

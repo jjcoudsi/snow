@@ -33,11 +33,15 @@ namespace Snow.Sim.Tests.Story
     }
 
     /// <summary>Fresh rig; the opening front is given on Day 1 at 08:30 unless front is false.</summary>
+    /// <summary>Payment-mechanics rigs pay on Day 1; the M1-24 "no payback before Day 2 07:00" window has its
+    /// own tests (DexTests.PaybackWindow, M1RunTests.DexRefusesPaymentBeforeDayTwoSeven).</summary>
+    public static DexRules PayAnyTime(DexRules r) { r.PaybackFromDay = 0; r.PaybackFromMinute = 0; return r; }
+
     public static Rig Make(long dirty = 200, long clean = 0, bool front = true, DexRules rules = null)
     {
       var defs = Defs();
       var econ = EconomyRules.FromDefs(defs);
-      var r = rules ?? DexRules.FromDefs(defs);
+      var r = rules ?? PayAnyTime(DexRules.FromDefs(defs));
       var rig = new Rig
       {
         Dex = new Dex(Dex.NewState(r), r, econ),
@@ -127,7 +131,7 @@ namespace Snow.Sim.Tests.Story
       var p1 = g.Dex.Pay(g.Wallet, 50, c, g.World, g.Events);
       Assert.That((p1.Result, p1.Paid, p1.OwedAfter, p1.FirstRepaid), Is.EqualTo((DexResult.Ok, 50L, 100L, false)));
       Assert.That(g.S.FirstFrontRepaid, Is.False);
-      Assert.That(g.Dex.ShopOpen, Is.False, "bags open on payback");
+      Assert.That(g.Dex.SellsBag(DexRig.BP), Is.False, "Beach Powder bags open on payback");
       var p2 = g.Dex.Pay(g.Wallet, 1000, c, g.World, g.Events);
       Assert.That((p2.Paid, p2.OwedAfter, p2.FirstRepaid), Is.EqualTo((100L, 0L, true)));
       Assert.That(g.Wallet.Dirty, Is.EqualTo(50));
@@ -152,12 +156,24 @@ namespace Snow.Sim.Tests.Story
     }
 
     [Test]
+    public void PaybackWindow_NothingBeforeDayTwoSeven_StreetCutBagsFromTheFront()
+    {
+      var g = DexRig.Make(dirty: 600, rules: DexRules.FromDefs(DexRig.Defs()));
+      Assert.That(g.Dex.Pay(g.Wallet, 50, DexRig.At(1, 14), g.World, g.Events).Result, Is.EqualTo(DexResult.TooEarly));
+      Assert.That(g.Dex.Pay(g.Wallet, 50, DexRig.At(2, 6, 59), g.World, g.Events).Result, Is.EqualTo(DexResult.Away));
+      Assert.That(g.Dex.Pay(g.Wallet, 50, DexRig.At(2, 7), g.World, g.Events).Result, Is.EqualTo(DexResult.Ok));
+      g.EmptyBag();
+      Assert.That(g.Dex.BuyBag(DexRig.SC, g.Wallet, g.Bag, DexRig.At(2, 8)), Is.EqualTo(DexResult.Ok), "Street Cut: from the front");
+      Assert.That(g.Dex.BuyBag(DexRig.BP, g.Wallet, g.Bag, DexRig.At(2, 8)), Is.EqualTo(DexResult.ShopLocked));
+    }
+
+    [Test]
     public void ShopSellsBagsAfterPaybackForWholesaleDirty()
     {
       var g = DexRig.Make(dirty: 600);
       var c = DexRig.At(1, 14);
       g.EmptyBag();
-      Assert.That(g.Dex.BuyBag(DexRig.SC, g.Wallet, g.Bag, c), Is.EqualTo(DexResult.ShopLocked));
+      Assert.That(g.Dex.BuyBag(DexRig.BP, g.Wallet, g.Bag, c), Is.EqualTo(DexResult.ShopLocked), "Beach Powder waits for payback");
       g.Dex.Pay(g.Wallet, 150, c, g.World);
       Assert.That(g.Dex.BuyBag(DexRig.BP, g.Wallet, g.Bag, c, g.Events), Is.EqualTo(DexResult.Ok));
       Assert.That(g.Wallet.Dirty, Is.EqualTo(600 - 150 - 300));
@@ -278,7 +294,7 @@ namespace Snow.Sim.Tests.Story
       Assert.That((g.S.RepaidOnTime, g.S.Bond, g.S.OpeningOwed), Is.EqualTo((true, 60, 0L)));
       g.Dex.Tick(DexRig.At(6, 12), g.Events);
       Assert.That((g.S.Late, g.S.Owed, g.Dex.TakeCutActive, g.S.Bond), Is.EqualTo((false, 150L, false, 60)), "mercy debt has no deadline, vig or cut");
-      Assert.That(g.Dex.ShopOpen, Is.False);
+      Assert.That(g.Dex.SellsBag(DexRig.BP), Is.False);
       g.Wallet.State.Dirty = 150;
       Assert.That(g.Dex.Pay(g.Wallet, 150, DexRig.At(6, 12), g.World).FirstRepaid, Is.True);
       Assert.That(g.S.Bond, Is.EqualTo(60), "on-time bonus once");

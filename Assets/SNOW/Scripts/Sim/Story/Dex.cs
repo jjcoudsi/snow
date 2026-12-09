@@ -72,6 +72,8 @@ namespace Snow.Sim.Story
     /// <summary>Shop: bags are not unlocked yet, or locked while late.</summary>
     ShopLocked,
     UnknownProduct,
+    /// <summary>Pay: Dex takes nothing before Day 2 07:00 (M1-24 ruling, dex.front.paybackFrom*).</summary>
+    TooEarly,
   }
 
   public readonly struct DexPayResult
@@ -96,6 +98,11 @@ namespace Snow.Sim.Story
     public int DueDay = 2, DueMinute = 22 * 60;
     public int Remind1Bp = 5000, Remind2Bp = 9000;
     public bool PartialPayments = true;
+    /// <summary>M1-24 ruling: no payment (full or partial) before this game day and minute.</summary>
+    public int PaybackFromDay = 2, PaybackFromMinute = 7 * 60;
+    /// <summary>M1-24 ruling (shop.streetCutOpensOn = front_received): this product's bags are on sale from the
+    /// front on; every other product waits for the first repayment. Null = all wait.</summary>
+    public string EarlyBagProduct = "street_cut";
 
     public bool LateStopsBagSales = true;
     public int LateBond = -10;
@@ -139,6 +146,9 @@ namespace Snow.Sim.Story
       r.Remind1Bp = ToBp(t.Double("dex.front.reminderAtFrac.0", r.Remind1Bp / 10000.0));
       r.Remind2Bp = ToBp(t.Double("dex.front.reminderAtFrac.1", r.Remind2Bp / 10000.0));
       r.PartialPayments = t.Bool("dex.front.partialPayments", r.PartialPayments);
+      r.PaybackFromDay = t.Int("dex.front.paybackFromDay", r.PaybackFromDay);
+      r.PaybackFromMinute = t.ClockMinutes("dex.front.paybackFromTime", r.PaybackFromMinute);
+      r.EarlyBagProduct = t.String("dex.shop.streetCutOpensOn", "front_received") == "front_received" ? "street_cut" : null;
 
       r.LateStopsBagSales = t.Bool("dex.late.atDeadlineStopsBagSales", r.LateStopsBagSales);
       r.LateBond = t.Int("dex.late.atDeadlineBond", r.LateBond);
@@ -228,8 +238,22 @@ namespace Snow.Sim.Story
     /// <summary>Street sales pay Dex 50% until square (from the 2nd 06:00 after the deadline).</summary>
     public bool TakeCutActive => State.Late && State.Owed > 0 && State.ResetsSinceDue >= Rules.TakeCutFromReset;
 
-    /// <summary>Dex sells bags: unlocked by the first repayment, and not while late (lost supply).</summary>
-    public bool ShopOpen => State.FirstFrontRepaid && !(Rules.LateStopsBagSales && State.Late);
+    /// <summary>Dex sells some bag: Street Cut from the front on (M1-24), every product after the first repayment;
+    /// none while late (lost supply).</summary>
+    public bool ShopOpen => (State.FirstFrontRepaid || EarlyBagsOpen) && !(Rules.LateStopsBagSales && State.Late);
+
+    bool EarlyBagsOpen => Rules.EarlyBagProduct != null && State.FrontGiven;
+
+    /// <summary>Dex sells this product's bags now (hours aside).</summary>
+    public bool SellsBag(string productId) =>
+      ShopOpen && (State.FirstFrontRepaid || (EarlyBagsOpen && productId == Rules.EarlyBagProduct));
+
+    /// <summary>Dex takes payments from Day 2 07:00 (M1-24 ruling).</summary>
+    public bool TakesPayment(GameClock clock) =>
+      clock != null && clock.TotalSeconds >= GameClock.AbsoluteSeconds(Rules.PaybackFromDay, Rules.PaybackFromMinute);
+
+    /// <summary>Dex's line when a payment is refused as too early (Note from "dex", Value = minute of day).</summary>
+    public const string TooEarlyNoteId = "dex.pay.tooEarly";
 
     /// <summary>Feeds Regulars.SupplyAvailable together with "player holds product".</summary>
     public bool IsSelling(GameClock clock) => ShopOpen && IsAvailable(clock);
@@ -314,6 +338,11 @@ namespace Snow.Sim.Story
       if (wallet == null || clock == null || amount <= 0) return new DexPayResult(DexResult.InvalidAmount, 0, State.Owed, false);
       if (!IsAvailable(clock)) return new DexPayResult(DexResult.Away, 0, State.Owed, false);
       if (State.Owed <= 0) return new DexPayResult(DexResult.NothingOwed, 0, 0, false);
+      if (!TakesPayment(clock))
+      {
+        events?.Push(new SimEvent(SimEventKind.Note, _player, "dex", TooEarlyNoteId, value: Rules.PaybackFromMinute));
+        return new DexPayResult(DexResult.TooEarly, 0, State.Owed, false);
+      }
       long now = clock.TotalSeconds;
       Advance(now, events); // F2: a payment after the deadline with no Tick between still applies it first
       long pay = Math.Min(Math.Min(amount, State.Owed), wallet.Dirty);
@@ -377,16 +406,17 @@ namespace Snow.Sim.Story
       return DexResult.Ok;
     }
 
-    /// <summary>Buys one bag from Dex with dirty cash (after the first repayment, not while late, in hours).
+    /// <summary>Buys one bag from Dex with dirty cash (Street Cut from the front on, others after the first
+    /// repayment; not while late; in hours).
     /// Puts the bag's cans into the bag as loose cans. Price = the product's wholesale bag cost.</summary>
     public DexResult BuyBag(string productId, Wallet wallet, Inventory bag, GameClock clock, EventQueue events = null)
     {
       if (wallet == null || bag == null || clock == null) return DexResult.InvalidAmount;
       if (!IsAvailable(clock)) return DexResult.Away;
       Advance(clock.TotalSeconds, events);
-      if (!ShopOpen) return DexResult.ShopLocked;
       ProductEconomy p = Econ.Product(productId);
       if (p == null || !p.CanBuyBag) return DexResult.UnknownProduct;
+      if (!SellsBag(productId)) return DexResult.ShopLocked;
       if (!bag.CanAddCans(p.CansPerBag)) return DexResult.BagFull;
       // F1: dirty only, whatever the wallet's mode (a legacy wallet would take the shortfall from clean).
       if (wallet.Dirty < p.BagCost || wallet.TrySpend(p.BagCost) != MoneyResult.Ok) return DexResult.NoCash;

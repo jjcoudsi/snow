@@ -31,6 +31,7 @@ namespace Snow.Sim.Tests.Text
     /// <summary>Ids code references that en.json lacks, as of 2026-12-08 (writer adds them, then delete here).</summary>
     internal static readonly HashSet<string> KnownMissing = new HashSet<string>(StringComparer.Ordinal)
     {
+      "dex.pay.tooEarly", // M1-24 payback window; the writer adds the line
     };
 
     // ---- scope -----------------------------------------------------------------------------------

@@ -100,7 +100,7 @@ namespace Snow.Sim.Tests.Story
     [Test]
     public void Pay_PartialPaymentsOff_RefusesShortPaymentAndSpendsNothing()
     {
-      var rules = DexRules.FromDefs(DexRig.Defs());
+      var rules = DexRig.PayAnyTime(DexRules.FromDefs(DexRig.Defs()));
       rules.PartialPayments = false;
       var g = DexRig.Make(dirty: 149, rules: rules);
       Assert.That(g.Dex.Pay(g.Wallet, 149, DexRig.At(1, 12)).Ok, Is.False);

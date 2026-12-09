@@ -36,7 +36,7 @@ namespace Snow.Sim.Tests.Story
       Clock = GameClock.StartAt(Defs.Start.Day, Defs.Start.TimeMinute);
       Inbox = new Inbox(Story);
       Opening = new Opening(new OpeningState(), OpeningRules.FromDefs(Defs), World, Inbox);
-      var dr = DexRules.FromDefs(Defs);
+      var dr = DexRig.PayAnyTime(DexRules.FromDefs(Defs)); // script pays on Day 1 (window: DexTests.PaybackWindow*)
       Dex = new Dex(Dex.NewState(dr), dr, Econ);
       var rng = new SimRandom(seed).Street;
       Regs = new Regulars(new RegularsState(), RegularsRules.FromDefs(Defs), rng);

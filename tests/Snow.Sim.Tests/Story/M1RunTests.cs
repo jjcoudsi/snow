@@ -40,6 +40,79 @@ namespace Snow.Sim.Tests.Story
       Assert.That(r.HoldsProduct, Is.False);
     }
 
+    static M1Run Fronted(out EventQueue q)
+    {
+      M1Run r = NewRun();
+      q = new EventQueue();
+      r.Start(q);
+      for (int i = 0; i < 20 * 12; i++) r.Tick(Calm(), q);
+      r.TalkToDex(q);
+      Assert.That(r.FinishIntro(1, q), Is.EqualTo(DexResult.Ok));
+      return r;
+    }
+
+    /// <summary>M1-24 ruling: Dex takes no payment (full or partial) before Day 2 07:00, and says so.</summary>
+    [Test]
+    public void DexRefusesPaymentBeforeDayTwoSeven()
+    {
+      M1Run r = Fronted(out var q);
+      r.Wallet.Earn(500);
+      long owed = r.Dex.State.Owed, dirty = r.Wallet.Dirty;
+      var log = new System.Collections.Generic.List<SimEvent>();
+      q.Drain(log); log.Clear();
+      foreach (long amount in new[] { owed, 10L })
+      {
+        Assert.That(r.PayDex(amount, q, out var talk).Result, Is.EqualTo(DexResult.TooEarly));
+        Assert.That(talk, Is.Null);
+      }
+      q.Drain(log);
+      Assert.That(log.FindAll(e => e.Text == Dex.TooEarlyNoteId && e.From == "dex").Count, Is.EqualTo(2));
+      Assert.That((r.Dex.State.Owed, r.Wallet.Dirty), Is.EqualTo((owed, dirty)), "nothing moved");
+
+      Assert.That(r.Clock.SkipToAbsolute(GameClock.AbsoluteSeconds(2, 6 * 60 + 59)), Is.True);
+      Assert.That(r.PayDex(10, q, out _).Result, Is.Not.EqualTo(DexResult.Ok), "06:59 Day 2 (Dex away or too early)");
+      Assert.That(r.Clock.SkipToAbsolute(GameClock.AbsoluteSeconds(2, 7 * 60)), Is.True);
+      Assert.That(r.PayDex(10, q, out _).Result, Is.EqualTo(DexResult.Ok), "partial at 07:00 Day 2");
+      DexPayResult full = r.PayDex(r.Dex.State.Owed, q, out var payback);
+      Assert.That(full.FirstRepaid, Is.True);
+      Assert.That(payback, Is.SameAs(Conversation.Payback));
+    }
+
+    /// <summary>M1-24 ruling: Street Cut bags from the front on; Beach Powder still waits for the repayment.</summary>
+    [Test]
+    public void StreetCutBagsOnSaleFromTheFront()
+    {
+      M1Run before = NewRun();
+      before.Wallet.Earn(1000);
+      Assert.That(before.BuyBag("street_cut", null), Is.EqualTo(DexResult.ShopLocked), "no front yet");
+
+      M1Run r = Fronted(out var q);
+      r.Wallet.Earn(1000);
+      Assert.That(r.Dex.SellsBag("street_cut") && !r.Dex.SellsBag("beach_powder"), Is.True);
+      Assert.That(r.BuyBag("beach_powder", q), Is.EqualTo(DexResult.ShopLocked));
+      int cans = r.Bag.LooseCans;
+      Assert.That(r.BuyBag("street_cut", q), Is.EqualTo(DexResult.Ok));
+      Assert.That(r.Bag.LooseCans, Is.GreaterThan(cans));
+      Assert.That(r.Dex.IsSelling(r.Clock), Is.True, "feeds Regulars.SupplyAvailable");
+    }
+
+    [Test]
+    public void ChangeOutfit_UnseenCutsKnownOncePerEpisode()
+    {
+      M1Run r = NewRun();
+      var q = new EventQueue();
+      Assert.That(r.ChangeOutfit(0, false, q).Outcome, Is.EqualTo(OutfitOutcome.Same));
+      Assert.That(r.ChangeOutfit(3, false, q).Outcome, Is.EqualTo(OutfitOutcome.Invalid));
+      r.PoliceState.Known = 0.5f;
+      Assert.That(r.ChangeOutfit(1, true, q).KnownCut, Is.False, "seen: no cut");
+      Assert.That(r.Player.Outfit, Is.EqualTo(1));
+      OutfitResult o = r.ChangeOutfit(2, false, q);
+      Assert.That(o.Outcome == OutfitOutcome.Changed && o.KnownCut, Is.True);
+      Assert.That(r.PoliceState.Known, Is.EqualTo(0.15f).Within(1e-4f));
+      Assert.That(r.Player.Known, Is.EqualTo(r.PoliceState.Known), "mirrored");
+      Assert.That(r.ChangeOutfit(0, false, q).KnownCut, Is.False, "once per Known episode");
+    }
+
     [Test]
     public void Load_KeepsSavedHealth()
     {
