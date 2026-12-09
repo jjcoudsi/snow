@@ -294,10 +294,52 @@ namespace Snow
       var g = motel.root;
       float dep = motel.footprint.height;
       Vector3 local = new Vector3(MOTEL_ROOM7_X, 0, dep / 2f - MOTEL_FACE_INSET);
-      Vector3 pos = g.TransformPoint(local); pos.y = motel.door.y;
+      Vector3 pos = g.TransformPoint(local); pos.y = motel.door.y + KERB;   // floor level with the block's kerb top
       var room = BuildMotelRoom(parent, pos, g.eulerAngles.y);
-      if (room != null) CarveColliders(g, room.root, new Vector3(-4.05f, -0.1f, -4.25f), new Vector3(1.45f, 3.2f, 0.25f));
+      if (room == null) return null;
+      // the room box, then a doorway slot through the rest of the motel box and out past the facade (room z 0.32 = facade)
+      CarveColliders(g, room.root, new Vector3(-4.05f, -0.1f, -4.25f), new Vector3(1.45f, 3.2f, 0.25f));
+      CarveColliders(g, room.root, new Vector3(-0.85f, -0.1f, -0.1f), new Vector3(0.85f, 2.35f, 1.2f));
+      string why = ExitCheck(room);
+      if (why == null) Debug.Log("SnowArt: Room 7 exit path clear (spawn to 2 m outside, player capsule r 0.36 h 1.8)");
+      else Debug.LogError("SnowArt: Room 7 exit blocked: " + why);
       return room;
+    }
+
+    // Town.cs: every block is a 0.25 m kerb slab (RBox + collider) under the buildings; the player stands on its top.
+    const float KERB = 0.25f;
+
+    // Room 7 exit path, holder space (x across, y up from the room floor, z out of the room; facade at z +0.32).
+    // Player: CharacterController r 0.38, h 1.8, step 0.4 (PlayerMotor). Path: x -0.4..0.4, y 0..2, z -1.2 (spawn) .. +2.32.
+    //   collider                      x               y            z               vs path
+    //   floor                         -4.0 .. 1.4     -0.1 .. 0    -4.2 .. 0.2     under it (floor top = kerb top, no step)
+    //   front wall A / B              0.8..1.4 / -4.0..-0.8   0 .. 3   0 .. 0.2    beside it (door gap 1.6)
+    //   lintel                        -0.8 .. 0.8     2.3 .. 3.0   0 .. 0.2        above it (2.3 > 1.8)
+    //   door                          -0.8 .. 0.8     0 .. 2.3     0 .. 0.2        disabled when open (WorldView opens it)
+    //   bed (Solid)                   -3.76 .. -1.34  0 .. 1.4     -4.05 .. -1.21  0.94 clear of the path edge
+    //   wardrobe (Solid, moved back)  0.49 .. 1.23    0 .. 2.19    -3.07 .. -1.73  0.09 clear; behind spawn
+    //   nightstand / pack bench       -1.48..-0.82 / -0.70..0.90   z <= -3.15     behind spawn
+    //   motel footprint box           carved: room box + slot x -0.85..0.85, y -0.1..2.35, z -0.1..1.2
+    //   kerb slab (Town)              top at y 0 = room floor; canopy posts and facade parts have no colliders
+    // ExitCheck below sweeps the real capsule along this path at build time and logs the first collider in the way.
+
+    /// <summary>Null when a player capsule fits every 0.1 m from the spawn to 2 m outside the facade (Room 7's own door
+    /// collider ignored: it is disabled when open), else the first collider in the way.</summary>
+    public static string ExitCheck(MotelRoom r)
+    {
+      if (r == null || r.spawn == null) return "no room";
+      Physics.SyncTransforms();
+      var hits = new Collider[8];
+      Vector3 a = r.spawn.localPosition; a.y = 0;
+      for (float z = a.z; z <= MOTEL_FACE_INSET + 2f; z += 0.1f)
+      {
+        Vector3 p = r.root.TransformPoint(new Vector3(0, 0, z)), up = r.root.up;
+        int n = Physics.OverlapCapsuleNonAlloc(p + up * 0.42f, p + up * 1.44f, 0.36f, hits, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+          if (hits[i] != r.doorCollider)
+            return hits[i].name + " under " + (hits[i].transform.parent != null ? hits[i].transform.parent.name : "-") + " at room z " + z.ToString("F1");
+      }
+      return null;
     }
 
     /// <summary>Room 7 with its door threshold at world pos, holder yaw so +Z points out of the room.</summary>
@@ -314,6 +356,8 @@ namespace Snow
       r.nightstand = SpawnAt("Prop_Nightstand", holder, Find(shell, "NightstandSpot"), 0);
       r.bench = SpawnAt("Prop_PackBench", holder, Find(shell, "BenchSpot"), 0);
       r.wardrobe = SpawnAt("Prop_Wardrobe", holder, Find(shell, "WardrobeSpot"), -90);
+      // 0.8 m further in than the empty: the door (1.54 m, opens to the wardrobe side) swings clear of it
+      if (r.wardrobe != null) r.wardrobe.localPosition += new Vector3(0, 0, -0.8f);
       r.card = SpawnAt("Prop_FuneralCard", holder, Find(r.bed, "CardSpot"), 20);
       r.stash = Find(r.bench, "Stash");
       r.wardrobeDoorL = Find(r.wardrobe, "DoorL"); r.wardrobeDoorR = Find(r.wardrobe, "DoorR");
@@ -497,7 +541,7 @@ namespace Snow
           if (s.x < 0.01f || s.y < 0.01f || s.z < 0.01f) continue;
           Box(g, (pc.Key + pc.Value) / 2f, s);
         }
-        Object.Destroy(bc);
+        bc.enabled = false; Object.Destroy(bc);   // disabled now: Destroy only lands at the end of the frame
       }
     }
   }

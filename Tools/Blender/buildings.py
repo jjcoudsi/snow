@@ -260,7 +260,7 @@ def build(d, off=(0, 0)):
         # the plinth is a solid 0.9 m box under the whole footprint: pocket it out of Room 7 (pocket faces end inside the
         # room's 0.2 m walls and under its floor, and 0.2 m of plinth front stays), or its top shows at knee height
         cut_box(P[1], (ROOM7_X - 1.3, -D / 2 + 0.05, -0.2), (ROOM7_X + 3.9, -D / 2 + 4.42, 1.2))
-        for o in (P[0], P[1]): cut_door(o, ROOM7_X, 1.6, 2.3, -D / 2 + 0.1)
+        for o in (P[0], P[1]): cut_door(o, ROOM7_X, 1.6, 2.55, -D / 2 + 0.1)   # room floor sits on the 0.25 kerb: door 0.25..2.55
     root = empty("Bld_" + bid)
     body = join(P, "Body")
     print("raw tris %s %d" % (bid, tris([body])))

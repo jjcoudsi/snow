@@ -180,9 +180,10 @@ def lefty():
 
 def motel_out():
     """Room 7 behind Bld_motel's new doorway (Blender: room origin at x -7.8, y -(9.3 - 0.32))."""
-    sk.reset(); ground(60, "#e9e4d8")
+    sk.reset(); ground(60, "#4a4f5e")
+    sk.box("kerb", (40, 30, 0.25), (0, -6, 0.125), flat("#e9e4d8", 0.9), bevel=0.05)   # Town block slab
     b = imp("Bld_motel"); [setattr(o, "hide_render", True) for o in b if "_LOD1" in o.name]
-    r = imp("Int_MotelRoom"); grp(r, (-7.8, -(9.3 - 0.32), 0))
+    r = imp("Int_MotelRoom"); grp(r, (-7.8, -(9.3 - 0.32), 0.25))
     for cam, nm in (((-6.0, -14.5, 1.7), "m1_20_room7_outside.png"), ((-11.5, -16.0, 2.4), "m1_20_room7_outside_wide.png")):
         sk.render(OUT + nm, cam, (-7.8, -9.3, 1.3), lens=28 if "wide" not in nm else 22, size=(1000, 700), samples=24)
     d = find(r, "Door"); d.rotation_euler.z += R(90)   # open into the room (Blender CCW = Unity -90)
