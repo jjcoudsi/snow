@@ -131,16 +131,17 @@ namespace Snow.Sim.Save
         { ok = true; return u; }
         return Bad(path, current);
       }
+      // M1-15 S3-a: null, or a value that is not finite once cast, keeps the field's default (repair)
       if (t == typeof(float))
       {
-        if (n.IsNull) { ok = true; return float.NaN; }
-        if (n.TryGetDouble(out double d)) { ok = true; return (float)d; }
+        if (n.IsNull) return Keep(current);
+        if (n.TryGetDouble(out double d)) { float f = (float)d; if (!Finite(f)) return Keep(current); ok = true; return f; }
         return Bad(path, current);
       }
       if (t == typeof(double))
       {
-        if (n.IsNull) { ok = true; return double.NaN; }
-        if (n.TryGetDouble(out double d)) { ok = true; return d; }
+        if (n.IsNull) return Keep(current);
+        if (n.TryGetDouble(out double d)) { if (double.IsNaN(d) || double.IsInfinity(d)) return Keep(current); ok = true; return d; }
         return Bad(path, current);
       }
       if (t == typeof(string))
@@ -152,7 +153,14 @@ namespace Snow.Sim.Save
       if (t.IsEnum)
       {
         if (n.TryGetString(out string s) && Array.IndexOf(Enum.GetNames(t), s) >= 0) { ok = true; return Enum.Parse(t, s); }
-        if (n.TryGetLong(out long l)) { ok = true; return Enum.ToObject(t, l); }
+        // M1-15 S3-c: an integer must name a defined value that fits the underlying type; otherwise keep the default
+        if (n.TryGetLong(out long l))
+        {
+          object e;
+          try { e = Enum.ToObject(t, l); } catch (ArgumentException) { return Keep(current); }
+          if (Convert.ToInt64(e) != l || !Enum.IsDefined(t, e)) return Keep(current);
+          ok = true; return e;
+        }
         return Bad(path, current);
       }
       if (t == typeof(V2) || t == typeof(V3))
@@ -160,12 +168,20 @@ namespace Snow.Sim.Save
         int len = t == typeof(V2) ? 2 : 3;
         if (!n.IsArray || n.Count != len) return Bad(path, current);
         var c = new float[len];
-        for (int i = 0; i < len; i++) { if (!n[i].TryGetDouble(out double d)) return Bad(path, current); c[i] = (float)d; }
+        for (int i = 0; i < len; i++)
+        {
+          if (!n[i].TryGetDouble(out double d)) return Bad(path, current);
+          c[i] = (float)d;
+          if (!Finite(c[i])) return Keep(current); // M1-15 S3-a
+        }
         ok = true;
         return t == typeof(V2) ? (object)new V2(c[0], c[1]) : new V3(c[0], c[1], c[2]);
       }
+      bool collection = t.IsArray || IsList(t);
+      // M1-15 S2-a: a null collection keeps (or gets) an empty default instead of loading as null
+      if (n.IsNull && collection) { if (current != null) return Keep(current); ok = true; return EmptyCollection(t); }
       if (n.IsNull && !t.IsValueType) { ok = true; return null; }
-      if (t.IsArray || IsList(t))
+      if (collection)
       {
         if (!n.IsArray) return Bad(path, current);
         if (n.Count > MaxListLength) { Fail(path, "list too long"); return current; }
@@ -173,6 +189,7 @@ namespace Snow.Sim.Save
         var list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(et));
         for (int i = 0; i < n.Count; i++)
         {
+          if (n[i].IsNull && !et.IsValueType && et != typeof(string)) continue; // M1-15 S2-a: drop null elements
           object item = Read(n[i], et, Default(et), path + "[" + i + "]", depth + 1, out bool itemOk);
           if (!itemOk) return current;
           list.Add(item);
@@ -205,6 +222,18 @@ namespace Snow.Sim.Save
     }
 
     object Bad(string path, object current) { Fail(path, "wrong type"); return current; }
+
+    /// <summary>Not an error: the field keeps its default (ok stays false, so Fill does not assign).</summary>
+    static object Keep(object current) => current;
+
+    static bool Finite(float f) => !float.IsNaN(f) && !float.IsInfinity(f);
+
+    static object EmptyCollection(Type t)
+    {
+      Type et = t.IsArray ? t.GetElementType() : t.GetGenericArguments()[0];
+      if (t.IsArray) return Array.CreateInstance(et, 0);
+      return Activator.CreateInstance(typeof(List<>).MakeGenericType(et));
+    }
 
     void Fail(string path, string what) { if (Errors.Count < 50) Errors.Add(path + ": " + what); }
   }

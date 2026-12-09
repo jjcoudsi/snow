@@ -216,7 +216,7 @@ namespace Snow.Sim.Tests.Save
     [TestCase(null)]
     [TestCase("")]
     [TestCase("relative\\root")]
-    [TestCase("C:", Ignore = "M1-15 S4-d: a drive-relative root (\"C:\") passes Path.IsPathRooted and resolves to the process working directory; use Path.IsPathFullyQualified")]
+    [TestCase("C:")]
     public void TryUnderRefusesABadRoot(string root)
     {
       Assert.That(SaveStore.TryUnder(root, "settings.json", out string p, out _), Is.False, root + " -> " + p);
@@ -309,7 +309,6 @@ namespace Snow.Sim.Tests.Save
     }
 
     [Test]
-    [Ignore("M1-15 S4-c: unknown RNG stream names are accepted without limit and saved back forever")]
     public void UnknownRngStreamsAreDroppedOrCapped()
     {
       JsonNode root = Parse(Save(CalmState()));
@@ -370,7 +369,6 @@ namespace Snow.Sim.Tests.Save
     }
 
     [Test]
-    [Ignore("M1-15 S3-b: money has no upper cap; long.MaxValue dirty loads and Dex's wallet.Dirty + wallet.Clean overflows")]
     public void AbsurdMoneyIsCappedOrRefused()
     {
       foreach (string literal in new[] { "9223372036854775807", "9000000000000000000" })
@@ -395,7 +393,6 @@ namespace Snow.Sim.Tests.Save
     }
 
     [Test]
-    [Ignore("M1-15 S3-a: NaN/Infinity reach float and double fields (JSON null → NaN, 1e300 → +Inf after the float cast); only Known/PlaySeconds are repaired")]
     public void NoFloatOrDoubleFieldLoadsNonFinite()
     {
       JsonNode root = Parse(Save(SaveCodecTests.BusyState()));
@@ -458,7 +455,6 @@ namespace Snow.Sim.Tests.Save
     }
 
     [Test]
-    [Ignore("M1-15 S2-a: a null list (e.g. Police.Cops) or a null element in a list loads Ok, then SaveGate/OrderBoard/ticks throw NullReferenceException")]
     public void NullCollectionsAndNullElementsAreRefusedOrRepaired()
     {
       JsonNode root = Parse(Save(SaveCodecTests.BusyState()));
@@ -499,7 +495,6 @@ namespace Snow.Sim.Tests.Save
     }
 
     [Test]
-    [Ignore("M1-15 S3-c: enum fields accept any integer (Enum.ToObject), e.g. Story.Phase = 99")]
     public void UndefinedEnumValuesAreRefusedOrRepaired()
     {
       JsonNode root = Parse(Save(SaveCodecTests.BusyState()));
@@ -618,7 +613,6 @@ namespace Snow.Sim.Tests.Save
     }
 
     [Test]
-    [Ignore("M1-15 S4-b: a default RNG stream missing from the file silently restarts from (seed, name), breaking replay determinism")]
     public void MissingDefaultStreamIsRefused()
     {
       JsonNode root = Parse(Save(CalmState()));
@@ -787,7 +781,6 @@ namespace Snow.Sim.Tests.Save
     }
 
     [Test]
-    [Ignore("M1-15 S2-b: a save from a NEWER build fails to load, so SaveStore restores the older .bak over it; the newer file survives only as .corrupt until the next restore overwrites it")]
     public void NewerSchemaMainIsNeverReplacedByTheBak()
     {
       SaveStore.TryWrite(Slot, GoodText(10), out _);
@@ -909,7 +902,6 @@ namespace Snow.Sim.Tests.Save
     }
 
     [Test]
-    [Ignore("M1-15 S4-a: Settings.Language accepts any 1-16 char string (\"../../x\"); whitelist it before Loc builds a path from it")]
     public void SettingsLanguageIsWhitelisted()
     {
       foreach (string lang in new[] { "../../x", "..\\en", "en/../../a", "C:x", "en\0", " " })

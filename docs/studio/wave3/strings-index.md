@@ -1,6 +1,6 @@
 # Strings index (M1-05, writer)
 
-File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 806 ids. Beat numbers are GAME_PLAN §4.3.
+File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 863 ids. Beat numbers are GAME_PLAN §4.3.
 
 ## Placeholders
 - `{name}`, `{name2}`, `{product}`, `{place}`, `{tier}`, `{action}`: plain text the caller passes in, usually from a `name.*`, `product.<snake_id>`, `place.*`, `tier.*` or `action.*` id.
@@ -86,6 +86,9 @@ File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` ma
 | `dex.intro`, `dex.payback`, `dex.gate` | conversation titles (the ids `Sim/Story/Opening.cs` uses) | beats 2, 12, 17 |
 | `event.lunch.spotted/coffee`, `event.jackpot.tip/grab`, `event.frisk.nod` | event outcome notes (`StreetEventText`) | §11.1 |
 | `cop.patrol.a`, `cop.dropIt.a`, `note.pikeFiled` | `CopBrain.BarkFor`, aim bark, Pike fee paid (`Known.cs`) | §9 |
+| `cap.*` | sound captions (M1-19-captions.md); `cap.stars.up/down` use a `{count}` star plural | captions line |
+| `input.action.<Name>` | rebinding labels, one per `SettingsRules.RebindableActions` (K keys + Fire, Aim) | settings bindings page |
+| `ui.settings.degrees`, `world.sign.staff` | FOV value; Lefty's STAFF plate (`SnowArt.cs`) | settings, world |
 | `marco.closed`, `scanner.raid.empty` | **reserved**, kept from old code; Marco is M2, raids are off in M1 | — |
 
 ## Kept lines from the old code (9)

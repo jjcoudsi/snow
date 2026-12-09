@@ -35,6 +35,9 @@ namespace Snow.Sim.Save
     public string Language = "en";
     public List<BindingOverride> Bindings = new List<BindingOverride>();
 
+    /// <summary>Languages that ship (Resources/Data/strings/&lt;id&gt;.json). Anything else falls back to "en".</summary>
+    public static readonly string[] Languages = { "en" };
+
     public const int MaxBindings = 128;
     public const int MaxTextLength = 256;
 
@@ -51,7 +54,7 @@ namespace Snow.Sim.Save
       n += C(ref CameraShake, 0f, 1f, 1f);
       n += C(ref HeadBob, 0f, 1f, 1f);
       if (CaptionSize < 0 || CaptionSize > 2) { CaptionSize = CaptionSize < 0 ? 0 : 2; n++; }
-      if (string.IsNullOrEmpty(Language) || Language.Length > 16) { Language = "en"; n++; }
+      if (Array.IndexOf(Languages, Language) < 0) { Language = "en"; n++; } // M1-15 S4-a: shipped languages only
       if (Bindings == null) { Bindings = new List<BindingOverride>(); n++; }
       n += Bindings.RemoveAll(b => string.IsNullOrEmpty(b.Action) || b.Action.Length > MaxTextLength || b.Path == null || b.Path.Length > MaxTextLength);
       if (Bindings.Count > MaxBindings) { n += Bindings.Count - MaxBindings; Bindings.RemoveRange(MaxBindings, Bindings.Count - MaxBindings); }

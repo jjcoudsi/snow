@@ -190,3 +190,5 @@ Anything not listed: ask lead-programmer, who assigns it before anyone edits. Sh
 | `Sim/GameVersion.cs`, `CHANGELOG.md` | release-manager |
 | `docs/GAME_PLAN.md`, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/BUGS.md` | producer |
 | `docs/studio/wave3/<task>.md` | that task's test owner |
+
+- Save limits (M1-15 security review): each wallet field is clamped to 10^12 on load; a save naming more than 64 RNG streams is refused; newer-version saves are refused without touching .bak.

@@ -95,6 +95,8 @@ namespace Snow.Sim.Save
       if (!migrator.TryMigrate(body, out bool migrated, out string reason, out string detail))
         return LoadResult.Fail(reason, detail);
 
+      string serr = CheckStreams(body["rng"]["streams"]);
+      if (serr != null) return LoadResult.Fail(SaveReason.Invalid, serr);
       if (!SimRandom.TryFromJson(body["rng"], out SimRandom rng, out string rerr)) return LoadResult.Fail(SaveReason.Invalid, rerr);
       if (!GameClock.TryFromJson(body["clock"], daySec, tickHz, out GameClock clock, out string cerr)) return LoadResult.Fail(SaveReason.Invalid, cerr);
       JsonNode stateNode = body["state"];
@@ -138,6 +140,22 @@ namespace Snow.Sim.Save
       if (s.Customers == null || !OrderBoard.IsValid(s.Customers, null)) return Err("customers invalid");
       if (s.Police == null || s.Raids == null || s.Dealer == null || s.Story == null || s.Saturation == null || s.Street == null)
         return Err("module state missing");
+      return null;
+    }
+
+    /// <summary>Most RNG streams a save may name (the defaults plus runtime streams; M1-15 S4-c).</summary>
+    public const int MaxRngStreams = 64;
+
+    /// <summary>
+    /// M1-15 S4-b/c: every default stream must be in the file (a missing one would silently restart from
+    /// (seed, name) and break determinism), and the stream count is capped.
+    /// </summary>
+    static string CheckStreams(JsonNode streams)
+    {
+      if (!streams.IsObject) return null; // SimRandom.TryFromJson reports the shape
+      if (streams.Count > MaxRngStreams) return Err("rng: " + streams.Count + " streams (max " + MaxRngStreams + ")");
+      foreach (string name in RngStreams.Default)
+        if (!streams.Has(name)) return Err("rng: default stream '" + name + "' missing");
       return null;
     }
 

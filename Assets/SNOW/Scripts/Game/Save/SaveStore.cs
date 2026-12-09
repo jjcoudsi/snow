@@ -44,7 +44,8 @@ namespace Snow.Game.Save
       path = null; error = null;
       try
       {
-        if (string.IsNullOrEmpty(dataRoot) || !Path.IsPathRooted(dataRoot)) { error = "data root must be absolute"; return false; }
+        // IsPathFullyQualified, not IsPathRooted: "C:" and "\dir" are rooted but resolve against the working directory (M1-15 S4-d)
+        if (string.IsNullOrEmpty(dataRoot) || !Path.IsPathFullyQualified(dataRoot)) { error = "data root must be absolute"; return false; }
         if (string.IsNullOrEmpty(relative) || Path.IsPathRooted(relative)) { error = "relative path required"; return false; }
         string root = Path.GetFullPath(dataRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
         string full = Path.GetFullPath(Path.Combine(root, relative));
@@ -133,16 +134,32 @@ namespace Snow.Game.Save
       }
     }
 
-    /// <summary>Loads <paramref name="path"/> with <paramref name="decode"/> (usually SaveCodec.Load); if that fails,
-    /// tries the .bak. The result says FromBackup; on double failure the main file's reason is returned.</summary>
+    /// <summary>Loads <paramref name="path"/> with <paramref name="decode"/> (usually SaveCodec.Load). The result
+    /// says FromBackup; on double failure the main file's reason is returned. M1-15 S2-b, by the main file's reason:
+    ///   damaged (empty, parse, crc, tooBig, io/missing): load the .bak and restore it over the main file;
+    ///   invalid (well-formed but refused, maybe a validator bug in this build): load the .bak, touch nothing;
+    ///   newer / migrate (written by another build): refuse, touch nothing, so the newer save survives.</summary>
     public static LoadResult Load(string path, Func<string, LoadResult> decode)
     {
       if (decode == null) return LoadResult.Fail(SaveReason.Invalid, "no decoder");
       LoadResult main = LoadOne(path, decode);
       if (main.Ok) return main;
+      if (main.ReasonKey == SaveReason.Newer || main.ReasonKey == SaveReason.Migrate) return main;
       LoadResult bak = LoadOne(BakPath(path), decode);
-      if (bak.Ok) { bak.FromBackup = true; RestoreFromBak(path); return bak; }
-      return main;
+      if (!bak.Ok) return main;
+      bak.FromBackup = true;
+      if (main.ReasonKey != SaveReason.Invalid) RestoreFromBak(path);
+      return bak;
+    }
+
+    /// <summary>A free name for a damaged main file: .corrupt, then .corrupt1 .. .corrupt9; null when all are taken
+    /// (the restore is then skipped, so no earlier damaged copy is ever overwritten).</summary>
+    static string FreeCorruptPath(string path)
+    {
+      string c = CorruptPath(path);
+      if (!File.Exists(c)) return c;
+      for (int i = 1; i <= 9; i++) if (!File.Exists(c + i)) return c + i;
+      return null;
     }
 
     /// <summary>
@@ -155,8 +172,10 @@ namespace Snow.Game.Save
       string tmp = TmpPath(path);
       try
       {
+        string corrupt = File.Exists(path) ? FreeCorruptPath(path) : null;
+        if (File.Exists(path) && corrupt == null) return;
         File.Copy(BakPath(path), tmp, true);
-        if (File.Exists(path)) File.Replace(tmp, path, CorruptPath(path), true);
+        if (File.Exists(path)) File.Replace(tmp, path, corrupt, true);
         else File.Move(tmp, path);
       }
       catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
