@@ -97,3 +97,13 @@ Fresh `git archive HEAD` copy, 1,000 seeds x 4 styles, real cadence, `--full`. O
 Misses: payback lands at ~7 min (Day 2 07:00 comes right after the 20:00 sleep at 7.5 real min), short of beat 12's 12-16 min; greedy pistol by 35 is 99.9% (target 60-80%); Default p10 net worth $217 (< $250, busts); Cautious reaches the gate in only 54% (full bag vs orders, see finding 7).
 
 **Proposed, not applied (dex.json, not mine): `dex.front.paybackFromTime` "07:00" -> "13:00".** Checked on 200 seeds x 4 styles: payback median 9.8 / 10.9 / 10.3 / 9.6 min (on time 96-100%), greedy pistol median 11.3 min (still 99.5% by 35), gate medians unchanged (31.9 / 34.4 / 32.9 / 31.3), net worth @45 Default median $663, soft locks 0. It moves payback closer to the 12-16 min window without touching the gate; greedy pistol timing would still need a price or unlock change (weapons.json / Lefty rule).
+
+## Seed 9 (no sale, 4 pass-outs): bot-only, no player soft lock
+
+Trace (`m1 --first 9 --seeds 1 --trace`): the bot is busted before Steve's sale, so it loses the 4 fronted packs while beat 3 (FirstBuyer) has fired and beat 4 (FirstSale) has not. M1Bot's `steve` branch (`FirstBuyer && !FirstSale` → `SellToSteve`) runs before sleep, mercy and street, and `SellToSteve` returns 0 with no pack. The bot spins there for 45 min and passes out every night because it never reaches the sleep branch.
+
+A real player is not stuck:
+- With no product and $93 dirty (< $130 net worth), Dex's mercy front is open.
+- Any street sale fires FirstSale (`Opening.OnSale`), so Steve is not required.
+
+Check on a scratch copy: gating that branch on `Run.HoldsProduct` takes seed 9 to the gate at 39.4 min (first sale 227 s), 48/50 at 45 min, 0 soft locks. No rule change is needed. The one-word bot fix (`&& Run.HoldsProduct` on the steve branch) is economy-designer's call; it is not applied, so M1Bot.cs is unchanged.
