@@ -8,16 +8,10 @@ namespace Snow.Sim.Story
   /// <summary>Where the run is. Summary = end-of-day screen; Over / Won end the run.</summary>
   public enum RunPhase { Playing, Summary, Over, Won }
 
-  /// <summary>Why the run ended (Over / Won).</summary>
-  public enum RunEnd { None, DebtShort, BustedSearch, BustedRaid, DebtCleared }
-
   [Serializable]
   public sealed class StoryState
   {
     public RunPhase Phase;
-    public RunEnd End;
-    /// <summary>DebtShort: dollars short. DebtCleared: the score.</summary>
-    public long EndAmount;
 
     public long DebtPaid;
 
@@ -26,7 +20,6 @@ namespace Snow.Sim.Story
     /// <summary>Copy of Stats taken when the day ended, with the day and the payment taken.</summary>
     public DayStats SummaryStats = new DayStats();
     public int SummaryDay;
-    public long SummaryDue;
 
     /// <summary>Phone texts, newest first.</summary>
     public List<InboxMessage> Inbox = new List<InboxMessage>();

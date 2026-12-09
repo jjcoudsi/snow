@@ -118,7 +118,6 @@ namespace Snow
     [Range(3f, 30f)] public float noticeRange = 11f;  // metres: cops notice product on you this close
     [Range(1f, 20f)] public float loseSecs = 6f;  // seconds out of sight to lose a chase
     [Range(0f, 1f)] public float searchSkill = 0.95f;
-    [Range(1f, 6f)] public int strikes = 3;
     [Range(0f, 10f)] public float heatPerSpecial = 1.6f;
     [Range(0f, 2f)] public float heatStoredHour = 0.12f;
     [Range(0f, 100f)] public float heatNightDecay = 30f;

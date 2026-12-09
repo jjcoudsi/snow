@@ -496,8 +496,6 @@
     },
     "Story": {
       "Phase": "Playing",
-      "End": "None",
-      "EndAmount": 0,
       "DebtPaid": 500,
       "Stats": {
         "Sold": 3,
@@ -516,7 +514,6 @@
         "Spent": 0
       },
       "SummaryDay": 0,
-      "SummaryDue": 0,
       "Inbox": [
         {
           "Id": 1,
@@ -566,5 +563,5 @@
       "Pending": []
     }
   },
-  "crc32": "8952ef3a"
+  "crc32": "4b8615ec"
 }

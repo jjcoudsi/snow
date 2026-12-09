@@ -693,6 +693,8 @@ namespace Snow.Sim.Story
 
     public int MixUp() => Bench.MixUp(Player);
     public int MixDown() => Bench.MixDown(Player);
+    /// <summary>Drops the bench's pack-in-progress (the Tick also does this whenever the pack key is up).</summary>
+    public void CancelPack() => Bench.Cancel();
 
     public LaunderResult Launder(string machineId) => Wallet.LaunderAt(machineId, Clock.TotalSeconds);
 

@@ -312,6 +312,7 @@ namespace Snow.Sim.Tests.Save
     static readonly HashSet<string> RemovedSinceV1 = new HashSet<string>
     {
       "state.Story.Strikes", // M1 legacy removal: strikes are gone (Caught outcomes replace them)
+      "state.Story.End", "state.Story.EndAmount", "state.Story.SummaryDue", // TD C3: legacy run end / debt due
     };
 
     /// <summary>Every key and value in <paramref name="a"/> exists, equal, in <paramref name="b"/>
