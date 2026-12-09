@@ -1,20 +1,23 @@
 # SNOW
 
-First-person co-op crime business shooter for PC, built in **Unity 6 (6.3 LTS)** with URP.
+First-person co-op crime business shooter for PC, built in **Unity 6000.6.12f1** with URP.
+Current version: **0.1.0** (Milestone 1, see `CHANGELOG.md`).
+
 You run a soda route as cover, hide product in Snowcap Cola six-packs, take orders on a
 pull-out phone, and fight or dodge the police before the debt collector comes.
 
-This is the Unity port of the browser prototype. Everything (town, characters, HUD, phone,
-sounds) is built from code at runtime, so there are no art assets yet.
+The town, characters, HUD, phone and sounds are mostly built from code at runtime; game
+rules live in a plain C# simulation under `Assets/SNOW/Scripts/Sim`.
 
 ## First-time setup (do this on ONE machine first)
 
-1. Install **Unity Hub** and **Unity 6.3 LTS** (any 6000.3.x patch). Add *Windows Build
+1. Install **Unity Hub** and Unity **6000.6.12f1** (the version in
+   `ProjectSettings/ProjectVersion.txt`). Add *Windows Build
    Support* on the PC or *Mac Build Support* on the Mac.
 2. Install **Git LFS** once: `git lfs install` (GitHub Desktop does this for you).
 3. Clone this repo (GitHub Desktop: File > Clone repository > `snow`).
 4. In Unity Hub: **Add > Add project from disk**, pick the cloned `snow` folder, open it.
-   If Hub asks which editor version, pick your 6000.3.x. If it asks to enable the new Input
+   If Hub asks which editor version, pick 6000.6.12f1. If it asks to enable the new Input
    System backends and restart, click **Yes**.
 5. The first import takes a few minutes. SNOW then sets itself up: it creates a URP asset,
    the `Assets/Scenes/SNOW.unity` scene, and opens it. Press **Play**.
@@ -26,27 +29,66 @@ sounds) is built from code at runtime, so there are no art assets yet.
 Pull first, then open the project in Unity Hub. Opening it before pulling makes Unity
 generate its own copies of the settings files, which then conflict.
 
+## Open and play
+
+Open the project in Unity Hub, open `Assets/Scenes/SNOW.unity` if it is not already open, and
+press **Play**. Click the Game view to lock the cursor. Load and continue are in the main menu.
+
 ## Controls
 
-Mouse look (click the Game view to lock the cursor) · WASD move · Shift sprint · Space jump ·
-C crouch · Left click shoot or punch · R reload · 1-5 inventory · E interact · hold F to pack
-at a bench (Z / X change the special-can mix) · Tab phone (Q / E switch apps, Up / Down and
-Enter set the job the compass follows) · P or Esc pause · M mute.
+Keyboard and mouse, from `Assets/SNOW/Resources/Input/Snow.inputactions`. Keys can be
+rebound in the Settings screen.
+
+| Key | Action |
+|---|---|
+| Mouse | Look |
+| W A S D | Move |
+| Left Shift | Sprint |
+| Space | Jump |
+| C (or Left Ctrl) | Crouch |
+| Left click | Attack / fire |
+| Right click | Aim |
+| R | Reload |
+| 1 / 2 / 3 / 4 | Fists / Pistol / Bag / Cash (5, 6 spare slots) |
+| Mouse wheel | Scroll |
+| E | Interact |
+| Hold F | Pack at a station |
+| Z / X | Mix down / mix up |
+| Q | Walk away (sale) / previous phone app |
+| Tab | Phone |
+| Arrow keys, Enter | Move around and confirm on the phone and in menus |
+| Esc | Back / menu |
+| P | Pause |
+| M | Mute |
+| F1 | Dev panel (editor and development builds only) |
+| F9 | Switch to the fallback HUD |
+
+## Tests
+
+No editor needed for either check (both need the .NET SDK):
+
+- `tests\run.cmd`: builds and unit-tests the simulation (`Assets/SNOW/Scripts/Sim`) and runs
+  the headless runner. Ends with `RUN: PASS` or `RUN: FAIL (step: ...)`.
+- `tests\shadow-compile.cmd`: compiles all of `Assets/SNOW/Scripts` against the installed
+  Unity DLLs (player, editor and editor-script flavours, plus an asmdef parity check). Needs
+  `Library\ScriptAssemblies`, which Unity fills the first time it opens the project. Set
+  `UNITY_EDITOR_DIR` to use another Unity install.
 
 ## Where things are
 
 | Path | What |
 |---|---|
-| `Assets/SNOW/Scripts/SnowConfig.cs` | every tuning value (create an asset via Assets > Create > SNOW > Config to tune in the Inspector) |
-| `Assets/SNOW/Scripts/SnowGame*.cs` | game state and economy, movement / weapons / police, HUD and phone |
+| `Assets/SNOW/Scripts/Sim/` | game rules in plain C# (story, economy, customers, police, combat, save, text) |
+| `Assets/SNOW/Scripts/Game/` | Unity side: player, police, world, UI, audio, effects, save, dev panel |
+| `Assets/SNOW/Resources/Data/` | tuning and content data (JSON) and player-facing strings (`strings/en.json`) |
+| `Assets/SNOW/Resources/Input/Snow.inputactions` | key bindings |
 | `Assets/SNOW/Scripts/Town.cs` | the town layout and buildings |
-| `Assets/SNOW/Scripts/Person.cs` | the cartoon characters |
 | `Assets/SNOW/Scripts/Editor/SnowSetup.cs` | first-open setup, menu **SNOW** |
+| `tests/` | simulation tests, runner and shadow compile |
+| `docs/` | game plan, architecture, roadmap, bug list |
 
-## Known limits of this first port
+## Known limits
 
 - Single player only; co-op (Netcode for GameObjects) comes later.
-- The HUD uses Unity's immediate-mode GUI as a placeholder for a proper UI Toolkit HUD.
-- The "dark shift" in fights darkens light and sky but does not desaturate yet (needs a URP
-  post-processing Volume).
-- Placeholder synthesised sounds.
+- Raids are switched off in Milestone 1.
+- Music and most sounds are made in code as placeholders.
