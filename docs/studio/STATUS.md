@@ -1,6 +1,12 @@
 ﻿# Studio status
 
-Branch: `feat/empire-m1` (from `unity-6.6`, Unity 6000.6.12f1). Phase: **Wave 1 done; waiting for James's "go"**.
+Branch: `feat/empire-m1` (from `unity-6.6`, Unity 6000.6.12f1). Phase: **M1 code complete; waiting on James's Unity playtest** (2026-12-09).
+
+- James said "go" on 2026-12-08. Waves 2 and 3 are done in code: task-by-task end states are in `docs/studio/STATUS_M1.md`, and what each of the 49 agents delivered is in `docs/studio/ROSTER_M1.md`.
+- Code gates passed on `cd126a5`: `tests/run.cmd` (1636 passed, 0 failed) and `tests/shadow-compile.cmd` (PASS). QA code-gate sign-off: `docs/studio/wave3/M1-27-signoff.md`. Technical sign-off, with conditions: `docs/studio/wave2/TD_SIGNOFF.md`.
+- What M1 still needs: James plays it in Unity with `docs/PLAYTEST_M1.md` (TD checks J1-J4: packages resolve with a clean Console, boot to beat 17 on the new HUD, Profiler on the GTX 1660, EditMode tests). Next milestone proposal: `docs/studio/M2_RECOMMENDATION.md`.
+
+The table below is the Wave 1 record (design and audit docs).
 Agents run as general-purpose subagents that adopt `C:/Dev/game-studios/.claude/agents/<role>.md`. Shared brief: `docs/studio/wave1/BRIEF.md`. Output: `docs/studio/wave1/<role>.md`.
 States: waiting / working / done / blocked. Token counts are listed only where the tool reports them.
 
