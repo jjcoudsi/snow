@@ -428,6 +428,9 @@
         "LiveBarked": false,
         "LiveChoiceUsed": false,
         "LiveForced": false,
+        "PendingEndId": "",
+        "PendingEndKey": "",
+        "PendingEndHow": 0,
         "LastFired": [],
         "Fired": 0,
         "Forced": 0,
@@ -569,5 +572,5 @@
       "Pending": []
     }
   },
-  "crc32": "7a080a47"
+  "crc32": "64114cde"
 }
