@@ -318,7 +318,9 @@ namespace Snow
     // The arcade's back wall is solid (Bld_arcade has no opening), so the nook is built as a shallow annex standing
     // out from the wall: threshold LEFTY_OUT from the wall face, room depth squashed to LEFTY_DEPTH x 2.6 m. With these
     // numbers Lefty's spot (WorldView: 1.2 m out from the back wall) lands 0.3 m inside the doorway.
-    const float LEFTY_OUT = 1.5f, LEFTY_DEPTH = 0.3f;
+    // The annex sits LEFTY_SHIFT to Lefty's left of his spot, so the lit pistol (centre of the pegboard) shows beside his
+    // head (art-director R2); Bld_arcade has no back windows across it (buildings.py, M1-20 R3).
+    const float LEFTY_OUT = 1.5f, LEFTY_DEPTH = 0.3f, LEFTY_SHIFT = 0.65f;
 
     /// <summary>Builds the door at the centre of the arcade's back wall, facing away from the building. Pass Lefty's
     /// model to snap him behind the counter (and hide him with the door shut). Null when Int_LeftyDoor is missing.</summary>
@@ -327,7 +329,8 @@ namespace Snow
       if (arcade == null || arcade.root == null || !Has("Int_LeftyDoor")) return null;
       var g = arcade.root;
       float dep = arcade.footprint.height;
-      Vector3 pos = g.TransformPoint(new Vector3(0, 0, -dep / 2f - LEFTY_OUT)); pos.y = arcade.door.y;
+      // holder +X = g's -X (turned 180), so moving the annex to Lefty's left is g-local -x
+      Vector3 pos = g.TransformPoint(new Vector3(-LEFTY_SHIFT, 0, -dep / 2f - LEFTY_OUT)); pos.y = arcade.door.y;
       var holder = new GameObject("Lefty door").transform;
       holder.SetParent(parent, false); holder.position = pos; holder.rotation = Quaternion.Euler(0, g.eulerAngles.y + 180f, 0);
       var art = Spawn("Int_LeftyDoor", holder, Vector3.zero, 0, 1, true);
@@ -342,18 +345,37 @@ namespace Snow
       d.lamp = lgo.AddComponent<Light>();
       d.lamp.type = LightType.Point; d.lamp.color = Shapes.Hex("#fff2d6"); d.lamp.range = 3.5f; d.lamp.intensity = 1.6f; d.lamp.shadows = LightShadows.None;
       // counter in front of Lefty, front to the alley (+Z), half on the step
-      d.counter = Spawn("Prop_LeftyCounter", holder, new Vector3(0, 0, 0.42f), 0, 1, true);
+      d.counter = Spawn("Prop_LeftyCounter", holder, new Vector3(-0.15f, 0, 0.42f), 0, 1, true);
       d.leftySpot = new GameObject("LeftySpot").transform; d.leftySpot.SetParent(holder, false);
-      d.leftySpot.localPosition = new Vector3(0, 0, -0.3f); d.leftySpot.localRotation = Quaternion.identity;
+      d.leftySpot.localPosition = new Vector3(-LEFTY_SHIFT, 0, -0.3f); d.leftySpot.localRotation = Quaternion.identity;
       // STAFF plate text, through a string id (drawn only once the id exists)
       if (d.signText != null && Snow.Sim.Text.Loc.Has("world.sign.staff"))
         Shapes.Text(holder, Snow.Sim.Text.Loc.Get("world.sign.staff"), "#2a2d35", 0.22f, 1.2f, holder.InverseTransformPoint(d.signText.position) + new Vector3(0, 0, 0.02f));
       // the nook and frame are solid; the counter too (the player stays on the alley side)
-      Box(holder, new Vector3(0, 1.55f, -0.5f), new Vector3(3.8f, 3.1f, 1.4f));
+      Box(holder, new Vector3(0, 1.6f, -0.7f), new Vector3(4.0f, 3.2f, 1.9f));   // nook + cladding back to the wall (no slot to wedge into)
+      Clad(holder, arcade.def != null ? arcade.def.wall : "#ddc6ff", arcade.def != null ? arcade.def.trim : "#7a4fd6");
       Solid(holder, d.counter);
       if (lefty != null) { d.lefty = lefty; lefty.position = d.leftySpot.position; lefty.rotation = d.leftySpot.rotation; }
       d.SetOpen(true);
       return d;
+    }
+
+    /// <summary>Art-director R3: the annex is clad like the arcade (wall colour sides, front returns and roof, trim band,
+    /// plinth), running back into the arcade wall; only the door and its steel frame stay grey. Holder space; ~1,900 tris.</summary>
+    static void Clad(Transform holder, string wall, string trim)
+    {
+      string plinth = Town.Shade(wall, -40);
+      const float back = -LEFTY_OUT - 0.1f, zc = back / 2f, dd = -back + 0.02f;   // from the front face into the wall
+      for (int sx = -1; sx <= 1; sx += 2)
+      {
+        Shapes.RBox(holder, 0.14f, 3.12f, dd, 0.05f, wall, new Vector3(sx * 1.87f, 0, zc), 0.3f, 0f, 4);           // side wall
+        Shapes.RBox(holder, 0.66f, 3.12f, 0.1f, 0.04f, wall, new Vector3(sx * 1.6f, 0, 0.04f), 0.3f, 0f, 4);      // front return
+        Shapes.RBox(holder, 0.2f, 0.7f, dd + 0.04f, 0.08f, plinth, new Vector3(sx * 1.88f, 0, zc), 0.3f, 0f, 4);   // plinth
+        Shapes.RBox(holder, 0.7f, 0.7f, 0.16f, 0.07f, plinth, new Vector3(sx * 1.6f, 0, 0.08f), 0.3f, 0f, 4);
+      }
+      Shapes.RBox(holder, 3.9f, 0.18f, dd, 0.06f, wall, new Vector3(0, 3.0f, zc), 0.3f, 0f, 4);                    // roof
+      Shapes.RBox(holder, 4.06f, 0.24f, 1.84f, 0.1f, trim, new Vector3(0, 3.12f, -0.68f), 0.3f, 0f, 4);           // trim band (STAFF plate sits on it)
+      Shapes.RBox(holder, 3.9f, 0.58f, 0.22f, 0.08f, wall, new Vector3(0, 3.32f, 0.04f), 0.3f, 0f, 4);             // fascia: carries the wall lamp
     }
 
     // ---- helpers ----

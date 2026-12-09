@@ -51,6 +51,19 @@ def bbox(o):
     mn = Vector([min(v[i] for v in ws) for i in range(3)]); mx = Vector([max(v[i] for v in ws) for i in range(3)])
     return mn, mx
 
+from mathutils import Matrix
+C = Matrix(((-1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # Unity (x, y up, z fwd) -> Blender (-x, -z, y)
+
+def ubox(w, h, d, r, hexc, pos, euler=(0, 0, 0), name="ub"):
+    """Shapes.RBox in Unity space (base at pos, centred in x/z, Quaternion.Euler(euler)) placed in Blender."""
+    o = sk.box(name, (w, d, h), (0, 0, h / 2), flat(hexc, 0.75), bevel=min(r, min(w, h, d) * 0.45), segs=2)
+    bpy.context.view_layer.update()
+    rx, ry, rz = [R(a) for a in euler]
+    M = Matrix.Translation(Vector(pos)) @ Matrix.Rotation(ry, 4, "Y") @ Matrix.Rotation(rx, 4, "X") @ Matrix.Rotation(rz, 4, "Z")
+    # o's mesh is built in Blender space around the origin: wrap it as Unity-local, transform, convert back
+    o.matrix_world = C @ M @ C.inverted() @ o.matrix_world
+    return o
+
 def person(look, loc):
     """Same composition as Person.MakeArt. Blender: front -Y, Unity x = -Blender x."""
     body = "Char_Big" if look.get("big") else "Char_Base"
@@ -85,8 +98,15 @@ def person(look, loc):
     extras = []
     if look.get("holster"):
         extras.append(sk.box("holster", (0.1, 0.12, 0.2), (-(hw - 0.04), 0.04, 0.8), flat("#22252b", 0.6, 0.4), bevel=0.03, segs=2))
-    if look.get("apron"):
-        extras.append(sk.box("apron", (hw * 1.12, 0.07, 0.8), (0, -(hd - 0.025), 1.0), flat("#6b4a33", 0.8), bevel=0.034, segs=3))
+    if look.get("apron"):   # mirrors Person.AddExtras (Unity body space)
+        AP = "#6b4a33"; z = hd - 0.025
+        extras.append(ubox(hw * 1.0, 0.42, 0.06, 0.02, AP, (0, 1.0, z)))
+        extras.append(ubox(hw * 1.04, 0.46, 0.06, 0.02, AP, (0, 0.58, z + 0.005)))
+        for sx in (-1, 1):
+            px = sx * (hw * 0.52 + hw * 0.16 * 0.82)
+            extras.append(ubox(hw * 0.36, 0.44, 0.06, 0.02, AP, (px, 0.6, z - 0.05), (0, sx * 35, 0)))
+            extras.append(ubox(0.05, 0.26, 0.04, 0.018, AP, (sx * hw * 0.38, 1.38, z - 0.03), (-22, 0, sx * 14)))
+            extras.append(ubox(0.045, 0.2, 0.04, 0.018, AP, (sx * hw * 0.8, 0.82, z - 0.2), (0, 0, sx * 12)))
     recolor(objs, colors)
     return grp(objs + extras, loc, look.get("rz", 0))
 
@@ -125,29 +145,52 @@ def outfits():
 
 def lefty():
     sk.reset(); ground(30, "#4a4f5e")
-    wall = flat("#ddc6ff", 0.7); plinth = flat("#b7a0d9", 0.7)
-    # arcade back wall face 1.5 m behind the threshold (+Y = into the building), plinth 0.15 proud, 0.9 tall
-    sk.box("arcwall", (14, 2, 7), (0, 1.5 + 1, 3.5), wall, bevel=0.3)
-    sk.box("plinth", (14.3, 0.3, 0.9), (0, 1.5 + 0.0, 0.45), plinth, bevel=0.1)
-    for x in (-1.4, 2.0):   # two of the arcade's back windows (Blender x; Unity mirrors them)
+    W, T, P = "#ddc6ff", "#7a4fd6", "#b59ed7"
+    # arcade back wall: face 1.5 m behind the threshold, plinth 0.15 proud; its remaining windows (annex is 0.65 to the side)
+    sk.box("arcwall", (16, 2, 7), (0, 1.5 + 1, 3.5), flat(W, 0.7), bevel=0.3)
+    sk.box("plinth", (16.3, 0.3, 0.9), (0, 1.5, 0.45), flat(P, 0.7), bevel=0.1)
+    for x in (5.45, -4.75):
         sk.box("win", (2.1, 0.3, 1.7), (x, 1.5 - 0.05, 2.4), flat("#9fd4ff", 0.1), bevel=0.04)
+        sk.box("sill", (3.06, 0.6, 0.26), (x, 1.5 - 0.14, 2.4 - 0.8 - 0.13), flat(T, 0.7), bevel=0.1)
     objs = imp("Int_LeftyDoor"); bpy.context.view_layer.update()
     room = find(objs, "Room"); lamp = find(objs, "Lamp"); door = find(objs, "Door")
-    # squash the room toward the threshold (Blender +Y is into the room), move the lamp, hide the door (open state)
     nook = bpy.data.objects.new("nook", None); bpy.context.collection.objects.link(nook)
     mw = room.matrix_world.copy(); room.parent = nook; room.matrix_world = mw
     nook.scale = (1, 0.3, 1)
     lamp.matrix_world.translation += Vector((0, -0.55, 0.25))
     door.hide_render = True
-    c = imp("Prop_LeftyCounter"); [setattr(o, "hide_render", True) for o in c if "_LOD1" in o.name]; grp(c, (0, -0.42, 0))
-    p = person(CAST[4][1], (0, 0.3, 0))
+    # cladding: mirrors SnowArt.Clad (Unity holder space)
+    back = -1.6; zc = back / 2; dd = -back + 0.02
+    for sx in (-1, 1):
+        ubox(0.14, 3.12, dd, 0.05, W, (sx * 1.87, 0, zc)); ubox(0.66, 3.12, 0.1, 0.04, W, (sx * 1.6, 0, 0.04))
+        ubox(0.2, 0.7, dd + 0.04, 0.08, P, (sx * 1.88, 0, zc)); ubox(0.7, 0.7, 0.16, 0.07, P, (sx * 1.6, 0, 0.08))
+    ubox(3.9, 0.18, dd, 0.06, W, (0, 3.0, zc)); ubox(4.06, 0.24, 1.84, 0.1, T, (0, 3.12, -0.68))
+    ubox(3.9, 0.58, 0.22, 0.08, W, (0, 3.32, 0.04))
+    c = imp("Prop_LeftyCounter"); [setattr(o, "hide_render", True) for o in c if "_LOD1" in o.name]; grp(c, (0.15, -0.42, 0))
+    p = person(CAST[4][1], (0.65, 0.3, 0))
     pl = bpy.data.lights.new("lamp", "POINT"); pl.energy = 60; pl.color = (1.0, 0.95, 0.84)
     lo = bpy.data.objects.new("lamp", pl); bpy.context.collection.objects.link(lo); lo.location = (0, 0.65, 2.6)
-    sk.render(OUT + "m1_20_lefty_door.png", (1.6, -5.2, 1.9), (0, 0.3, 1.4), lens=30, size=(1000, 760), samples=32)
+    sk.render(OUT + "m1_20_lefty_door.png", (0.6, -4.6, 1.7), (0.2, 0.3, 1.5), lens=30, size=(1000, 760), samples=32)
+    sk.render(OUT + "m1_20_lefty_far.png", (2.5, -9.0, 2.0), (0.3, 0.5, 1.8), lens=24, size=(1200, 700), samples=24)
     sk.render(OUT + "m1_20_lefty_side.png", (-6.5, -3.0, 2.6), (0, 0.2, 1.3), lens=30, size=(1000, 700), samples=24)
+    sk.render(OUT + "m1_20_lefty_apron.png", (0.9, -2.2, 1.5), (0.65, 0.3, 1.1), lens=40, size=(800, 800), samples=32)
     door.hide_render = False; p.hide_render = True
     for o in p.children_recursive: o.hide_render = True
-    sk.render(OUT + "m1_20_lefty_closed.png", (1.6, -5.2, 1.9), (0, 0.3, 1.4), lens=30, size=(1000, 760), samples=24)
+    sk.render(OUT + "m1_20_lefty_closed.png", (0.6, -4.6, 1.7), (0.2, 0.3, 1.5), lens=30, size=(1000, 760), samples=24)
+
+def motel_out():
+    """Room 7 behind Bld_motel's new doorway (Blender: room origin at x -7.8, y -(9.3 - 0.32))."""
+    sk.reset(); ground(60, "#e9e4d8")
+    b = imp("Bld_motel"); [setattr(o, "hide_render", True) for o in b if "_LOD1" in o.name]
+    r = imp("Int_MotelRoom"); grp(r, (-7.8, -(9.3 - 0.32), 0))
+    for cam, nm in (((-6.0, -14.5, 1.7), "m1_20_room7_outside.png"), ((-11.5, -16.0, 2.4), "m1_20_room7_outside_wide.png")):
+        sk.render(OUT + nm, cam, (-7.8, -9.3, 1.3), lens=28 if "wide" not in nm else 22, size=(1000, 700), samples=24)
+    d = find(r, "Door"); d.rotation_euler.z += R(90)   # open into the room (Blender CCW = Unity -90)
+    sk.render(OUT + "m1_20_room7_outside_open.png", (-6.6, -13.0, 1.7), (-7.8, -9.0, 1.3), lens=28, size=(1000, 700), samples=24)
+    # inside, with the building around it: nothing of Bld_motel may show in the room
+    pl = bpy.data.lights.new("dome", "POINT"); pl.energy = 400; pl.color = (1.0, 0.95, 0.84)
+    lo = bpy.data.objects.new("dome", pl); bpy.context.collection.objects.link(lo); lo.location = (-7.8 + 1.3, -8.98 + 2.0, 2.6)
+    sk.render(OUT + "m1_20_room7_inside_bld.png", (-9.0 + 0.4, -8.98 + 3.6, 1.6), (-6.0, -9.0, 0.8), lens=18, size=(1000, 640), samples=24)
 
 def motel():
     sk.reset()
@@ -165,5 +208,5 @@ def motel():
     sp = find(objs, "Spawn"); bpy.context.view_layer.update(); s = sp.matrix_world.translation
     sk.render(OUT + "m1_20_room7_spawn.png", (s.x, s.y, 1.6), (s.x + 0.9, s.y + 2.0, 1.0), lens=20, size=(1000, 640), samples=32)
 
-which = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["cast", "outfits", "lefty", "motel"]
+which = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["cast", "outfits", "lefty", "motel", "motel_out"]
 for w in which: globals()[w]()

@@ -5,7 +5,7 @@
 import sys, os, math, random, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from snowkit import *
-import bpy
+import bpy, bmesh
 
 W, D = 27.6, 18.6          # Town.cs: block 37 x 31 minus inset 4.7 each side, minus 3 m on the street side
 TX, TY = 0.988, 0.982      # wall taper toward the roof (slightly wonky, chunky)
@@ -170,6 +170,7 @@ def build(d, off=(0, 0)):
             if front:
                 window("F", x, cz, gw, gh, awning=(r == 0 and bid not in ("motel", "police", "church")), arch=arch)
                 if r > 0 and bid in ("apts", "apts2") and i % 2 == 0: balcony(x, cz)
+            if bid == "arcade" and r == 0 and i in (3, 4): continue   # Lefty's annex covers the back wall here (M1-20 R3)
             if r == 0 or i % 2 == 0: window("B", x, cz, gw, gh, simple=True)
         for yy in ((-4.2, 4.2) if h >= 9 else (-5.0, 0.0, 5.0)):
             for f in ("R", "L"):
@@ -202,6 +203,7 @@ def build(d, off=(0, 0)):
         for x in (-12.0, -6.0, 6.0, 12.0): cy(0.18, 3.6, (x, fy(1.8) - 2.3, 1.8), "white")
         for x in (-11.5, -7.8, 7.8, 11.5):
             bx((1.6, 0.25, 2.2), (x, fy(4.9), 4.9), "wood", bevel=0.08)
+            if x == ROOM7_X: continue   # Room 7: a real doorway (cut_door below), Int_MotelRoom's door fills it
             bx((1.6, 0.25, 2.2), (x, fy(1.6), 1.55), "wood", bevel=0.08)
             cy(0.12, 0.2, (x + 0.5, fy(1.6) - 0.15, 1.5), "grey", axis="X", verts=16)
         bx((1.4, 1.0, 1.6), (-4.3, fy(0) - 0.7, 1.3), "white", bevel=0.25)    # ice machine
@@ -254,6 +256,11 @@ def build(d, off=(0, 0)):
     sign = box("SignBoard", (9.0, 0.2, 2.2), (0, fy(zs) - 0.32, zs), mat(sbg, smooth=0.3), bevel=0.08, segs=3)
 
     # ---- assemble ----
+    if bid == "motel":   # Room 7's doorway through the shell and the plinth (P[0], P[1]); SnowArt.BuildMotelRoom7 fits behind it
+        # the plinth is a solid 0.9 m box under the whole footprint: pocket it out of Room 7 (pocket faces end inside the
+        # room's 0.2 m walls and under its floor, and 0.2 m of plinth front stays), or its top shows at knee height
+        cut_box(P[1], (ROOM7_X - 1.3, -D / 2 + 0.05, -0.2), (ROOM7_X + 3.9, -D / 2 + 4.42, 1.2))
+        for o in (P[0], P[1]): cut_door(o, ROOM7_X, 1.6, 2.3, -D / 2 + 0.1)
     root = empty("Bld_" + bid)
     body = join(P, "Body")
     print("raw tris %s %d" % (bid, tris([body])))
@@ -263,6 +270,30 @@ def build(d, off=(0, 0)):
     root.location = (off[0], off[1], 0)
     return root
 
+
+ROOM7_X = -7.8   # Blender x of Room 7's door on Bld_motel's front (Unity mirrors x: SnowArt MOTEL_ROOM7_X = +7.8)
+
+def cut_box(o, mn, mx):
+    """Boolean pocket (EXACT difference) of the axis box mn..mx out of o; pocket faces take o's first material."""
+    size = tuple(mx[i] - mn[i] for i in range(3)); c = tuple((mx[i] + mn[i]) / 2 for i in range(3))
+    k = box("cutter", size, c, o.data.materials[0], bevel=0)
+    md = o.modifiers.new("cut", "BOOLEAN"); md.operation = "DIFFERENCE"; md.solver = "EXACT"; md.object = k
+    bake(o); bpy.data.objects.remove(k)
+
+def cut_door(o, x, w, h, y_back):
+    """Opens a w x h doorway in closed box o's front (-Y) face at x: a boolean pocket back to y_back, then the
+    pocket's bottom faces are deleted so the hole looks through into whatever stands behind (Int_MotelRoom)."""
+    c = box("cutter", (w, 1.0, h + 0.3), (x, y_back - 0.5, (h - 0.3) / 2), o.data.materials[0], bevel=0)  # reveal faces take o's material
+    md = o.modifiers.new("cut", "BOOLEAN"); md.operation = "DIFFERENCE"; md.solver = "EXACT"; md.object = c
+    bake(o); bpy.data.objects.remove(c)
+    bm = bmesh.new(); bm.from_mesh(o.data); mw = o.matrix_world
+    dead = []
+    for f in bm.faces:
+        cc = mw @ f.calc_center_median()
+        if abs(cc.y - y_back) < 0.01 and f.normal.y < -0.9 and abs(cc.x - x) < w / 2 and cc.z < h: dead.append(f)
+    bmesh.ops.delete(bm, geom=dead, context="FACES")
+    bm.to_mesh(o.data); bm.free()
+    print("cut_door %s: removed %d pocket faces" % (o.name, len(dead)))
 
 def meta(path):
     if path is None: return  # skipped by SNOW_ONLY

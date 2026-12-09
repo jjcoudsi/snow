@@ -312,10 +312,11 @@ namespace Snow
     /// </summary>
     public static Mesh RoundedBoxMesh(float w, float h, float d, float r) { return RoundedBoxMesh(w, h, d, r, 8); }
 
-    /// <summary>As above with N grid cells per face (N >= 4 keeps one rounding row at each edge).</summary>
+    /// <summary>As above with N grid cells per face (N >= 4 keeps one rounding row at each edge; N = 2 is a soft-shaded
+    /// 48-tri strap for thin cloth parts).</summary>
     public static Mesh RoundedBoxMesh(float w, float h, float d, float r, int N)
     {
-      N = Mathf.Max(4, N);
+      N = Mathf.Max(2, N);
       r = Mathf.Max(0.001f, Mathf.Min(r, Mathf.Min(w, Mathf.Min(h, d)) * 0.5f - 0.001f));
       string key = "rb" + w.ToString("F3") + "," + h.ToString("F3") + "," + d.ToString("F3") + "," + r.ToString("F3") + (N == 8 ? "" : "/" + N);
       Mesh m;

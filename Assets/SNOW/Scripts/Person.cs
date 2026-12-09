@@ -259,11 +259,26 @@ namespace Snow
       }
       if (o.apron)
       {
-        // one rounded shop apron, chest to mid-thigh, 0.07 thick, sunk into the shirt front so no edge floats
-        var ap = Shapes.RBox(p.body, hw * 1.12f, 0.8f, 0.07f, 0.034f, "#6b4a33", new Vector3(0, 0.6f, hd - 0.025f), 0.2f, 0f, 4);
-        ap.name = "Apron";
-        ap.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        // cloth apron (art-director M1-20 R1), 528 tris: narrow bib, a skirt that wraps round the hips (centre + two
+        // side panels turned back 35 deg), neck straps running up behind the head, and waist ties. Sunk >= 20% into the shirt.
+        float z = hd - 0.025f;
+        Cloth(p.body, "Apron", hw * 1.0f, 0.42f, 0.06f, 4, new Vector3(0, 1.0f, z), Vector3.zero);
+        Cloth(p.body, "ApronSkirt", hw * 1.04f, 0.46f, 0.06f, 2, new Vector3(0, 0.58f, z + 0.005f), Vector3.zero);
+        for (int sx = -1; sx <= 1; sx += 2)
+        {
+          float px = sx * (hw * 0.52f + hw * 0.16f * 0.82f);
+          Cloth(p.body, "ApronWrap", hw * 0.36f, 0.44f, 0.06f, 2, new Vector3(px, 0.6f, z - 0.05f), new Vector3(0, sx * 35f, 0));
+          Cloth(p.body, "ApronStrap", 0.05f, 0.26f, 0.04f, 2, new Vector3(sx * hw * 0.38f, 1.38f, z - 0.03f), new Vector3(-22f, 0, sx * 14f));
+          Cloth(p.body, "ApronTie", 0.045f, 0.2f, 0.04f, 2, new Vector3(sx * hw * 0.8f, 0.82f, z - 0.2f), new Vector3(0, 0, sx * 12f));
+        }
       }
+    }
+
+    static void Cloth(Transform parent, string name, float w, float h, float d, int seg, Vector3 pos, Vector3 euler)
+    {
+      var g = Shapes.RBox(parent, w, h, d, Mathf.Min(0.02f, d * 0.45f), "#6b4a33", pos, 0.2f, 0f, seg);
+      g.name = name; g.transform.localRotation = Quaternion.Euler(euler);
+      g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
     /// <summary>Moves art part (and its _LOD1 twin) under limb, keeping its pose. Returns the LOD0 part.</summary>
