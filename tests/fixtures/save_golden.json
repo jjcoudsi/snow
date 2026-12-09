@@ -34,6 +34,7 @@
         },
         "Stars": 0,
         "Known": 0,
+        "Outfit": 0,
         "Wallet": {
           "Dirty": 1284,
           "Clean": 127,
@@ -565,5 +566,5 @@
       "Pending": []
     }
   },
-  "crc32": "b2227f3a"
+  "crc32": "8952ef3a"
 }
