@@ -603,6 +603,24 @@ namespace Snow.Sim.Tests.UI
     }
 
     [Test]
+    public void ResetDropsADiallingCallerSoSavingWorks()
+    {
+      var gs = GameState.NewGame(1, null);
+      var ui = new UiRouter();
+      OpenSale(ui, StreetType.Caller);
+      ui.Sale.Select(); ui.Sale.Select(); ui.Sale.WalkAway();
+      Assert.That(ui.CallerDialing, Is.True);
+      Assert.That(SaveGate.Check(ui.BuildGateInput(gs)).Ok, Is.False);
+      ui.Gate.RequestAutosave("sleep");
+      ui.Reset(false);
+      Assert.That(ui.Sale.Deal, Is.Null);
+      Assert.That(ui.CallerDialing, Is.False);
+      Assert.That(ui.InSale, Is.False);
+      Assert.That(ui.Gate.PendingAutosave, Is.Null);
+      Assert.That(SaveGate.Check(ui.BuildGateInput(gs)).Ok, Is.True, "a new game or load can save again");
+    }
+
+    [Test]
     public void SnapshotsAreDoubleBuffered()
     {
       var gs = GameState.NewGame(1, null);

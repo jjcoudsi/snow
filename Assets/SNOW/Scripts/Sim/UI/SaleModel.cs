@@ -159,7 +159,12 @@ namespace Snow.Sim.UI
       if (Deal.Phase == StreetDealPhase.Dialing) { _deal.Tick(Deal, dt, police, policeState, events); Sync(); }
     }
 
-    public void Close() { Panel = SalePanel.Closed; _hold = 0; }
+    /// <summary>Drops the panel and its deal (new run, load, title): a dialling caller stops counting.</summary>
+    public void Close()
+    {
+      Panel = SalePanel.Closed; _hold = 0; _closedBy = WalkReason.None;
+      Deal = null; _deal = null; _rng = null; _wallet = null; _p0For = null; _products.Clear();
+    }
 
     void Sync()
     {

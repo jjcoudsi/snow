@@ -59,7 +59,9 @@ namespace Snow.Sim.UI
     public SaveGateInput BuildGateInput(GameState s, bool grounded = true) =>
       SaveGateInput.From(s, InSale, InTalk, CallerDialing, grounded);
 
-    /// <summary>Back to gameplay with everything closed (new run, load, title).</summary>
+    /// <summary>Back to gameplay with everything closed (new run, load, title): focus, phone, menus, the sale
+    /// deal (so a dialling caller no longer blocks saving) and the pending autosave. Call Reset(true) on new game;
+    /// on load call Reset(false), then put the loaded read marks in <see cref="Reads"/>.</summary>
     public void Reset(bool clearReads)
     {
       Focus.Reset(); Phone.Reset(); Menus.CloseAll(); Sale.Close(); Gate.Clear();
