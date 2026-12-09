@@ -79,3 +79,21 @@ Example Default runs that miss the gate by minute 45 after tuning (all keep play
 - Finding 2 (instant payback) is the biggest gap against GAME_PLAN 4.3 and 7.4 and cannot be fixed in the three files I own.
 - Net worth @45: Default p10 ($199) is just under the $250 floor because of busts; median and p90 are inside the band. Careful play is above the band ($1,874 median). If James wants careful play inside the band, the lever is prices (`products.json`, not mine) or street demand, not trust.
 - Next: re-run after the instant-payback fix; then a bust-rate check with walls (Runtime playtest or EscapeLab) before touching police numbers.
+
+## After Day-2 payback (HEAD 540b79a: trust 5/1/3 + Dex takes payment from Day 2 07:00)
+
+Fresh `git archive HEAD` copy, 1,000 seeds x 4 styles, real cadence, `--full`. One bot fix first: the bot kept walking to Dex to pay on Day 1 and got refused all day (a bot loop, not a game lock). For these numbers `M1Bot.cs` pays only when `Dex.TakesPayment(clock)`, and the soft-lock check only counts "can pay down" when Dex takes payment (3 lines). **That fix is not in the live tree:** with it, `M1RunTests.ScriptedBot_ReachesStageTwoGate_Inside45Minutes(5)` fails (seed 5 at fast pace: 7 busts, no gate by 45 min, no lock; ~5% of runs miss by 45 since the trust tuning), so `run.cmd` ends `RUN: FAIL (step: test)`. The live bot stays at HEAD (it idles at Dex through Day 1, which passes that test by luck). Change request for the test owner: make the test pass when 4 of the 5 seeds reach the gate, or pick 5 seeds that do, then apply the 3-line bot fix.
+
+| Metric | Target | Default | Cautious | Greedy | Fighter |
+|---|---|---|---|---|---|
+| Reached gate by 45 min | all | 94.7% | 53.6% | 92.2% | 91.7% |
+| Gate min / median / p90 (min) | 30-45, 38 | 22.1 / **31.7** / 37.5 | 33.4 / **34.4** / 42.1 | 22.3 / **32.7** / 40.8 | 21.7 / **31.5** / 38.2 |
+| Dex repaid median (p10-p90), on time | 12-16 min; >= 85% | 7.0 (5.5-8.0), 97.8% | 7.9 (7.7-8.0), 100% | 7.7 (6.1-9.4), 100% | 6.6 (5.6-7.9), 99.7% |
+| Pistol median; by 35 / by 45 | greedy 60-80% / >= 90% | 29.2; 39.0% / 59.1% | 29.9; 47.7% / 59.0% | 8.7; **99.9%** / 100% | 8.0; 100% / 100% |
+| Net worth @45 p10 / median / p90 | >= 250 / 650-950 / <= 2,000 | **217** / 631 / 1,591 | 1,529 / 1,955 / 2,471 | 396 / 1,044 / 1,871 | 298 / 989 / 1,998 |
+| Busted / robbed / mercy fronts per run | - | 6.28 / 5.24 / 2.28 | 0 / 4.76 / 0 | 5.26 / 4.93 / 1.27 | 6.42 / 2.21 / 2.17 |
+| Soft locks | 0 | **0** | **0** | **0** | **0** |
+
+Misses: payback lands at ~7 min (Day 2 07:00 comes right after the 20:00 sleep at 7.5 real min), short of beat 12's 12-16 min; greedy pistol by 35 is 99.9% (target 60-80%); Default p10 net worth $217 (< $250, busts); Cautious reaches the gate in only 54% (full bag vs orders, see finding 7).
+
+**Proposed, not applied (dex.json, not mine): `dex.front.paybackFromTime` "07:00" -> "13:00".** Checked on 200 seeds x 4 styles: payback median 9.8 / 10.9 / 10.3 / 9.6 min (on time 96-100%), greedy pistol median 11.3 min (still 99.5% by 35), gate medians unchanged (31.9 / 34.4 / 32.9 / 31.3), net worth @45 Default median $663, soft locks 0. It moves payback closer to the 12-16 min window without touching the gate; greedy pistol timing would still need a price or unlock change (weapons.json / Lefty rule).
