@@ -526,7 +526,7 @@ namespace Snow.Sim.Tests.UI
       Assert.That(snap.SavedDisc, Is.True);
       Assert.That(snap.KnownSecondsLeft, Is.EqualTo(0.5f / new PerceptionTuning().KnownFadePerSec).Within(0.01f));
 
-      gs.Police.Cops[0].Sees = false;
+      gs.Police.Cops[0].Sees = false; gs.Police.Cops[0].Awareness = 0f; // meter drained: no eye filling
       f.SecondsSinceSaved = 5f;
       snap = new HudSnapshotBuilder().Build(gs, f, null, null);
       Assert.That(snap.ChipCount, Is.EqualTo(0), "no chips when no eye is filling");
@@ -618,6 +618,32 @@ namespace Snow.Sim.Tests.UI
       Assert.That(ui.InSale, Is.False);
       Assert.That(ui.Gate.PendingAutosave, Is.Null);
       Assert.That(SaveGate.Check(ui.BuildGateInput(gs)).Ok, Is.True, "a new game or load can save again");
+    }
+
+    [Test]
+    public void CopEyesFollowTheM1BrainIcon()
+    {
+      var police = new PoliceState();
+      EyeState Eye(BrainState b, bool sees = false, float aw = 0f) =>
+        HudSnapshotBuilder.EyeFor(new CopRecord { Brain = b, Mode = CopMode.Patrol, Sees = sees, Awareness = aw }, police);
+      Assert.That(Eye(BrainState.Patrol), Is.EqualTo(EyeState.None));
+      Assert.That(Eye(BrainState.Patrol, sees: true), Is.EqualTo(EyeState.Sees));
+      Assert.That(Eye(BrainState.Patrol, sees: true, aw: 10f), Is.EqualTo(EyeState.Noticing));
+      Assert.That(Eye(BrainState.Notice), Is.EqualTo(EyeState.Noticing));
+      Assert.That(Eye(BrainState.Stop), Is.EqualTo(EyeState.WantsStop));
+      Assert.That(Eye(BrainState.Frisk), Is.EqualTo(EyeState.WantsStop));
+      Assert.That(Eye(BrainState.Chase), Is.EqualTo(EyeState.Chasing));
+      Assert.That(Eye(BrainState.Engage), Is.EqualTo(EyeState.Chasing));
+      Assert.That(Eye(BrainState.SearchLkp), Is.EqualTo(EyeState.Lost));
+      Assert.That(Eye(BrainState.Investigate), Is.EqualTo(EyeState.Lost));
+      // Each eye matches the icon the brain puts on the cop's intent.
+      foreach (BrainState b in System.Enum.GetValues(typeof(BrainState)))
+      {
+        var c = new CopRecord { Brain = b, Mode = CopMode.Patrol };
+        Assert.That(HudSnapshotBuilder.EyeFor(c, police), Is.EqualTo(HudSnapshotBuilder.EyeFor(CopBrain.Icon(c), false)), b.ToString());
+      }
+      // Down cops show nothing whatever the brain says.
+      Assert.That(HudSnapshotBuilder.EyeFor(new CopRecord { Brain = BrainState.Chase, Mode = CopMode.Down }, police), Is.EqualTo(EyeState.None));
     }
 
     [Test]

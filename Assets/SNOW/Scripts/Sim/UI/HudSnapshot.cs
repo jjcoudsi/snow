@@ -244,14 +244,29 @@ namespace Snow.Sim.UI
       return o;
     }
 
-    /// <summary>Eye state from the cop's mode and meter (GAME_PLAN 11.2 cop eyes).</summary>
+    /// <summary>Eye state for one cop. M1 cops: from the brain's rule-1 icon (CopBrain.Icon, the same value
+    /// each CopIntent carries). Legacy cops (brain never left Patrol): from the mode and meter.</summary>
     public static EyeState EyeFor(CopRecord c, PoliceState police)
     {
       if (c == null || c.Mode == CopMode.Down || c.Mode == CopMode.Raid) return EyeState.None;
-      if (c.Mode == CopMode.Hostile) return police.Searching && !c.Sees ? EyeState.Lost : EyeState.Chasing;
-      if (c.Mode == CopMode.Search) return EyeState.WantsStop;
-      if (!c.Sees) return EyeState.None;
-      return c.Awareness > 0f ? EyeState.Noticing : EyeState.Sees;
+      bool legacy = c.Brain == BrainState.Patrol && (c.Mode == CopMode.Hostile || c.Mode == CopMode.Search);
+      if (!legacy) return EyeFor(CopBrain.Icon(c), c.Sees);
+      if (c.Mode == CopMode.Hostile) return police != null && police.Searching && !c.Sees ? EyeState.Lost : EyeState.Chasing;
+      return EyeState.WantsStop;
+    }
+
+    /// <summary>Brain icon to HUD eye (GAME_PLAN 11.2): noticing fills yellow, stopping is the yellow "!",
+    /// alert/aiming the red "!", searching or investigating the grey "?". No icon: a plain eye if it sees you.</summary>
+    public static EyeState EyeFor(CopIcon icon, bool sees)
+    {
+      switch (icon)
+      {
+        case CopIcon.Noticing: return EyeState.Noticing;
+        case CopIcon.Stopping: return EyeState.WantsStop;
+        case CopIcon.Alert: case CopIcon.Aiming: return EyeState.Chasing;
+        case CopIcon.Searching: case CopIcon.Investigating: return EyeState.Lost;
+        default: return sees ? EyeState.Sees : EyeState.None;
+      }
     }
 
     static bool AnyEye(HudSnapshot o, EyeState st)
