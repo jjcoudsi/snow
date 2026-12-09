@@ -41,6 +41,18 @@ namespace Snow.Sim.Tests.Story
     }
 
     [Test]
+    public void Load_KeepsSavedHealth()
+    {
+      GameState g = M1Run.NewGame(7, Defs());
+      g.Player(0).Health = 37;
+      var r = new M1Run(g, Defs());
+      Assert.That(r.Fighter.HealthInt, Is.EqualTo(37));
+      r.Tick(Calm(), new EventQueue());
+      Assert.That(r.Player.Health, Is.GreaterThanOrEqualTo(37), "mirrored back, regen may add");
+      Assert.That(NewRun().Fighter.HealthInt, Is.EqualTo(NewRun().CombatRules.PlayerHp), "new game: full");
+    }
+
+    [Test]
     public void Tick_MovesClock_AndRunsOpening()
     {
       M1Run r = NewRun();

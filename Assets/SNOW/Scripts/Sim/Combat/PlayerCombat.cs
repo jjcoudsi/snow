@@ -100,6 +100,10 @@ namespace Snow.Sim.Combat
     /// <summary>Back to full health (sleep, wake after caught / black out).</summary>
     public void HealFull() { Health = Rules.PlayerHp; SinceHurtSec = 99; }
 
+    /// <summary>Load: health from the save (PlayerState.Health), clamped to 1..PlayerHp. 0 or less (an old save
+    /// without the field) = full. Regen runs at once, as after a long calm.</summary>
+    public void RestoreHealth(int hp) { Health = hp <= 0 ? Rules.PlayerHp : Math.Min(Rules.PlayerHp, hp); SinceHurtSec = 99; }
+
     // ---- hotbar -----------------------------------------------------------------------------------
 
     /// <summary>Locked or empty slots can't be selected: pistol needs owning, bag needs product, cash needs cash.</summary>

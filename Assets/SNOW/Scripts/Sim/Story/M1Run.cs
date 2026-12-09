@@ -159,6 +159,7 @@ namespace Snow.Sim.Story
       if (nav != null) Brain = new CopBrain(Police.M1Tuning, BrainTuning.FromDefs(defs), nav, player);
       CombatRules = CombatRules.FromDefs(defs);
       Fighter = new PlayerCombat(CombatRules, p.Pistol);
+      Fighter.RestoreHealth(p.Health); // a loaded game keeps its saved health (NewGame sets it to full)
       Hits = new HitRegistry(CombatRules);
 
       _listeners.Add(Regulars);

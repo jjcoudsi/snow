@@ -111,6 +111,8 @@ namespace Snow.Sim
     public int Stars;
     /// <summary>Known 0..1 (police module owns the rules).</summary>
     public float Known;
+    /// <summary>Worn outfit: 0 Starter jacket, 1 Beach tee, 2 Night hoodie (GAME_PLAN 10.3).</summary>
+    public int Outfit;
     public WalletState Wallet = new WalletState();
     public InventoryState Inventory = new InventoryState();
     /// <summary>Special cans per pack the bench packs next (Z/X). Range comes from EconomyRules.</summary>
