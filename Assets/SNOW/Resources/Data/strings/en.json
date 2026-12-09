@@ -97,6 +97,7 @@
   "dex.payback.ready": "you got my money? come by the motel lot",
   "dex.payback.prompt": "{interact:key} Pay Dex {amount:money}",
   "dex.payback.partial": "{amount:money}? That's a start. You still owe me {owed:money}.",
+  "dex.pay.tooEarly": "Already? Keep it. Work the street a whole day first, Sunny. Pay me tomorrow morning.",
   "dex.payback.01": "Paid in full! Nobody pays me back. I'm emotional.",
   "dex.payback.02": "Next up: Beach Powder. Fancier stuff, pickier people. {amount:money} a bag, no front.",
   "dex.payback.03": "Two folks want regulars. Brenda and Old Walt. I'm sending numbers. Be nice.",

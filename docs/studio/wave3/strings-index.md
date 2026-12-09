@@ -1,6 +1,6 @@
 # Strings index (M1-05, writer)
 
-File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 797 ids. Beat numbers are GAME_PLAN §4.3.
+File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` map (ARCHITECTURE §5), UTF-8 without BOM, 798 ids. Beat numbers are GAME_PLAN §4.3.
 
 ## Placeholders
 - `{name}`, `{name2}`, `{product}`, `{place}`, `{tier}`, `{action}`: plain text the caller passes in, usually from a `name.*`, `product.<snake_id>`, `place.*`, `tier.*` or `action.*` id.
@@ -31,7 +31,7 @@ File: `Assets/SNOW/Resources/Data/strings/en.json`, a flat `{ "id": "text" }` ma
 | `dex.sleep.*` | Dex text at 20:00 | beat 9 |
 | `jo.convert.*`, `note.regular.new` | boardwalk street conversion | beat 10 |
 | `dex.firstStar`, `dex.lostStars`, `pike.known.01`, `tess.known.01` | first chase, Known starts | beat 11 |
-| `dex.payback.*`, `note.dex.paid`, `note.contacts.added`, `tess.payback.*` | pay Dex conversation + follow-ups | beat 12 |
+| `dex.payback.*`, `dex.pay.tooEarly` (payment refused before Day 2 07:00), `note.dex.paid`, `note.contacts.added`, `tess.payback.*` | pay Dex conversation + follow-ups | beat 12 |
 | `dex.debt.*` | front reminders (50%/90%), late, vig, 50% cut, square | GAME_PLAN §7.4 |
 | `dex.mercy.*` | mercy front (`.01` first, `.02/.03` repeats, `.cap` past $450) | §7.4 |
 | `dex.shop.*`, `dex.away`, `dex.phone.comeBy`, `dex.idle.*` | Dex at the motel lot (07:00-23:00) | bag shop, barks |
