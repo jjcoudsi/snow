@@ -289,44 +289,322 @@
       }
     },
     {
-      "_src": "GAME_PLAN 4.1, 8.2 [M2]",
+      "_src": "GAME_PLAN 4.1, 8.2 [M2]; docs/studio/m2/stage2-gate.md section 3",
+      "_why": "Dex's corner kid. Quick (high heat x2.2) in volume, twice a day: teaches heat vs volume. Stage-3 dealer hook (wantsIn).",
       "id": "lil_tony",
       "nameKey": "customer.lil_tony",
+      "textPrefix": "tony",
       "milestone": 2,
+      "stage": 2,
       "enabled": false,
-      "favoriteProduct": null
+      "favoriteProduct": "quick",
+      "minQuality": 2,
+      "minMix": 1,
+      "packsMin": 2,
+      "packsMax": 3,
+      "windows": [
+        {
+          "from": "11:00",
+          "to": "13:00"
+        },
+        {
+          "from": "22:00",
+          "to": "23:30"
+        }
+      ],
+      "_windows": "M2 code: one order per window per day (M1 tracks one per day, LastWindowDay)",
+      "orderTextAt": "window_start",
+      "places": [
+        "depot_vending",
+        "seaview_steps"
+      ],
+      "personality": "hype",
+      "traits": [
+        "talks_big",
+        "wants_in",
+        "dex_little_brother_energy"
+      ],
+      "snitchy": 1,
+      "startTrust": 30,
+      "unlock": {
+        "rule": "stage_start",
+        "stage": 2,
+        "delayGameHours": 1
+      },
+      "referral": null
     },
     {
-      "_src": "GAME_PLAN 4.1, 8.2 [M2]",
+      "_src": "GAME_PLAN 4.1, 8.2 [M2]; docs/studio/m2/stage2-gate.md section 3",
+      "_why": "Snowcap depot forklift driver. Big Street Cut orders before his 07:00 shift: teaches carry capacity (6 packs) and the early route.",
       "id": "gus",
       "nameKey": "customer.gus",
+      "textPrefix": "gus",
       "milestone": 2,
+      "stage": 2,
       "enabled": false,
-      "favoriteProduct": null
+      "favoriteProduct": "street_cut",
+      "minQuality": 2,
+      "minMix": 2,
+      "packsMin": 3,
+      "packsMax": 4,
+      "_packsMax": "4 only at Loyal (tiers.loyal.maxPacks 4); Regular/Trusted cap him at 3",
+      "windows": [
+        {
+          "from": "05:00",
+          "to": "07:00"
+        }
+      ],
+      "orderTextAt": "evening_before",
+      "orderTextTime": "19:00",
+      "places": [
+        "depot_gate"
+      ],
+      "personality": "gentle_giant",
+      "traits": [
+        "few_words",
+        "pays_exact",
+        "early_riser"
+      ],
+      "snitchy": 0,
+      "startTrust": 30,
+      "unlock": {
+        "rule": "stage_start",
+        "stage": 2,
+        "delayGameHours": 2
+      },
+      "referral": null
     },
     {
-      "_src": "GAME_PLAN 4.1, 5.1, 8.2 [M2]",
+      "_src": "GAME_PLAN 4.1, 5.1, 8.2 [M2], D1 (Feld's lines moved to M2); docs/studio/m2/stage2-gate.md section 3",
+      "_why": "Fussy dentist. One Premium pack at lunch, Q5 only (a stretched bag fails him). Small, rich, strict.",
       "id": "dr_feld",
       "nameKey": "customer.dr_feld",
+      "textPrefix": "feld",
       "milestone": 2,
+      "stage": 2,
       "enabled": false,
-      "favoriteProduct": "fishscale"
+      "favoriteProduct": "premium",
+      "minQuality": 5,
+      "minMix": 1,
+      "packsMin": 1,
+      "packsMax": 1,
+      "windows": [
+        {
+          "from": "12:30",
+          "to": "13:30"
+        }
+      ],
+      "orderTextAt": "window_start",
+      "places": [
+        "palm_apts_lobby",
+        "chapel_steps"
+      ],
+      "personality": "fussy",
+      "traits": [
+        "dentist",
+        "inspects_every_can",
+        "pays_premium"
+      ],
+      "snitchy": 0,
+      "startTrust": 30,
+      "refusedLossMul": 1.5,
+      "unlock": {
+        "rule": "referral",
+        "from": "old_walt",
+        "fallbackRule": "product_bought",
+        "fallbackProduct": "premium",
+        "fallbackDelayGameHours": 2
+      },
+      "referral": null
     },
     {
-      "_src": "GAME_PLAN 4.1, 8.2 [M2]",
+      "_src": "GAME_PLAN 4.1, 8.2 [M2]; docs/studio/m2/stage2-gate.md section 3",
+      "_why": "Runs Suds Laundromat (M4 laundering hook). Early, exact, never forgives late: the morning route Gus -> Pham -> Walt.",
       "id": "mrs_pham",
       "nameKey": "customer.mrs_pham",
+      "textPrefix": "pham",
       "milestone": 2,
+      "stage": 2,
       "enabled": false,
-      "favoriteProduct": null
+      "favoriteProduct": "beach_powder",
+      "minQuality": 3,
+      "minMix": 2,
+      "packsMin": 1,
+      "packsMax": 2,
+      "windows": [
+        {
+          "from": "07:00",
+          "to": "08:30"
+        }
+      ],
+      "orderTextAt": "evening_before",
+      "orderTextTime": "21:00",
+      "places": [
+        "laundromat_back"
+      ],
+      "personality": "polite_steel",
+      "traits": [
+        "never_late_herself",
+        "counts_change",
+        "remembers_everything"
+      ],
+      "snitchy": 0,
+      "startTrust": 30,
+      "lateGainOverride": -3,
+      "_lateGainOverride": "late (within 1 game hour) costs 3 trust instead of giving +2; Loyal forgivesLate still applies",
+      "unlock": {
+        "rule": "referral",
+        "from": "brenda"
+      },
+      "referral": null
     },
     {
-      "_src": "GAME_PLAN 4.1, 5.1, 8.2 [M2]",
+      "_src": "GAME_PLAN 4.1, 5.1, 8.2 [M2]; docs/studio/m2/stage2-gate.md section 3",
+      "_why": "Loud gym-bro party guy. Premium at night, accepts stretched (Q4), tips big, but his handovers draw eyes and he is snitchy.",
       "id": "chad",
       "nameKey": "customer.chad",
+      "textPrefix": "chad",
       "milestone": 2,
+      "stage": 2,
       "enabled": false,
-      "favoriteProduct": "fishscale"
+      "favoriteProduct": "premium",
+      "minQuality": 4,
+      "minMix": 2,
+      "packsMin": 1,
+      "packsMax": 2,
+      "windows": [
+        {
+          "from": "20:00",
+          "to": "23:00"
+        }
+      ],
+      "orderTextAt": "window_start",
+      "places": [
+        "beach_huts",
+        "strip_mall_lot"
+      ],
+      "personality": "bro",
+      "traits": [
+        "loud",
+        "overpays",
+        "brings_friends"
+      ],
+      "snitchy": 2,
+      "startTrust": 30,
+      "tipMul": 1.1,
+      "handoverSuspicionMul": 1.5,
+      "_handoverSuspicionMul": "suspicion fill on cops watching his handover x1.5 (he is loud); never a direct star",
+      "unlock": {
+        "rule": "referral",
+        "from": "skater_jo"
+      },
+      "referral": null
     }
-  ]
+  ],
+  "referrals": {
+    "_src": "GAME_PLAN 8.2 (Trusted 60: one referral by name) [M2]; docs/studio/m2/stage2-gate.md section 4",
+    "milestone": 2,
+    "enabled": false,
+    "_links": "referrer id -> referred id; one referral per referrer per game",
+    "links": [
+      {
+        "from": "skater_jo",
+        "to": "chad"
+      },
+      {
+        "from": "brenda",
+        "to": "mrs_pham"
+      },
+      {
+        "from": "old_walt",
+        "to": "dr_feld"
+      }
+    ],
+    "atTier": "trusted",
+    "textDelayGameHours": 1,
+    "textFrom": "08:00",
+    "textTo": "21:00",
+    "referredStartTrust": 30,
+    "vouchLinkLoss": -5,
+    "_vouchLinkLoss": "referrer loses this when the referred regular leaves (Tr 0) or snitches",
+    "alreadyKnownTextOnly": true
+  },
+  "favours": {
+    "_src": "GAME_PLAN 8.2 (Loyal 80: favours, side jobs) [M2]; docs/studio/m2/stage2-gate.md section 5",
+    "milestone": 2,
+    "enabled": false,
+    "atTier": "loyal",
+    "maxOpen": 1,
+    "cooldownGameDays": 1,
+    "chancePerDayPerLoyal": 0.5,
+    "dueGameHours": 3,
+    "declineLoss": 0,
+    "failLoss": -4,
+    "types": [
+      {
+        "id": "courier",
+        "_doc": "carry a sealed parcel (not product, never found by a search) from place A to place B",
+        "trustGain": 6,
+        "cashMin": 40,
+        "cashMax": 80,
+        "wallet": "dirty"
+      },
+      {
+        "id": "lookout",
+        "_doc": "stand within 6 m of a place for 30 game minutes; reward also halves Known",
+        "holdGameMinutes": 30,
+        "trustGain": 4,
+        "knownMul": 0.5
+      },
+      {
+        "id": "quiet_day",
+        "_doc": "make no street sale in the regular's zone until 06:00 next day; zone saturation resets to 100%",
+        "trustGain": 5,
+        "resetsSaturation": true
+      }
+    ]
+  },
+  "sideJobs": {
+    "_src": "GAME_PLAN 8.2, 7.6 [M2]; docs/studio/m2/stage2-gate.md section 5",
+    "milestone": 2,
+    "enabled": false,
+    "atTier": "loyal",
+    "maxOpen": 1,
+    "perRegularPerGame": 1,
+    "_doc": "one-off legit-looking gigs from a Loyal regular; pay clean cash (the M2 clean faucet next to laundering)",
+    "jobs": [
+      {
+        "id": "gus_unload",
+        "from": "gus",
+        "place": "depot_gate",
+        "window": "05:00-07:00",
+        "holdGameMinutes": 60,
+        "clean": 120
+      },
+      {
+        "id": "pham_folding",
+        "from": "mrs_pham",
+        "place": "laundromat_back",
+        "window": "14:00-18:00",
+        "holdGameMinutes": 90,
+        "clean": 150
+      },
+      {
+        "id": "brenda_cover_shift",
+        "from": "brenda",
+        "place": "diner_back_door",
+        "window": "11:00-15:00",
+        "holdGameMinutes": 120,
+        "clean": 200
+      },
+      {
+        "id": "feld_chair",
+        "from": "dr_feld",
+        "place": "palm_apts_lobby",
+        "window": "09:00-12:00",
+        "holdGameMinutes": 60,
+        "clean": 180
+      }
+    ]
+  }
 }

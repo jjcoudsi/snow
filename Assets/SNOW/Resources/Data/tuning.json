@@ -145,5 +145,57 @@
     "prepaidDays": 3,
     "perDay": 25,
     "evicts": false
+  },
+  "m2": {
+    "_src": "GAME_PLAN 5.4, 6.3, 7.6; docs/studio/M2_RECOMMENDATION.md wave 1",
+    "_doc": "M2 economy data the Sim does not read yet. milestone 2 and enabled false on every block: M1 play is unchanged. Each block opens at stage 2 (the Corner gate, tuning.stageGate). Numbers not in GAME_PLAN are marked proposal in _note and argued in docs/studio/m2/notes-economy.md",
+    "stretch": {
+      "_src": "GAME_PLAN 5.4 (stretch station), D23",
+      "_doc": "raw = (cansPerBag + extraCans) x Qm[q - qualityDrop] / (cansPerBag x Qm[q]); stretched bag value = base value x min(raw, 1 + maxValueGain). A level is refused when q - qualityDrop < minQualityAfter",
+      "_note": "extraCans 4/8, qualityDrop 1/2 and maxValueGain 0.13 are GAME_PLAN 5.4. trustLossPerDelivery, buyCostDirty and secPerBag are proposals: L1 -2 halves a regular on-time gain at trust 40 (5 x (1 - 40/150) = 3.67, net +1.67), L2 -4 makes it net negative, so stretching caps a book instead of wrecking it. Station 600 then 1200 dirty pays back in about 10 Beach Powder bags at L1 (+13 pct of 456 = 59 per bag)",
+      "milestone": 2,
+      "enabled": false,
+      "stage": 2,
+      "station": "motel_bench",
+      "maxValueGain": 0.13,
+      "minQualityAfter": 1,
+      "secPerBag": 30,
+      "levels": [
+        { "level": 1, "extraCans": 4, "qualityDrop": 1, "trustLossPerDelivery": -2, "buyCostDirty": 600 },
+        { "level": 2, "extraCans": 8, "qualityDrop": 2, "trustLossPerDelivery": -4, "buyCostDirty": 1200 }
+      ]
+    },
+    "foil": {
+      "_src": "GAME_PLAN 5.4 (Snowcap Gold foil)",
+      "_doc": "foiled PackPrice = packBase + packPriceFlat + s x P x Qm x Sat x Deal; to a regular the whole price x regularPriceMul. find chance per pack = min(0.95, 0.35 + 0.10 s) x findChanceMul",
+      "_note": "packPriceFlat 3, regularPriceMul 1.10 and findChanceMul 0.90 are GAME_PLAN 5.4 (the -10 pct read as a multiplier, not -10 points). costPerPackDirty 2 is a proposal: GAME_PLAN gives no cost, and a free +3 is pure faucet; at 2 the street keeps +1 per pack so foil is never a trap, and its real value is safety and regular orders",
+      "milestone": 2,
+      "enabled": false,
+      "stage": 2,
+      "soldAt": "snowcap_depot",
+      "packPriceFlat": 3,
+      "regularPriceMul": 1.10,
+      "findChanceMul": 0.90,
+      "costPerPackDirty": 2
+    },
+    "garage": {
+      "_src": "GAME_PLAN 3 (Depot Flats, garage M2), 6.3 (second stash M2), 7.6 (garage 900, +15/day)",
+      "_doc": "bought once with clean cash; rent is charged in clean every rentEveryDays at the 06:00 reset, from the purchase day; unpaid rent accrues (6.3 motel rule) and never evicts",
+      "_note": "priceClean 900 and 15 per day are GAME_PLAN 7.6; weeklyRentClean 105 = 7 x 15. capacity is a proposal: 24 packs + 96 loose cans = 4x carry (6 packs, 24 cans), about one game day of Corner stock (150 per min x 15 min = 2250 gross, at about 100 per pack = 22 packs). overdueBlocksTake is a proposal so unpaid rent has teeth without eviction",
+      "milestone": 2,
+      "enabled": false,
+      "stage": 2,
+      "stashId": "garage",
+      "priceClean": 900,
+      "rentPerDayClean": 15,
+      "rentEveryDays": 7,
+      "weeklyRentClean": 105,
+      "evicts": false,
+      "overdueBlocksTake": true,
+      "capacity": {
+        "packs": 24,
+        "looseCans": 96
+      }
+    }
   }
 }
