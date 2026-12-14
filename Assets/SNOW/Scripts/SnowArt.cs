@@ -70,7 +70,8 @@ namespace Snow
       foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
       {
         var sm = r.sharedMaterials;
-        for (int i = 0; i < sm.Length; i++) sm[i] = Remap(sm[i], colors);
+        // town re-art (ART_BIBLE_C 9.3): world-space PBR when its textures are baked, else today's flat colour
+        for (int i = 0; i < sm.Length; i++) sm[i] = TownMaterials.For(name, r.name, sm[i]) ?? Remap(sm[i], colors);
         r.sharedMaterials = sm;
         r.shadowCastingMode = shadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
       }

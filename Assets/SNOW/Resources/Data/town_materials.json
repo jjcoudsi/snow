@@ -1,0 +1,837 @@
+{
+  "version": 1,
+  "_doc": "Town re-art (ART_BIBLE_C 9.2-9.4). surfaces: one SNOW_TriplanarLit material each, baked by the editor (menu SNOW/Art/Bake Town Materials, or automatically when textures land) from the first folder in 'folders' that exists under textureRoot, to Resources/<materialRoot>/<id>.mat. models: v1 Blender material slots (SN_<v1 hex>, or a part name prefix) -> surface + tint. A model is only re-materialled once its 'gate' surface is baked; any slot whose surface is not baked keeps its v1 flat colour. Tint: slot tint, else surface tint, else the v1 colour. flat surfaces need no textures (URP Lit colour) and only apply once the gate is open.",
+  "_fields": "tileM = metres per texture repeat; smoothness = value when there is no roughness map; smoothnessScale = multiplier on the packed smoothness; maxSize/aniso = import settings for that folder (bible 3.2: walls 1024, ground 2048, aniso 4 ground / 2 elsewhere)",
+  "textureRoot": "Assets/SNOW/Art/Textures",
+  "materialRoot": "Materials/Town",
+  "surfaces": [
+    {
+      "id": "M_Asphalt_Street",
+      "folders": [
+        "asphalt_02",
+        "Asphalt025A"
+      ],
+      "flat": false,
+      "tileM": 4.0,
+      "tint": "#ffffff",
+      "smoothness": 0.15,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 2048,
+      "aniso": 4,
+      "note": "Ground. Avg #4f4f52. Lane lines are decals"
+    },
+    {
+      "id": "M_Asphalt_Lane",
+      "folders": [
+        "Road007",
+        "Road012A"
+      ],
+      "flat": false,
+      "tileM": 6.0,
+      "tint": "#ffffff",
+      "smoothness": 0.15,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 2048,
+      "aniso": 4,
+      "note": "Ground with markings; world-projected, so only for roads running along X or Z"
+    },
+    {
+      "id": "M_Asphalt_Lot",
+      "folders": [
+        "Asphalt031",
+        "asphalt_floor"
+      ],
+      "flat": false,
+      "tileM": 4.0,
+      "tint": "#ffffff",
+      "smoothness": 0.15,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 4,
+      "note": "Parking lots, depot yard"
+    },
+    {
+      "id": "M_Sidewalk_Concrete",
+      "folders": [
+        "concrete_pavement",
+        "Concrete047A"
+      ],
+      "flat": false,
+      "tileM": 3.0,
+      "tint": "#ffffff",
+      "smoothness": 0.15,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 2048,
+      "aniso": 4,
+      "note": "Ground. Avg #b8b3a8"
+    },
+    {
+      "id": "M_Sidewalk_Pavers",
+      "folders": [
+        "concrete_pavers",
+        "PavingStones130"
+      ],
+      "flat": false,
+      "tileM": 2.5,
+      "tint": "#ffffff",
+      "smoothness": 0.15,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 4,
+      "note": "Plaza, fountain, pier entry"
+    },
+    {
+      "id": "M_Curb",
+      "folders": [
+        "Concrete034",
+        "concrete_wall_004"
+      ],
+      "flat": false,
+      "tileM": 1.5,
+      "tint": "#ffffff",
+      "smoothness": 0.15,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 2,
+      "note": "Red curb: slot tint #9e3a33"
+    },
+    {
+      "id": "M_Stucco_Paint",
+      "folders": [
+        "Plaster001",
+        "painted_plaster_wall"
+      ],
+      "flat": false,
+      "tileM": 2.5,
+      "tint": "",
+      "smoothness": 0.15,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 2,
+      "note": "Main wall. Greyscale-ish base x per-building tint (slot tint, bible 2.1)"
+    },
+    {
+      "id": "M_Stucco_Weathered",
+      "folders": [
+        "PaintedPlaster017",
+        "plastered_wall_02"
+      ],
+      "flat": false,
+      "tileM": 2.5,
+      "tint": "",
+      "smoothness": 0.12,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 2,
+      "note": "Back walls, alleys, v1 plinths. Slot tint"
+    },
+    {
+      "id": "M_Brick_Red",
+      "folders": [
+        "Bricks059",
+        "brick_wall_02"
+      ],
+      "flat": false,
+      "tileM": 2.0,
+      "tint": "#ffffff",
+      "smoothness": 0.15,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 2,
+      "note": "No tint"
+    },
+    {
+      "id": "M_Brick_Beige",
+      "folders": [
+        "Bricks075A",
+        "factory_brick"
+      ],
+      "flat": false,
+      "tileM": 2.0,
+      "tint": "#ffffff",
+      "smoothness": 0.15,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 2,
+      "note": ""
+    },
+    {
+      "id": "M_WoodSiding_Paint",
+      "folders": [
+        "WoodSiding009",
+        "blue_painted_planks"
+      ],
+      "flat": false,
+      "tileM": 2.0,
+      "tint": "",
+      "smoothness": 0.25,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 2,
+      "note": "Tint to the wall colour"
+    },
+    {
+      "id": "M_Wood_Boardwalk",
+      "folders": [
+        "brown_planks_05",
+        "Planks037A"
+      ],
+      "flat": false,
+      "tileM": 2.5,
+      "tint": "#ffffff",
+      "smoothness": 0.2,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 2048,
+      "aniso": 4,
+      "note": ""
+    },
+    {
+      "id": "M_Wood_Door",
+      "folders": [
+        "Wood080",
+        "dark_planks"
+      ],
+      "flat": false,
+      "tileM": 1.5,
+      "tint": "#ffffff",
+      "smoothness": 0.2,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 512,
+      "aniso": 2,
+      "note": ""
+    },
+    {
+      "id": "M_Trim_PaintedWood",
+      "folders": [],
+      "flat": true,
+      "tileM": 1.0,
+      "tint": "",
+      "smoothness": 0.3,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 2,
+      "note": "Flat URP Lit in the slot tint (bible 9.2); detail normal later"
+    },
+    {
+      "id": "M_Metal_Painted",
+      "folders": [
+        "PaintedMetal009",
+        "painted_metal_shutter"
+      ],
+      "flat": false,
+      "tileM": 1.5,
+      "tint": "",
+      "smoothness": 0.45,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 2,
+      "note": "Painted metal is not metallic. Slot tint, else the v1 colour"
+    },
+    {
+      "id": "M_Metal_Corrugated",
+      "folders": [
+        "CorrugatedSteel007A",
+        "corrugated_iron_02"
+      ],
+      "flat": false,
+      "tileM": 2.0,
+      "tint": "",
+      "smoothness": 0.4,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 2,
+      "note": ""
+    },
+    {
+      "id": "M_Roof_Flat",
+      "folders": [
+        "Concrete042A",
+        "concrete_floor_painted"
+      ],
+      "flat": false,
+      "tileM": 3.0,
+      "tint": "#ffffff",
+      "smoothness": 0.1,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 2,
+      "note": ""
+    },
+    {
+      "id": "M_Roof_ClayTile",
+      "folders": [
+        "RoofingTiles013A",
+        "clay_roof_tiles_02"
+      ],
+      "flat": false,
+      "tileM": 2.0,
+      "tint": "#ffffff",
+      "smoothness": 0.2,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 2,
+      "note": ""
+    },
+    {
+      "id": "M_Glass_Window",
+      "folders": [],
+      "flat": true,
+      "tileM": 1.0,
+      "tint": "#2b3640",
+      "smoothness": 0.92,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 2,
+      "note": "Flat, opaque (bible 3.4)"
+    },
+    {
+      "id": "M_Glass_Storefront",
+      "folders": [],
+      "flat": true,
+      "tileM": 1.0,
+      "tint": "#2b3640",
+      "smoothness": 0.92,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 2,
+      "note": ""
+    },
+    {
+      "id": "M_Sand_Beach",
+      "folders": [
+        "coast_sand_01",
+        "Ground054"
+      ],
+      "flat": false,
+      "tileM": 4.0,
+      "tint": "#ffffff",
+      "smoothness": 0.1,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 2048,
+      "aniso": 4,
+      "note": "Avg #d9c49a"
+    },
+    {
+      "id": "M_Grass_Dry",
+      "folders": [
+        "Grass004",
+        "Grass001"
+      ],
+      "flat": false,
+      "tileM": 3.0,
+      "tint": "#7f9450",
+      "smoothness": 0.1,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 4,
+      "note": ""
+    },
+    {
+      "id": "M_Tile_Interior",
+      "folders": [
+        "checkered_pavement_tiles",
+        "Tiles107"
+      ],
+      "flat": false,
+      "tileM": 2.0,
+      "tint": "#ffffff",
+      "smoothness": 0.4,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 2,
+      "note": ""
+    },
+    {
+      "id": "M_Carpet",
+      "folders": [
+        "Carpet016"
+      ],
+      "flat": false,
+      "tileM": 1.5,
+      "tint": "#ffffff",
+      "smoothness": 0.05,
+      "smoothnessScale": 1.0,
+      "metallic": 0.0,
+      "normalScale": 1.0,
+      "occlusion": 1.0,
+      "maxSize": 1024,
+      "aniso": 2,
+      "note": ""
+    }
+  ],
+  "commonSlots": [
+    {
+      "slot": "glass",
+      "part": "",
+      "v1": "9fd4ff",
+      "surface": "M_Glass_Window",
+      "tint": ""
+    },
+    {
+      "slot": "wood",
+      "part": "",
+      "v1": "6b4a33",
+      "surface": "M_Wood_Door",
+      "tint": ""
+    },
+    {
+      "slot": "white",
+      "part": "",
+      "v1": "ffffff",
+      "surface": "M_Metal_Painted",
+      "tint": "#e8e6e0"
+    },
+    {
+      "slot": "grey",
+      "part": "",
+      "v1": "c9ccd6",
+      "surface": "M_Metal_Painted",
+      "tint": ""
+    }
+  ],
+  "models": [
+    {
+      "model": "Bld_motel",
+      "gate": "M_Stucco_Paint",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "ffb3a7",
+          "surface": "M_Stucco_Paint",
+          "tint": "#e8b4a6"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "d78b7f",
+          "surface": "M_Brick_Red",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "e2574c",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#b5554a"
+        }
+      ]
+    },
+    {
+      "model": "Bld_diner",
+      "gate": "M_Stucco_Paint",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "fff0a8",
+          "surface": "M_Stucco_Paint",
+          "tint": "#ecdca0"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "d7c880",
+          "surface": "M_Brick_Beige",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "e9a23b",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#c08a3a"
+        }
+      ]
+    },
+    {
+      "model": "Bld_apts",
+      "gate": "M_Stucco_Paint",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "b9eedb",
+          "surface": "M_Stucco_Paint",
+          "tint": "#b4d8c8"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "91c6b3",
+          "surface": "M_Stucco_Weathered",
+          "tint": "#8cb0a0"
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "3fae8c",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#3f8a72"
+        }
+      ]
+    },
+    {
+      "model": "Bld_garage",
+      "gate": "M_Brick_Red",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "d4cfc8",
+          "surface": "M_Brick_Red",
+          "tint": ""
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "aca7a0",
+          "surface": "M_Curb",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "8a8279",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#77706a"
+        }
+      ]
+    },
+    {
+      "model": "Bld_laundro",
+      "gate": "M_Stucco_Paint",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "cfe0ff",
+          "surface": "M_Stucco_Paint",
+          "tint": "#bccbe0"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "a7b8d7",
+          "surface": "M_Brick_Beige",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "5b7fe0",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#4f68ad"
+        }
+      ]
+    },
+    {
+      "model": "Bld_police",
+      "gate": "M_Stucco_Paint",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "e3e8f2",
+          "surface": "M_Stucco_Paint",
+          "tint": "#d9dde6"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "bbc0ca",
+          "surface": "M_Stucco_Weathered",
+          "tint": "#b1b5be"
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "2d3e6b",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#2d3e6b"
+        }
+      ]
+    },
+    {
+      "model": "Bld_apts2",
+      "gate": "M_Stucco_Paint",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "ffd0e6",
+          "surface": "M_Stucco_Paint",
+          "tint": "#e6bfd0"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "d7a8be",
+          "surface": "M_Stucco_Weathered",
+          "tint": "#be97a8"
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "d0609a",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#a65580"
+        }
+      ]
+    },
+    {
+      "model": "Bld_arcade",
+      "gate": "M_Stucco_Paint",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "ddc6ff",
+          "surface": "M_Stucco_Paint",
+          "tint": "#c9bde0"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "b59ed7",
+          "surface": "M_Stucco_Weathered",
+          "tint": "#a195b8"
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "7a4fd6",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#5e449e"
+        }
+      ]
+    },
+    {
+      "model": "Bld_shops",
+      "gate": "M_Stucco_Paint",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "fff3d1",
+          "surface": "M_Stucco_Paint",
+          "tint": "#eee2c4"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "d7cba9",
+          "surface": "M_Brick_Beige",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "d1a640",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#a8873e"
+        }
+      ]
+    },
+    {
+      "model": "Bld_church",
+      "gate": "M_Stucco_Paint",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "f7f1e6",
+          "surface": "M_Stucco_Paint",
+          "tint": "#ebe4d6"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "cfc9be",
+          "surface": "M_Stucco_Weathered",
+          "tint": "#c3bcae"
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "a8764e",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#8a6446"
+        }
+      ]
+    },
+    {
+      "model": "Bld_depot",
+      "gate": "M_Metal_Corrugated",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "eaf7ff",
+          "surface": "M_Metal_Corrugated",
+          "tint": "#d6e3ea"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "c2cfd7",
+          "surface": "M_Brick_Red",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "2f7fe0",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#2f6db8"
+        }
+      ]
+    }
+  ]
+}
