@@ -42,3 +42,4 @@ __pycache__/
 /Assets/SNOW/ThirdParty/Mixamo.meta
 /Library.*-old/
 *.slnx
+/tests/.run.lock/

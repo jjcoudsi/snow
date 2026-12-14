@@ -78,3 +78,10 @@ No code change: none of the tests has a defect, and I was told not to skip or di
 Note the test name from the `Failed <TestName>` line in the console, or from the TRX once item 1 lands, and check whether any agent was editing a file under `Assets/SNOW/` or rebuilding `tests/` at that moment. If the same test fails with nothing being edited, rerun it alone 50 times:
 
 `dotnet test tests/Snow.Sim.Tests -c Release --no-build --filter "FullyQualifiedName~<Name>"`
+
+## Follow-ups applied (wave 5, devops; lead-approved gate change)
+
+1. **TRX per run.** `tests/run.sh` and `tests/run.cmd` pass `--logger trx` with `--results-directory tests/TestResults/` (already git-ignored). The TRX is deleted when the run passes. On a failure it is kept, the failing test names are printed (`RUN: failing tests:`) and its path is printed. Verified on a passing run (no TRX left behind); the failure branch was checked only by exercising the name-extraction pipeline on a synthetic TRX.
+2. **Gate lock.** Both scripts take a `mkdir` lock at `tests/.run.lock` (added to `.gitignore`). The lock holds an `info` file with pid and start time. A second run prints who holds it and waits up to `SNOW_LOCK_WAIT_SEC` (default 600 s), then fails with `RUN: FAIL (step: lock)` and leaves the holder's lock alone. A lock older than `SNOW_LOCK_STALE_SEC` (default 1800 s) is removed as stale. `run.sh` releases the lock in an EXIT trap (also on INT/TERM). `run.cmd` has the same 600 s / 30 min limits and releases on pass or fail; it could not be run here (Linux), so it is untested. If a `run.cmd` is killed with Ctrl+C, the lock stays until it goes stale, or delete `tests\.run.lock`.
+   Verified: with one run in progress, a second `SNOW_LOCK_WAIT_SEC=10 tests/run.sh` waited, then refused with exit 1, and the first run finished with `RUN: PASS` (1696 pass / 6 skipped).
+3. **Loud data reads.** `TuningTests.ReadData` now throws `InvalidDataException` naming the file when a data file is empty/whitespace, or does not parse as JSON (truncated). A missing file still returns null as before. `DataIntegrity` also reads `strings/en.json` through it. No test was weakened or skipped.

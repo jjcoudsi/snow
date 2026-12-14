@@ -19,7 +19,15 @@ namespace Snow.Sim.Tests.Core
     internal static string ReadData(string name)
     {
       string path = Path.Combine(DataDir(), name + ".json");
-      return File.Exists(path) ? File.ReadAllText(path) : null;
+      if (!File.Exists(path)) return null;
+      string text = File.ReadAllText(path);
+      // A file that is empty or cut off mid-write (another process saving it) must fail loudly here, by name,
+      // not be swallowed by DefsLoader's silent fall-back to code defaults.
+      if (string.IsNullOrWhiteSpace(text))
+        throw new InvalidDataException("Data file is empty (torn read or concurrent edit?): " + path);
+      if (!JsonReader.TryParse(text, out _, out string parseErr))
+        throw new InvalidDataException("Data file is truncated or malformed (torn read or concurrent edit?): " + path + ": " + parseErr);
+      return text;
     }
 
     const string Sample = @"{
@@ -109,7 +117,7 @@ namespace Snow.Sim.Tests.Core
         Assert.That(JsonReader.TryParse(text, out JsonNode root, out string err), Is.True, name + ": " + err);
         Assert.That(root.IsObject, Is.True, name);
       }
-      string strings = File.ReadAllText(Path.Combine(DataDir(), "strings", "en.json"));
+      string strings = ReadData("strings/en") ?? throw new InvalidDataException("strings/en.json not found in " + DataDir());
       Assert.That(JsonReader.TryParse(strings, out _, out string sErr), Is.True, "strings/en.json: " + sErr);
     }
 
