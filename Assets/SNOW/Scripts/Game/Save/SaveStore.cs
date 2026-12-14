@@ -31,25 +31,35 @@ namespace Snow.Game.Save
       path = null;
       string name = SaveSlots.FileName(slotId);
       if (name == null) { error = "unknown slot"; return false; }
-      return TryUnder(dataRoot, Path.Combine(SaveSlots.Folder, name), out path, out error);
+      // '/' on every platform: TryUnder refuses backslash (see there); Windows GetFullPath turns '/' into backslash.
+      return TryUnder(dataRoot, SaveSlots.Folder + "/" + name, out path, out error);
     }
 
     /// <summary>dataRoot/settings.json.</summary>
     public static bool TrySettingsPath(string dataRoot, out string path, out string error) =>
       TryUnder(dataRoot, SaveSlots.SettingsFile, out path, out error);
 
-    /// <summary>Resolves relative under an absolute root and refuses anything that lands outside it.</summary>
+    // Windows compares paths case-insensitively; macOS/Linux compare exactly, so "/data/Snow" never admits "/data/snow".
+    static readonly StringComparison PathCompare =
+      Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    /// <summary>Resolves relative under an absolute root and refuses anything that lands outside it.
+    /// The relative part may only use '/' as separator: backslash and ':' are refused on every platform. On Windows
+    /// they mean separator / drive / alternate data stream; on macOS/Linux they are legal file-name characters,
+    /// so "..\\x" would silently become a file literally named "..\\x". One rule everywhere keeps the save layout
+    /// identical across platforms and never lets Windows-style escapes through anywhere.</summary>
     public static bool TryUnder(string dataRoot, string relative, out string path, out string error)
     {
       path = null; error = null;
       try
       {
+        if (relative != null && (relative.IndexOf('\\') >= 0 || relative.IndexOf(':') >= 0)) { error = "'\\' or ':' in relative path"; return false; }
         // IsPathFullyQualified, not IsPathRooted: "C:" and "\dir" are rooted but resolve against the working directory (M1-15 S4-d)
         if (string.IsNullOrEmpty(dataRoot) || !Path.IsPathFullyQualified(dataRoot)) { error = "data root must be absolute"; return false; }
         if (string.IsNullOrEmpty(relative) || Path.IsPathRooted(relative)) { error = "relative path required"; return false; }
         string root = Path.GetFullPath(dataRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
         string full = Path.GetFullPath(Path.Combine(root, relative));
-        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) { error = "path escapes the data root"; return false; }
+        if (!full.StartsWith(root, PathCompare)) { error = "path escapes the data root"; return false; }
         path = full;
         return true;
       }
@@ -102,7 +112,14 @@ namespace Snow.Game.Save
           fs.Write(bytes, 0, bytes.Length);
           fs.Flush(true);
         }
-        if (File.Exists(path)) File.Replace(tmp, path, BakPath(path), true);
+        if (File.Exists(path))
+        {
+          // Windows' File.Replace refuses a read-only or locked main file; a POSIX rename ignores both. Probe
+          // for write access with an exclusive open first (.NET backs FileShare.None with flock on Unix), so a
+          // read-only save or one held by another game instance is kept on every platform.
+          using (new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None)) { }
+          File.Replace(tmp, path, BakPath(path), true);
+        }
         else File.Move(tmp, path);
         return true;
       }

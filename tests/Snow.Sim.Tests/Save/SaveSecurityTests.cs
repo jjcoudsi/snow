@@ -204,6 +204,8 @@ namespace Snow.Sim.Tests.Save
     [TestCase("/x")]
     [TestCase("\\x")]
     [TestCase("\\\\server\\share\\x")]
+    [TestCase("settings.json:stream")]
+    [TestCase("saves\\slot1.json")]
     [TestCase("")]
     [TestCase(null)]
     public void TryUnderRefusesEscapes(string relative)
@@ -229,6 +231,17 @@ namespace Snow.Sim.Tests.Save
       string root = Path.Combine(Path.GetTempPath(), "snowdata");
       Assert.That(SaveStore.TryUnder(root, "..\\snowdata2\\x", out _, out _), Is.False);
       Assert.That(SaveStore.TryUnder(root, "../snowdata2/x", out _, out _), Is.False);
+    }
+
+    [Test]
+    public void ACaseVariantSiblingIsRefusedOnCaseSensitivePlatforms()
+    {
+      // On Windows paths compare case-insensitively (same folder); elsewhere "SnowCase" and "snowcase" may be two folders.
+      if (Path.DirectorySeparatorChar == '\\') Assert.Ignore("Windows: case variants are the same folder");
+      string root = Path.Combine(Path.GetTempPath(), "SnowCase");
+      Assert.That(SaveStore.TryUnder(root, "../snowcase/x", out _, out _), Is.False);
+      Assert.That(SaveStore.TryUnder(root, "saves/x", out string p, out _), Is.True);
+      Assert.That(p, Does.StartWith(root));
     }
 
     // ---- oversized and deeply nested JSON --------------------------------------------------------
