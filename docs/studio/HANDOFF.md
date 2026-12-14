@@ -43,6 +43,8 @@ Also done in the cloud (wave 5b):
 - `SNOW/Triplanar Lit` has an `_OBJECTSPACE` toggle (object-space projection for moving parts); slots can set `"objectSpace": true`. The motel door uses it. **Not compiled yet**: check the shader on the Mac (Metal) and the PC (D3D11). The first bake will touch the `.mat` files (new property).
 - Test gate: `tests/run.sh`/`run.cmd` take a `tests/.run.lock` lock (a second run waits up to 600 s), keep a TRX in `tests/TestResults/` only on failure and print failing names; empty or truncated data files now fail with the file name. `run.cmd` is untested on Windows.
 
+- M2 entry cleanup (TD C3/C5): `LiteralRatchet` 42 -> 0, `loc-baseline.txt` 173 -> 7 (left: MoodDirector 4, TownNavMesh 2, EventDefs 1), building sign text now comes from en.json `sign.*`, Sfx.cs CS0618 switched to the no-argument `FindObjectsByType`. C3 code work was already done; IMGUI HUD removal still waits on J2. **Run `tests/shadow-compile.sh` on the Mac first**: this wave touched UI views, Town.cs and Sfx.cs without a Unity compile.
+
 Open items (no Unity needed):
 - Decide: Unity Mesh LOD (bible) vs Blender-made LODs (npc-budget.md) for Mixamo bodies.
 - Lefty's wardrobe/crate doors could use `objectSpace` if they move.
