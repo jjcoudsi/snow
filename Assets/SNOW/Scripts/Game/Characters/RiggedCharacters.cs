@@ -123,10 +123,47 @@ namespace Snow
       {
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         var smr = r as SkinnedMeshRenderer;
-        if (smr != null) smr.updateWhenOffscreen = false;
+        if (smr != null)
+        {
+          smr.updateWhenOffscreen = false;
+          // No TAA or motion blur in the URP setup (MoodDirector: AA None; MoodProfiles: no MotionBlur), so nothing
+          // reads skinned motion vectors. Off = no previous-frame skinned vertex buffer per character.
+          // Turn back on if TAA, STP or motion blur is ever added (docs/studio/wave5/npc-budget.md section 4).
+          smr.skinnedMotionVectors = false;
+        }
         if (tint != null) Tint(r, tint);
       }
       AddLods(inst, renderers);
+      ApplyLodCosts(inst);
+    }
+
+    static readonly HashSet<Renderer> SeenLod = new HashSet<Renderer>();
+
+    /// <summary>Per-LOD cost rules for a model that ships its own LODGroup (docs/studio/wave5/npc-budget.md, ART_BIBLE_C 5.2):
+    /// skinned renderers first used at LOD1 or later skin with 2 bones per vertex, and renderers first used at LOD2 or later
+    /// cast no shadows. A renderer shared with a closer LOD keeps the closer LOD's settings. No-op for the cull-only
+    /// LODGroup that AddLods adds (one level). Spawn time only.</summary>
+    static void ApplyLodCosts(GameObject inst)
+    {
+      var g = inst.GetComponentInChildren<LODGroup>(true);
+      if (g == null) return;
+      var lods = g.GetLODs();
+      if (lods.Length < 2) return;
+      SeenLod.Clear();
+      for (int i = 0; i < lods.Length; i++)
+      {
+        var rs = lods[i].renderers;
+        if (rs == null) continue;
+        for (int j = 0; j < rs.Length; j++)
+        {
+          var r = rs[j];
+          if (r == null || !SeenLod.Add(r) || i == 0) continue;
+          var smr = r as SkinnedMeshRenderer;
+          if (smr != null) smr.quality = SkinQuality.Bone2;
+          if (i >= 2) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+      }
+      SeenLod.Clear();
     }
 
     /// <summary>Colour-swap hook (cops vs civilians vs cast): every material whose name contains a tint key
