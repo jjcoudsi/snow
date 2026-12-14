@@ -74,6 +74,21 @@ No editor needed for either check (both need the .NET SDK):
   `Library\ScriptAssemblies`, which Unity fills the first time it opens the project. Set
   `UNITY_EDITOR_DIR` to use another Unity install.
 
+### Running the gates on macOS
+
+`tests/run.sh` and `tests/shadow-compile.sh` do the same steps and print the same PASS/FAIL lines
+as the `.cmd` files.
+
+- `run.sh` sets `DOTNET_ROLL_FORWARD=Major`, so the net8.0 projects run on a newer SDK
+  (e.g. only .NET 10 installed). Set the variable yourself to override.
+- `shadow-compile.sh` reads the Unity version from `ProjectSettings/ProjectVersion.txt` and looks
+  for it under `/Applications/Unity/Hub/Editor/<version>/Unity.app/Contents`. If that version is
+  missing it falls back to the newest installed 6000.x with a `WARN` (results may differ from the
+  project version); if none is installed it fails. `UNITY_EDITOR_DIR` (pointing at
+  `Unity.app/Contents`) overrides the search.
+- The asmdef parity step needs PowerShell 7 (`brew install --cask powershell`); without `pwsh` it
+  is skipped with a `WARN` and the PASS line lists it as skipped.
+
 ## Where things are
 
 | Path | What |

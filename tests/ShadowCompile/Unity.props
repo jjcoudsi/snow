@@ -11,7 +11,10 @@
     <UnityEditorDir Condition="'$(UnityEditorDir)' == '' and '$(UNITY_EDITOR_DIR)' != ''">$(UNITY_EDITOR_DIR)</UnityEditorDir>
     <UnityEditorDir Condition="'$(UnityEditorDir)' == ''">C:/Program Files/Unity/Hub/Editor/6000.6.12f1/Editor</UnityEditorDir>
     <UnityEditorDir>$([MSBuild]::EnsureTrailingSlash('$(UnityEditorDir)').Replace('\','/'))</UnityEditorDir>
-    <UnityData>$(UnityEditorDir)Data/</UnityData>
+    <!-- Windows/Linux keep scripting data in <Editor>/Data/; macOS in Unity.app/Contents/Resources/Scripting/
+         (point UNITY_EDITOR_DIR at Unity.app/Contents; tests/shadow-compile.sh does this for you). -->
+    <UnityData Condition="Exists('$(UnityEditorDir)Resources/Scripting/Managed/UnityEngine')">$(UnityEditorDir)Resources/Scripting/</UnityData>
+    <UnityData Condition="'$(UnityData)' == ''">$(UnityEditorDir)Data/</UnityData>
     <UnityManaged>$(UnityData)Managed/</UnityManaged>
     <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../').Replace('\','/'))</RepoRoot>
     <ScriptsDir>$(RepoRoot)Assets/SNOW/Scripts/</ScriptsDir>
@@ -85,7 +88,7 @@
 
   <Target Name="ShadowCheckUnity" BeforeTargets="ResolveAssemblyReferences;CoreCompile">
     <Error Condition="!Exists('$(UnityManaged)UnityEngine/UnityEngine.CoreModule.dll')"
-           Text="Unity not found at $(UnityEditorDir). Set UNITY_EDITOR_DIR to the folder that contains Data/Managed." />
+           Text="Unity not found at $(UnityEditorDir). Set UNITY_EDITOR_DIR to the folder that contains Data/Managed (macOS: Unity.app/Contents)." />
     <Error Condition="!Exists('$(ScriptAssembliesDir)Unity.InputSystem.dll')"
            Text="$(ScriptAssembliesDir) has no package DLLs. Open the project in Unity once so it builds Library/ScriptAssemblies." />
   </Target>
