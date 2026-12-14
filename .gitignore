@@ -40,3 +40,5 @@ __pycache__/
 # Mixamo raw files must not be redistributed (repo is public): keep them local
 /Assets/SNOW/ThirdParty/Mixamo/
 /Assets/SNOW/ThirdParty/Mixamo.meta
+/Library.*-old/
+*.slnx
