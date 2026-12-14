@@ -595,8 +595,8 @@
         },
         {
           "slot": "rolldoor",
-          "part": "",
-          "v1": "c9ccd6",
+          "part": "RollDoor",
+          "v1": "",
           "surface": "M_Metal_Corrugated",
           "tint": ""
         }
@@ -825,6 +825,13 @@
           "tint": ""
         },
         {
+          "slot": "rolldoor",
+          "part": "RollDoor",
+          "v1": "",
+          "surface": "M_Metal_Corrugated",
+          "tint": ""
+        },
+        {
           "slot": "wall",
           "part": "",
           "v1": "eaf7ff",
@@ -855,8 +862,9 @@
           "slot": "door",
           "part": "Door",
           "v1": "",
-          "surface": "",
-          "tint": ""
+          "surface": "M_Wood_Door",
+          "tint": "",
+          "objectSpace": true
         },
         {
           "slot": "wall",

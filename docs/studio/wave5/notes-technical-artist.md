@@ -45,3 +45,26 @@ New convention: a slot with an empty `surface` keeps the v1 material (added to `
 
 Draw calls: unchanged (one material per existing submesh). New tinted instances: about 6, all SNOW/Triplanar Lit or
 URP Lit, so SRP Batcher compatible.
+
+## buildings.py: church `Roof`, garage/depot `RollDoor` parts (2026-12-14)
+
+**Status:** applied, FBXs rebuilt (bpy 5.0.1 on Python 3.11 venv), not committed. Closes the first two "Known gaps" above.
+
+- `Tools/Blender/buildings.py`: `bx`/`cy` take `into=` ("Roof" / "RollDoor"); those pieces are joined into their own
+  child instead of `Body`. Church `Roof` = roof rim slab (`trim`), roof deck (`plinth`), spire (`trim`); tower cornice,
+  bell-tower walls and louvres stay in `Body`. Garage (2 doors) and depot (1 door) `RollDoor` = the `grey` slab + the
+  four `plinth` slats; the `trim` jambs and header stay in `Body`. `lod1()` adds `Roof_LOD1` / `RollDoor_LOD1`, which
+  `TownMaterials.Match` (ordinal `StartsWith` on the renderer name) and `SnowArt.BuildLods` (`_LOD1` suffix) both pick up.
+  Body is now decimated to `TRI_BUDGET - <extra part tris>`, so the whole building stays under the bible 6 cap.
+- Rebuilt with `SNOW_ONLY=Bld_church,Bld_garage,Bld_depot` (other buildings not re-exported). Export check:
+  church LOD0 19,332 / 20,000, LOD1 5,798 / 6,000 (tightest; 7 mats); garage 13,912 / 4,172 (8 mats);
+  depot 17,728 / 5,318 (7 mats). The script rewrote the three `.fbx.meta` files; they were restored with git checkout.
+- `town_materials.json`: garage `rolldoor` slot is now `part: "RollDoor"` (the `v1: c9ccd6` hex slot is gone, so AC boxes,
+  vent stack, downpipe and door knob fall back to common `grey` -> `M_Metal_Painted` again); depot gets the same
+  `RollDoor` slot. Tint empty = v1 colour, so slab keeps `#c9ccd6` and slats `#aca7a0` / `#c2cfd7` on the corrugated texture.
+  Church `Roof` -> `M_Roof_ClayTile` unchanged and now live once `M_Stucco_Paint` is baked.
+- Draw calls: +1 renderer per church, garage and depot (2 materials each on RollDoor, 2 on Roof): about +6 submeshes
+  across the town at LOD0. All static, so `BatchStatic` combines them like Body.
+- Roller doors and the church roof are static, so world-space triplanar is fine on them.
+- Mac check: church roof, garage/depot doors read right with textures baked; retained screenshot in `production/qa/evidence/`.
+  `tests/run.sh` not run: no plain-C# test reads these files.

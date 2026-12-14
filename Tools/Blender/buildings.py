@@ -1,6 +1,8 @@
 # SNOW town buildings: one FBX per Town.cs BuildingDef (Bld_<id>), facing -Y, origin at ground centre.
 # Footprint matches Town.MakeBuilding: w = 27.6 m, depth = 18.6 m, height = def.h (colliders still fit).
 # Each FBX: root empty Bld_<id> > Body (+Body_LOD1), SignBoard (+SignBoard_LOD1, game writes text on it), Door empty.
+# Church also has Roof (+Roof_LOD1: rim slab, deck, spire); garage/depot have RollDoor (+RollDoor_LOD1: slab + slats),
+# so Resources/Data/town_materials.json can map them by part name (TownMaterials.For: renderer name prefix).
 # Run: python3 buildings.py   (SNOW_RENDER=1 also renders previews to previews/bld_*.png)
 import sys, os, math, random, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -39,13 +41,14 @@ def build(d, off=(0, 0)):
          "glass": mat("#9fd4ff", smooth=0.9), "wood": mat("#6b4a33", smooth=0.3), "white": mat("#ffffff", smooth=0.4),
          "grey": mat("#c9ccd6", metal=0.4, smooth=0.45)}
     P = []
+    PARTS = {"Roof": [], "RollDoor": []}   # pieces that ship as their own child (material mapping by part name)
 
-    def bx(size, loc, m, bevel=None, segs=3, rot=(0, 0, 0), taper=None):
+    def bx(size, loc, m, bevel=None, segs=3, rot=(0, 0, 0), taper=None, into=None):
         if bevel is None: bevel = max(0.05, min(0.6, min(size) * 0.3))
-        o = box("p", size, loc, M[m], bevel=bevel, segs=segs, rot=rot, taper=taper); P.append(o); return o
+        o = box("p", size, loc, M[m], bevel=bevel, segs=segs, rot=rot, taper=taper); (PARTS[into] if into else P).append(o); return o
 
-    def cy(r, hh, loc, m, axis="Z", r2=None, verts=24, bevel=0.05):
-        o = cyl("p", r, hh, loc, M[m], axis=axis, verts=verts, bevel=bevel, r2=r2); P.append(o); return o
+    def cy(r, hh, loc, m, axis="Z", r2=None, verts=24, bevel=0.05, into=None):
+        o = cyl("p", r, hh, loc, M[m], axis=axis, verts=verts, bevel=bevel, r2=r2); (PARTS[into] if into else P).append(o); return o
 
     def sp(r, loc, m, scale=(1, 1, 1), segs=None, rings=None):
         o = sphere("p", r, loc, M[m], scale=scale, segs=segs, rings=rings); P.append(o); return o
@@ -65,8 +68,9 @@ def build(d, off=(0, 0)):
     big = 1.2 if bid == "diner" else 0.6
     bx((W, D, h), (0, 0, h / 2), "wall", bevel=big, segs=4, taper=(TX, TY))
     bx((W + 0.3, D + 0.3, 0.9), (0, 0, 0.45), "plinth", bevel=0.3)
-    bx((W * TX + 0.6, D * TY + 0.6, 0.6), (0, 0, h + 0.15), "trim", bevel=0.28, rot=(0, 0, 0.35))
-    bx((W * TX - 1, D * TY - 1, 0.3), (0, 0, h + 0.4), "plinth", bevel=0.14)
+    roof = "Roof" if bid == "church" else None    # church: clay-tile roof (bible 9.4) needs its own renderer
+    bx((W * TX + 0.6, D * TY + 0.6, 0.6), (0, 0, h + 0.15), "trim", bevel=0.28, rot=(0, 0, 0.35), into=roof)
+    bx((W * TX - 1, D * TY - 1, 0.3), (0, 0, h + 0.4), "plinth", bevel=0.14, into=roof)
     # roof clutter: AC box + fan, vent stack, water tower (h >= 9) or dome
     bx((2.6, 2.0, 1.4), (-W / 4, 1.5, h + 1.15), "grey", bevel=0.35, rot=(0, 0, 4))
     cy(0.6, 0.3, (-W / 4, 1.5, h + 1.9), "plinth", bevel=0.1)
@@ -130,8 +134,8 @@ def build(d, off=(0, 0)):
         empty("Door", (c, fy(1.75) - 0.17, z0 + 1.35))
 
     def rolldoor(c, wd, hg):
-        bx((wd, 0.3, hg), (c, fy(hg / 2), 0.15 + hg / 2), "grey", bevel=0.08)
-        for k in range(4): bx((wd - 0.3, 0.2, 0.22), (c, fy(1) - 0.2, 0.9 + k * (hg - 1.0) / 3.5), "plinth", bevel=0.08, segs=2)
+        bx((wd, 0.3, hg), (c, fy(hg / 2), 0.15 + hg / 2), "grey", bevel=0.08, into="RollDoor")
+        for k in range(4): bx((wd - 0.3, 0.2, 0.22), (c, fy(1) - 0.2, 0.9 + k * (hg - 1.0) / 3.5), "plinth", bevel=0.08, segs=2, into="RollDoor")
         for s in (-1, 1): bx((0.4, 0.55, hg + 0.4), (c + s * (wd / 2 + 0.15), fy(2) - 0.05, 0.2 + hg / 2), "trim", bevel=0.14)
         bx((wd + 1.1, 0.7, 0.55), (c, fy(hg) - 0.1, hg + 0.35), "trim", bevel=0.18)
 
@@ -238,7 +242,7 @@ def build(d, off=(0, 0)):
         bx((4.0, 4.0, 2.6), (0, 1.0, h + 1.6), "wall", bevel=0.4)
         bx((4.5, 4.5, 0.4), (0, 1.0, h + 2.9), "trim", bevel=0.18)
         for f in (-1, 1): bx((1.4, 4.1, 1.6), (0, 1.0, h + 1.8), "wood", bevel=0.2) if f > 0 else None
-        cyl_o = cy(2.9, 2.0, (0, 1.0, h + 4.1), "trim", r2=0.12, verts=4, bevel=0.15); cyl_o.rotation_euler.z = math.radians(45)
+        cyl_o = cy(2.9, 2.0, (0, 1.0, h + 4.1), "trim", r2=0.12, verts=4, bevel=0.15, into="Roof"); cyl_o.rotation_euler.z = math.radians(45)
         cy(1.35, 0.45, (0, fy(5.4) - 0.05, 5.4), "trim", axis="X", bevel=0.15)
         cy(1.0, 0.5, (0, fy(5.4) - 0.1, 5.4), "glass", axis="X", bevel=0.08)
         bx((0.18, 0.3, 1.9), (0, fy(5.4) - 0.3, 5.4), "white", bevel=0.06, segs=2)
@@ -263,9 +267,11 @@ def build(d, off=(0, 0)):
         for o in (P[0], P[1]): cut_door(o, ROOM7_X, 1.6, 2.55, -D / 2 + 0.1)   # room floor sits on the 0.25 kerb: door 0.25..2.55
     root = empty("Bld_" + bid)
     body = join(P, "Body")
-    print("raw tris %s %d" % (bid, tris([body])))
-    if tris([body]) > TRI_BUDGET: budget(body, TRI_BUDGET)
-    for o in (body, sign): o.parent = root
+    extra = [join(PARTS[k], k) for k in ("Roof", "RollDoor") if PARTS[k]]
+    nx = tris(extra) if extra else 0
+    print("raw tris %s %d (+%d in %s)" % (bid, tris([body]), nx, ", ".join(o.name for o in extra) or "no extra parts"))
+    if tris([body]) > TRI_BUDGET - nx: budget(body, TRI_BUDGET - nx)
+    for o in [body, sign] + extra: o.parent = root
     for o in [x for x in bpy.data.objects if x.name.startswith("Door") and x.parent is None]: o.parent = root
     root.location = (off[0], off[1], 0)
     return root

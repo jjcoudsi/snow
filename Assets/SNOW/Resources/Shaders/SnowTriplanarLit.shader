@@ -10,6 +10,8 @@
 // properties in UnityPerMaterial, identical in every pass). World-space: only for things that never move.
 // Passes: ForwardLit, ShadowCaster, DepthOnly, DepthNormals (vertex normal; enough for SSAO). No Meta pass (no baking),
 // no DOTS instancing (GPU Resident Drawer is off in SnowURP), so half the variants of URP Lit.
+// _ObjectSpace (keyword _OBJECTSPACE): projects in object space (positionOS x object scale, so tileM stays in metres)
+// so the texture travels with moving parts (doors). Same shader/CBUFFER, so SRP Batcher still works.
 // Lives in Resources so player builds include it (same as SnowSignText). Materials: Editor/TownMaterialBaker.cs.
 Shader "SNOW/Triplanar Lit"
 {
@@ -26,6 +28,7 @@ Shader "SNOW/Triplanar Lit"
     _TileSize ("Tile Size (metres per repeat)", Float) = 2.5
     _BlendSharpness ("Blend Sharpness", Range(1, 16)) = 4
     [ToggleUI] _ReceiveShadows ("Receive Shadows", Float) = 1
+    [Toggle(_OBJECTSPACE)] _ObjectSpace ("Object-space projection (moving parts)", Float) = 0
   }
 
   SubShader
@@ -45,6 +48,7 @@ Shader "SNOW/Triplanar Lit"
       float _TileSize;
       half _BlendSharpness;
       half _ReceiveShadows;
+      half _ObjectSpace;
     CBUFFER_END
 
     TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
@@ -90,6 +94,7 @@ Shader "SNOW/Triplanar Lit"
 
       #pragma shader_feature_local_fragment _NORMALMAP
       #pragma shader_feature_local_fragment _MASKMAP
+      #pragma shader_feature_local _OBJECTSPACE
 
       // URP keywords (the subset the SNOW pipeline uses: forward, no lightmaps, no APV, no light layers)
       #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
@@ -118,6 +123,10 @@ Shader "SNOW/Triplanar Lit"
         float3 positionWS : TEXCOORD0;
         half3 normalWS : TEXCOORD1;
         half4 fogFactorAndVertexLight : TEXCOORD2; // x fog, yzw vertex lights
+        #if defined(_OBJECTSPACE)
+        float3 projPos : TEXCOORD3;  // positionOS x object scale (metres)
+        half3 normalOS : TEXCOORD4;
+        #endif
         UNITY_VERTEX_INPUT_INSTANCE_ID
         UNITY_VERTEX_OUTPUT_STEREO
       };
@@ -132,6 +141,14 @@ Shader "SNOW/Triplanar Lit"
         o.positionCS = vp.positionCS;
         o.positionWS = vp.positionWS;
         o.normalWS = (half3)TransformObjectToWorldNormal(input.normalOS);
+        #if defined(_OBJECTSPACE)
+          // object scale = length of the object-to-world basis columns
+          float3 oscale = float3(length(float3(unity_ObjectToWorld._m00, unity_ObjectToWorld._m10, unity_ObjectToWorld._m20)),
+                                 length(float3(unity_ObjectToWorld._m01, unity_ObjectToWorld._m11, unity_ObjectToWorld._m21)),
+                                 length(float3(unity_ObjectToWorld._m02, unity_ObjectToWorld._m12, unity_ObjectToWorld._m22)));
+          o.projPos = input.positionOS.xyz * oscale;
+          o.normalOS = (half3)input.normalOS;
+        #endif
         half3 vertexLight = VertexLighting(vp.positionWS, o.normalWS);
         o.fogFactorAndVertexLight = half4(ComputeFogFactor(vp.positionCS.z), vertexLight);
         return o;
@@ -143,7 +160,14 @@ Shader "SNOW/Triplanar Lit"
         UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
         half3 n = normalize(input.normalWS);
-        Tri t = MakeTri(input.positionWS, n);
+        #if defined(_OBJECTSPACE)
+          // project and blend in object space; n is the object-space normal during projection, converted back after
+          half3 nWorld = n;
+          n = normalize(input.normalOS);
+          Tri t = MakeTri(input.projPos, n);
+        #else
+          Tri t = MakeTri(input.positionWS, n);
+        #endif
 
         half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, t.uvX).rgb * t.w.x
                      + SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, t.uvY).rgb * t.w.y
@@ -171,6 +195,14 @@ Shader "SNOW/Triplanar Lit"
           tY = half3(tY.xy + n.xz, an.y * tY.z * t.axisSign.y);
           tZ = half3(tZ.xy + n.xy, an.z * tZ.z * t.axisSign.z);
           normalWS = normalize(tX.zyx * t.w.x + tY.xzy * t.w.y + tZ.xyz * t.w.z);
+        #endif
+
+        #if defined(_OBJECTSPACE)
+          #if defined(_NORMALMAP)
+            normalWS = normalize(TransformObjectToWorldNormal(normalWS));
+          #else
+            normalWS = nWorld;
+          #endif
         #endif
 
         InputData inputData = (InputData)0;

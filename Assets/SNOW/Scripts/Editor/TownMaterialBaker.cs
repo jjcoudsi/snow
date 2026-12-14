@@ -125,6 +125,8 @@ namespace Snow.EditorTools
       if (maps.normal != null) m.EnableKeyword("_NORMALMAP"); else m.DisableKeyword("_NORMALMAP");
       m.SetTexture("_MaskMap", maps.mask);
       if (maps.mask != null) m.EnableKeyword("_MASKMAP"); else m.DisableKeyword("_MASKMAP");
+      m.SetFloat("_ObjectSpace", 0f);   // world-space base; object-space variants are made at spawn by TownMaterials.Get
+      m.DisableKeyword("_OBJECTSPACE");
       m.enableInstancing = false;   // SRP Batcher does the batching
     }
 

@@ -36,6 +36,7 @@ namespace Snow
       public string v1;       // v1 material colour, the hex in SN_<hex>[_...]
       public string surface;
       public string tint;
+      public bool objectSpace; // project the texture in object space (moving parts: doors); default world space
     }
 
     [Serializable] public class Model
@@ -62,7 +63,7 @@ namespace Snow
     static readonly Dictionary<string, Surface> _surfaces = new Dictionary<string, Surface>();
     static readonly Dictionary<string, Model> _models = new Dictionary<string, Model>();
     static readonly Dictionary<string, Material> _baked = new Dictionary<string, Material>();   // surface id -> baked (or null)
-    static readonly Dictionary<string, Material> _tinted = new Dictionary<string, Material>();  // surface|tint -> instance
+    static readonly Dictionary<string, Material> _tinted = new Dictionary<string, Material>();  // surface|tint[|os] -> instance
 
     /// <summary>Forgets the data and every cached material (the baker calls it; also runs at play start, for
     /// Enter Play Mode without domain reload), so newly baked materials are picked up.</summary>
@@ -128,6 +129,13 @@ namespace Snow
     /// is unknown or not baked, so callers keep their own material. Cached per surface and tint (SRP Batcher friendly).</summary>
     public static Material Get(string surfaceId, string tint, string fallbackHex)
     {
+      return Get(surfaceId, tint, fallbackHex, false);
+    }
+
+    /// <summary>As Get, optionally with object-space projection (_OBJECTSPACE) so the texture moves with the part.
+    /// A separate cached material per surface + tint + objectSpace. Flat surfaces ignore objectSpace.</summary>
+    public static Material Get(string surfaceId, string tint, string fallbackHex, bool objectSpace)
+    {
       Load();
       Surface s;
       if (string.IsNullOrEmpty(surfaceId) || !_surfaces.TryGetValue(surfaceId, out s)) return null;
@@ -138,12 +146,17 @@ namespace Snow
       if (s.flat) return Shapes.Mat(hex, s.smoothness, s.metallic);
       var baseMat = Baked(surfaceId);
       if (baseMat == null) return null;
-      string key = surfaceId + "|" + hex.ToLowerInvariant();
+      string key = surfaceId + "|" + hex.ToLowerInvariant() + (objectSpace ? "|os" : "");
       Material m;
       if (!_tinted.TryGetValue(key, out m))
       {
         m = new Material(baseMat) { name = surfaceId + " " + hex };
         m.SetColor("_BaseColor", c);
+        if (objectSpace)
+        {
+          m.SetFloat("_ObjectSpace", 1f);
+          m.EnableKeyword("_OBJECTSPACE");
+        }
         _tinted[key] = m;
       }
       return m;
@@ -162,7 +175,7 @@ namespace Snow
       string hex = V1Hex(v1.name);
       if (hex == null) return null;
       var slot = Match(md.slots, part, hex) ?? Match(_doc.commonSlots, part, hex);
-      return slot != null ? Get(slot.surface, slot.tint, "#" + hex) : null;
+      return slot != null ? Get(slot.surface, slot.tint, "#" + hex, slot.objectSpace) : null;
     }
 
     static Slot Match(Slot[] slots, string part, string hex)
