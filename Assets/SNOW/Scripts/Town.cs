@@ -84,7 +84,7 @@ namespace Snow
       park = BlockRect(1, 1);
 
       // ground, sand and sea
-      var sand = Shapes.Box(root, new Vector3(600, 1, 600), "#f0d9a4", new Vector3(92, -0.5f, 60));
+      var sand = Ground(Shapes.Box(root, new Vector3(600, 1, 600), "#f0d9a4", new Vector3(92, -0.5f, 60)), "M_Sand_Beach", "#f0d9a4");
       sand.AddComponent<BoxCollider>();
       water = Shapes.Box(root, new Vector3(600, 0.2f, 300), "#3cc4d0", new Vector3(92, 0.05f, Shore + 150)).transform;
       water.GetComponent<MeshRenderer>().sharedMaterial = Shapes.Mat("#3cc4d0", 0.85f, 0.1f);
@@ -101,12 +101,12 @@ namespace Snow
         for (int j = 0; j < 3; j++)
         {
           var b = BlockRect(i, j);
-          Shapes.RBox(root, b.width, 0.25f, b.height, 0.12f, "#e9e4d8", new Vector3(b.center.x, 0, b.center.y), 0.1f);
+          Ground(Shapes.RBox(root, b.width, 0.25f, b.height, 0.12f, "#e9e4d8", new Vector3(b.center.x, 0, b.center.y), 0.1f), "M_Sidewalk_Concrete", "#e9e4d8");
           // M1-11: a collider so the NavMesh (and the player) stand on the kerb, not the sand under it
           Collider(root, new Vector3(b.center.x, 0.125f, b.center.y), new Vector3(b.width, 0.25f, b.height));
         }
-      foreach (float z in RZ) Shapes.Box(root, new Vector3(RX[4] - RX[0] + ROAD, 0.06f, ROAD), "#4a4f5e", new Vector3((RX[0] + RX[4]) / 2, 0.03f, z));
-      foreach (float x in RX) Shapes.Box(root, new Vector3(ROAD, 0.065f, RZ[3] - RZ[0] + ROAD), "#4a4f5e", new Vector3(x, 0.032f, (RZ[0] + RZ[3]) / 2));
+      foreach (float z in RZ) Ground(Shapes.Box(root, new Vector3(RX[4] - RX[0] + ROAD, 0.06f, ROAD), "#4a4f5e", new Vector3((RX[0] + RX[4]) / 2, 0.03f, z)), "M_Asphalt_Street", "#4a4f5e");
+      foreach (float x in RX) Ground(Shapes.Box(root, new Vector3(ROAD, 0.065f, RZ[3] - RZ[0] + ROAD), "#4a4f5e", new Vector3(x, 0.032f, (RZ[0] + RZ[3]) / 2)), "M_Asphalt_Street", "#4a4f5e");
       foreach (float z in RZ)
         for (float x = RX[0]; x < RX[4]; x += 4)
           if (!NearAny(x + 1, RX)) Shapes.Box(root, new Vector3(2, 0.02f, 0.25f), "#ffe9a8", new Vector3(x + 1, 0.075f, z));
@@ -115,9 +115,9 @@ namespace Snow
           if (!NearAny(z + 1, RZ)) Shapes.Box(root, new Vector3(0.25f, 0.02f, 2), "#ffe9a8", new Vector3(x, 0.077f, z + 1));
 
       // park with a fountain topped by a giant Snowcap can
-      Shapes.RBox(root, park.width - 2, 0.35f, park.height - 2, 0.2f, "#88d66e", new Vector3(park.center.x, 0, park.center.y), 0.1f);
-      Shapes.Box(root, new Vector3(park.width - 2, 0.05f, 3), "#ecd9a8", new Vector3(park.center.x, 0.37f, park.center.y));
-      Shapes.Box(root, new Vector3(3, 0.05f, park.height - 2), "#ecd9a8", new Vector3(park.center.x, 0.37f, park.center.y));
+      Ground(Shapes.RBox(root, park.width - 2, 0.35f, park.height - 2, 0.2f, "#88d66e", new Vector3(park.center.x, 0, park.center.y), 0.1f), "M_Grass_Dry", "#88d66e");
+      Ground(Shapes.Box(root, new Vector3(park.width - 2, 0.05f, 3), "#ecd9a8", new Vector3(park.center.x, 0.37f, park.center.y)), "M_Sidewalk_Pavers", "#ecd9a8");
+      Ground(Shapes.Box(root, new Vector3(3, 0.05f, park.height - 2), "#ecd9a8", new Vector3(park.center.x, 0.37f, park.center.y)), "M_Sidewalk_Pavers", "#ecd9a8");
       Fountain(new Vector3(park.center.x, 0.35f, park.center.y));
       float[,] pp = { { 6, 6 }, { 30, 5 }, { 8, 24 }, { 32, 25 }, { 14, 14 }, { 26, 16 } };
       for (int k = 0; k < pp.GetLength(0); k++) Palm(new Vector3(park.xMin + pp[k, 0], 0.35f, park.yMin + pp[k, 1]), (int)(pp[k, 0] * 7 + pp[k, 1]) % 5);
@@ -125,7 +125,7 @@ namespace Snow
       // beach: palms, huts, pier
       for (float x = 4; x < 190; x += 17) Palm(new Vector3(x, 0, RZ[3] + 9 + (x % 3)), (int)x % 5);
       foreach (float x in new float[] { 28, 60, 160 }) BeachHut(new Vector3(x, 0, RZ[3] + 11));
-      Shapes.RBox(root, 8, 0.4f, 16, 0.1f, "#b07d4f", new Vector3(120, 0.2f, Shore + 6));
+      Ground(Shapes.RBox(root, 8, 0.4f, 16, 0.1f, "#b07d4f", new Vector3(120, 0.2f, Shore + 6)), "M_Wood_Boardwalk", "#b07d4f");
       Collider(root, new Vector3(120, 0.3f, Shore + 6), new Vector3(8, 0.2f, 16));
       foreach (var off in new[] { new Vector2(-3.5f, 0), new Vector2(3.5f, 0), new Vector2(-3.5f, 7), new Vector2(3.5f, 7), new Vector2(-3.5f, 13), new Vector2(3.5f, 13) })
         Shapes.Cyl(root, 0.25f, 2, "#8a5d36", new Vector3(120 + off.x, -0.4f, Shore + off.y));
@@ -151,6 +151,16 @@ namespace Snow
 
       // perf H1: one static batch for everything that never moves (doors, cars, crowns, people and the water skip)
       SnowArt.BatchStatic(root, water);
+    }
+
+    /// <summary>Town re-art (ART_BIBLE_C 9.2-9.4, town_materials.json): puts the baked PBR material for surfaceId on a ground
+    /// piece. Until that surface is baked TownMaterials.Get returns null and the piece keeps the flat colour the Shapes call
+    /// gave it, so an unbaked town looks exactly as before. Build-time only; Get caches one material per surface and tint.</summary>
+    static GameObject Ground(GameObject go, string surfaceId, string hex)
+    {
+      var m = TownMaterials.Get(surfaceId, null, hex);
+      if (m != null) go.GetComponent<MeshRenderer>().sharedMaterial = m;
+      return go;
     }
 
     static bool NearAny(float v, float[] list) { foreach (float r in list) if (Mathf.Abs(v - r) < ROAD / 2 + 1) return true; return false; }
