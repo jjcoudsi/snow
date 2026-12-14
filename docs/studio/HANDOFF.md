@@ -38,11 +38,14 @@ Check on the Mac / Windows PC:
 - FP_Gun in Play mode: tune `firstPerson.gripPos/gripEuler`, slide travel, eject point.
 - PC profiling: `gpuSkinning: 0` (CPU skinning) and Ultra's `lodBias: 2` are the two open perf risks (npc-budget.md section 7).
 
+Also done in the cloud (wave 5b):
+- `buildings.py`: church `Roof` and garage/depot `RollDoor` are separate parts (FBXs rebuilt with bpy 5.0.1; church is 19,332 / 5,798 tris, near the caps). Mapped to clay tile and corrugated; the garage AC boxes/vents go back to painted metal.
+- `SNOW/Triplanar Lit` has an `_OBJECTSPACE` toggle (object-space projection for moving parts); slots can set `"objectSpace": true`. The motel door uses it. **Not compiled yet**: check the shader on the Mac (Metal) and the PC (D3D11). The first bake will touch the `.mat` files (new property).
+- Test gate: `tests/run.sh`/`run.cmd` take a `tests/.run.lock` lock (a second run waits up to 600 s), keep a TRX in `tests/TestResults/` only on failure and print failing names; empty or truncated data files now fail with the file name. `run.cmd` is untested on Windows.
+
 Open items (no Unity needed):
-- `buildings.py`: output the church roof as a `Roof` child and the garage/depot roller doors as a `RollDoor` part so they can be mapped cleanly.
-- Object-space variant of `SNOW/Triplanar Lit` for moving parts (doors, wardrobes).
-- Test-gate hardening from flaky-test.md (keep a TRX on failure, lock against overlapping runs, fail loudly on an empty data file): needs a yes from the lead/James since it changes the gate scripts.
 - Decide: Unity Mesh LOD (bible) vs Blender-made LODs (npc-budget.md) for Mixamo bodies.
+- Lefty's wardrobe/crate doors could use `objectSpace` if they move.
 
 Waiting on James:
 - Mixamo downloads, using the list in MIXAMO_DOWNLOADS.md.
