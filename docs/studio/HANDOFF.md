@@ -17,9 +17,18 @@ Done in wave 4 (all pushed or committed on the branch):
 - Rigged character path with a fallback to today's procedural people (Game/Characters, Sim/Look, characters.json, SNOW/Build Character Animator).
 - Unity 6000.6.12f1 is installed on the Mac; the first import was clean; EditMode tests and shadow compile pass.
 
-In flight when this was written (check git log; if missing, redo):
-- technical-artist: world-space triplanar PBR shader and town material library (fallback: current flat colours).
-- gameplay-programmer: talk, hands-up, hit and aim poses from gameplay; first-person rigged arms with WeaponFeel; data-driven 1.65 m eye height when rigged characters are active.
+Also done (wave 4, late):
+- Phone texts are marked read in router mode (the unread badge clears).
+- Town re-art system: `SNOW/Triplanar Lit` shader, `Resources/Data/town_materials.json` (24 surfaces, 11 buildings), texture importer, and **SNOW/Art/Bake Town Materials**. Buildings stay flat-coloured until each one's wall texture folder exists under `Assets/SNOW/Art/Textures/<id>/`.
+- Poses: customers talk during a sale; pedestrians put their hands up when aimed at (cosmetic, rigged only); cops flinch when hit and hold their aim. Rigged first-person arms with WeaponFeel on top. Eye height comes from characters.json.
+
+Open items for the next session (none of these need Unity):
+- Roads and sidewalks: `Town.cs` builds them with `Shapes.Box`; swap to `TownMaterials.Get("M_Asphalt_Street", null, hex) ?? Shapes.Mat(hex)` (and the sidewalk, sand and grass equivalents).
+- Interiors (`Int_*`), the church roof and the garage doors are not mapped in town_materials.json yet.
+- Gun-only first-person model `FP_Gun` with parts Slide, Mag, Muzzle, Sight and Eject, under a clean licence (technical-artist).
+- Art-director: confirm the cast body mapping in characters.json `sources` (Lefty, Pike and Marco have none) and the plinth picks.
+- One existing plain-C# test was flaky once in a `run.sh` run (it passed on rerun). Find which one.
+- Untested in the editor: EditMode tests weren't run after the poses/arms change, and the `firstPerson.*` grip values are guesses to tune in Play mode.
 
 Waiting on James:
 - Yes or no to downloading about 22 CC0 town texture sets (ambientCG and Poly Haven, roughly 150-300 MB).
