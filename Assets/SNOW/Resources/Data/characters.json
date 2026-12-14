@@ -1,0 +1,22 @@
+{
+  "_src": "art direction C (docs/studio/wave4/ART_DIRECTIONS.md). Models: Resources/<root>/<id> (Humanoid). Controller: Resources/<root>/<controller>, built by menu SNOW/Build Character Animator. A missing file falls through to the next id, then to the procedural Person.",
+  "root": "Characters",
+  "controller": "CharacterAnimator",
+  "walkSpeed": 1.4,
+  "runSpeed": 4.5,
+  "cullScreenHeight": 0.015,
+  "civilians": ["civ_m1", "civ_m2", "civ_m3", "civ_f1", "civ_f2", "civ_f3"],
+  "cops": ["cop_m", "cop_f"],
+  "cast": {
+    "dex": "dex",
+    "brenda": "brenda",
+    "skater_jo": "skater_jo",
+    "old_walt": "old_walt",
+    "lefty": "lefty",
+    "pike": "pike",
+    "marco": "marco"
+  },
+  "tints": {
+    "cop": { "shirt": "#2d3e6b", "top": "#2d3e6b", "pants": "#1f2d50", "bottom": "#1f2d50" }
+  }
+}

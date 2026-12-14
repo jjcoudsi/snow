@@ -86,6 +86,7 @@ namespace Snow.Game
     {
       int node; Vector3 at = NearNode(any, out node);
       p.Node = node; p.From = -1; p.Pos = at; p.Goal = p.Pos; p.Pause = _x.Rng() * 2f;
+      p.Model.SetDead(false);  // rigged bodies stand back up (no-op for procedural people)
       Register(p, TargetKind.Pedestrian);  // a fresh body: full hp, walking
       p.Mode = PedMode.Walk; p.T = 0; p.Stolen.Clear();
       if (p.Model != null) p.Model.transform.rotation = Quaternion.identity;
@@ -334,7 +335,7 @@ namespace Snow.Game
           }
       }
       p.Model.transform.position = p.Pos + Vector3.up * 0.25f;
-      if (p.Mode != PedMode.Down) p.Model.Animate(sp, dt);
+      if (p.Mode != PedMode.Down || p.Model.Rigged) p.Model.Animate(sp, dt);  // rigged: keeps the animator fed while down
     }
 
     /// <summary>Gun ray against standing peds (box body). Lowers <paramref name="best"/>; returns the ped index or -1.</summary>
@@ -374,11 +375,13 @@ namespace Snow.Game
       _x.Fx.Puff(at, "#ff5d5d", 8, 0.07f);
       _x.Cops.ReportCrime(gun ? CrimeKind.HitCivilian : CrimeKind.PunchCivilian, -1);
       if (p == _dealWith && Sale != null) Sale.Interrupt(WalkReason.Damage);
+      p.Model.Hit();  // rigged hit reaction (ignored once dead, no-op for procedural people)
       if (r.KnockedOut)
       {
         if (p.Mode == PedMode.Robber && p.Stolen.Count > 0) DropLoot(p);
         p.Mode = PedMode.Down; p.T = 0;
-        p.Model.transform.rotation = Quaternion.LookRotation(p.Pos - _x.Motor.Pos == Vector3.zero ? Vector3.forward : new Vector3(p.Pos.x - _x.Motor.Pos.x, 0, p.Pos.z - _x.Motor.Pos.z)) * Quaternion.Euler(90, 0, 0);
+        p.Model.SetDead(true);  // rigged: die clip instead of the tip-over below
+        if (!p.Model.Rigged) p.Model.transform.rotation = Quaternion.LookRotation(p.Pos - _x.Motor.Pos == Vector3.zero ? Vector3.forward : new Vector3(p.Pos.x - _x.Motor.Pos.x, 0, p.Pos.z - _x.Motor.Pos.z)) * Quaternion.Euler(90, 0, 0);
         return;
       }
       if (p.Mode == PedMode.Walk) { p.Mode = PedMode.Flee; p.T = 0; }

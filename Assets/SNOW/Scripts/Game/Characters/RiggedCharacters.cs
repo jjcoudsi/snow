@@ -1,0 +1,160 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// Rigged (Mixamo, Humanoid) characters, art direction C (docs/studio/wave4/ART_DIRECTIONS.md, "Something true for all 3").
+// Person.Make calls RiggedCharacters.TryBuild first. It builds a rigged person only when ALL of these exist:
+//   Resources/Data/characters.json         lists model ids for civilians / cops / cast (Sim CharacterCatalog)
+//   Resources/<root>/<id>                  a model or prefab with a Humanoid avatar (FBX import: Rig > Humanoid)
+//   Resources/<root>/<controller>          the AnimatorController from menu SNOW/Build Character Animator
+// Otherwise it returns false and Person builds today's procedural person, so the game runs unchanged without the files.
+// Rigged characters never go through SnowArt.Spawn (which strips Animators from Resources/Art models).
+using System.Collections.Generic;
+using Snow.Sim;
+using UnityEngine;
+
+namespace Snow
+{
+  public static class RiggedCharacters
+  {
+    static CharacterCatalog _catalog;
+    static RuntimeAnimatorController _controller;
+    static bool _loaded, _enabled;
+    static int _variant;
+    static readonly Dictionary<string, GameObject> Models = new Dictionary<string, GameObject>();
+    static readonly List<string> Candidates = new List<string>(8);
+    // (source material, hex) -> tinted copy, shared by every character that wears it (keeps the SRP Batcher happy).
+    static readonly Dictionary<Material, Dictionary<string, Material>> Tinted = new Dictionary<Material, Dictionary<string, Material>>();
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), ColorId = Shader.PropertyToID("_Color");
+
+    /// <summary>The catalog (empty when characters.json is missing). Loaded once.</summary>
+    public static CharacterCatalog Catalog { get { Load(); return _catalog; } }
+
+    /// <summary>True when the catalog lists models and the animator controller exists.</summary>
+    public static bool Enabled { get { Load(); return _enabled; } }
+
+    static void Load()
+    {
+      if (_loaded) return;
+      _loaded = true;
+      var ta = Resources.Load<TextAsset>("Data/characters");
+      _catalog = CharacterCatalog.Parse(ta != null ? ta.text : null);
+      if (_catalog.Empty) return;
+      _controller = Resources.Load<RuntimeAnimatorController>(_catalog.Root + "/" + _catalog.Controller);
+      if (_controller == null)
+      {
+        // quiet until models are actually dropped in; then say why they are not used
+        if (AnyModelPresent()) Debug.LogWarning("RiggedCharacters: models found but no controller at Resources/" + _catalog.Root + "/" + _catalog.Controller + " (menu SNOW/Build Character Animator); people stay procedural.");
+        return;
+      }
+      _enabled = true;
+    }
+
+    static bool AnyModelPresent()
+    {
+      foreach (var id in _catalog.Civilians) if (Model(id) != null) return true;
+      foreach (var id in _catalog.Cops) if (Model(id) != null) return true;
+      foreach (var kv in _catalog.Cast) if (Model(kv.Value) != null) return true;
+      return false;
+    }
+
+    static GameObject Model(string id)
+    {
+      GameObject g;
+      if (!Models.TryGetValue(id, out g)) { g = Resources.Load<GameObject>(_catalog.Root + "/" + id); Models[id] = g; }
+      return g;
+    }
+
+    /// <summary>Builds a rigged body for o under p (facing +z, feet at the origin) and hands p its driver.
+    /// False, with nothing created, when rigged characters are off or no listed model for o is present and Humanoid.</summary>
+    public static bool TryBuild(Person p, PersonLook o)
+    {
+      if (!Enabled || p == null || o == null) return false;
+      bool police = o.hat == "police";
+      _catalog.Candidates(o.name, police, _variant++, Candidates);
+      for (int i = 0; i < Candidates.Count; i++)
+      {
+        var src = Model(Candidates[i]);
+        if (src == null) continue;
+        var inst = Object.Instantiate(src, p.transform, false);
+        inst.name = "rig " + Candidates[i];
+        inst.transform.localPosition = Vector3.zero; inst.transform.localRotation = Quaternion.identity;
+        var anim = inst.GetComponentInChildren<Animator>(true);
+        if (anim == null) anim = inst.AddComponent<Animator>();
+        if (anim.avatar == null || !anim.avatar.isHuman || !anim.avatar.isValid)
+        {
+          Debug.LogWarning("RiggedCharacters: " + Candidates[i] + " has no valid Humanoid avatar (import Rig > Animation Type: Humanoid); skipped.");
+          Object.Destroy(inst);
+          Models[Candidates[i]] = null;  // don't try it again
+          continue;
+        }
+        Setup(inst, anim, _catalog.TintFor(o.name, police));
+        p.UseRig(new CharacterAnimDriver(anim, _catalog.WalkSpeed, _catalog.RunSpeed));
+        return true;
+      }
+      return false;
+    }
+
+    static void Setup(GameObject inst, Animator anim, Dictionary<string, string> tint)
+    {
+      anim.runtimeAnimatorController = _controller;
+      anim.applyRootMotion = false;                                   // movement comes from NavMesh / our steering
+      anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;    // off screen: state advances, bones don't
+      anim.updateMode = AnimatorUpdateMode.Normal;
+      foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Object.Destroy(c);   // hits use HitRegistry ids, not colliders
+      foreach (var c in inst.GetComponentsInChildren<Camera>(true)) Object.Destroy(c);
+      foreach (var c in inst.GetComponentsInChildren<Light>(true)) Object.Destroy(c);
+      var renderers = inst.GetComponentsInChildren<Renderer>(true);
+      foreach (var r in renderers)
+      {
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        var smr = r as SkinnedMeshRenderer;
+        if (smr != null) smr.updateWhenOffscreen = false;
+        if (tint != null) Tint(r, tint);
+      }
+      AddLods(inst, renderers);
+    }
+
+    /// <summary>Colour-swap hook (cops vs civilians vs cast): every material whose name contains a tint key
+    /// (case-insensitive) is swapped for a cached copy with _BaseColor (URP) / _Color set to the tint.
+    /// Spawn time only; shared copies, no MaterialPropertyBlock (that would break SRP Batcher batching).</summary>
+    public static void Tint(Renderer r, Dictionary<string, string> tint)
+    {
+      var sm = r.sharedMaterials; bool hit = false;
+      for (int i = 0; i < sm.Length; i++)
+      {
+        if (sm[i] == null) continue;
+        string n = sm[i].name.ToLowerInvariant();
+        foreach (var kv in tint)
+        {
+          if (n.IndexOf(kv.Key, System.StringComparison.Ordinal) < 0) continue;
+          sm[i] = TintedCopy(sm[i], kv.Value); hit = true; break;
+        }
+      }
+      if (hit) r.sharedMaterials = sm;
+    }
+
+    static Material TintedCopy(Material src, string hex)
+    {
+      Dictionary<string, Material> byHex;
+      if (!Tinted.TryGetValue(src, out byHex)) { byHex = new Dictionary<string, Material>(); Tinted[src] = byHex; }
+      Material m;
+      if (byHex.TryGetValue(hex, out m)) return m;
+      Color c;
+      if (!ColorUtility.TryParseHtmlString(hex, out c)) return src;
+      m = new Material(src) { name = src.name + " " + hex };
+      if (m.HasProperty(BaseColorId)) m.SetColor(BaseColorId, c);
+      if (m.HasProperty(ColorId)) m.SetColor(ColorId, c);
+      byHex[hex] = m;
+      return m;
+    }
+
+    /// <summary>LOD hook. A model that ships its own LODGroup (FBX with _LOD0/_LOD1 meshes, or Unity 6 Mesh LOD
+    /// import) keeps it. Otherwise one LOD level is added so tiny, far characters are culled, which with
+    /// CullUpdateTransforms also stops their bone updates.</summary>
+    static void AddLods(GameObject inst, Renderer[] renderers)
+    {
+      if (inst.GetComponentInChildren<LODGroup>(true) != null || renderers.Length == 0) return;
+      var g = inst.AddComponent<LODGroup>();
+      g.SetLODs(new[] { new LOD(Mathf.Clamp(_catalog.CullScreenHeight, 0.001f, 0.5f), renderers) });
+      g.RecalculateBounds();
+    }
+  }
+}

@@ -64,7 +64,9 @@ namespace Snow
       if (!Orient(inst)) inst.localRotation = importRot;
       foreach (var c in inst.GetComponentsInChildren<Camera>(true)) Object.Destroy(c);
       foreach (var c in inst.GetComponentsInChildren<Light>(true)) Object.Destroy(c);
-      foreach (var c in inst.GetComponentsInChildren<Animator>(true)) Object.Destroy(c);
+      // Static art has no use for Animators. The one exemption: Rig_* models (rigged, Humanoid) keep a Humanoid Animator.
+      // Rigged people normally come from Resources/Characters via RiggedCharacters and never pass through here.
+      foreach (var c in inst.GetComponentsInChildren<Animator>(true)) if (!KeepsAnimator(name, c)) Object.Destroy(c);
       foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
       {
         var sm = r.sharedMaterials;
@@ -76,6 +78,12 @@ namespace Snow
       BuildLods(holder);
       if (shadows && IsSmallProp(name, holder)) Shapes.NoShadows(holder);
       return holder;
+    }
+
+    /// <summary>True only for a Humanoid Animator on a Rig_* model (art direction C); every other Animator is stripped.</summary>
+    static bool KeepsAnimator(string name, Animator a)
+    {
+      return name != null && name.StartsWith("Rig_", System.StringComparison.Ordinal) && a.avatar != null && a.avatar.isHuman;
     }
 
     /// <summary>Perf H1: props under 0.8 m (six-packs, cans, bins, cards) cast no shadow. Characters, hats and gear

@@ -113,6 +113,21 @@ namespace Snow
     public Transform body, head, legL, legR, armL, armR;
     public bool aiming;
     float phase;
+    CharacterAnimDriver rig;
+
+    /// <summary>True when this person is a rigged (Humanoid) character driven by an Animator. body/head/limbs are null then.</summary>
+    public bool Rigged => rig != null;
+    /// <summary>The rigged character's driver, or null for procedural people.</summary>
+    public CharacterAnimDriver Rig => rig;
+    internal void UseRig(CharacterAnimDriver driver) { rig = driver; }
+
+    // Animator inputs for rigged people. Procedural people ignore them (they only have walk swing and aim arm).
+    public void SetTalking(bool on) { if (rig != null) rig.SetTalking(on); }
+    public void SetHandsUp(bool on) { if (rig != null) rig.SetHandsUp(on); }
+    public void SetDead(bool on) { if (rig != null) rig.SetDead(on); }
+    public void Hit() { if (rig != null) rig.Hit(); }
+    /// <summary>Back to standing idle, for pooled models being reused.</summary>
+    public void ResetPose() { aiming = false; if (rig != null) rig.ResetPose(); }
 
     /// <summary>Builds a person under parent, standing at the origin and facing +z. A cast name gets its bible look.</summary>
     public static Person Make(Transform parent, PersonLook o)
@@ -121,6 +136,7 @@ namespace Snow
       var go = new GameObject("person " + o.name);
       go.transform.SetParent(parent, false);
       var p = go.AddComponent<Person>();
+      if (RiggedCharacters.TryBuild(p, o)) return p;   // art direction C: Resources/Characters, else the builds below
       if (MakeArt(p, o)) return p;
       var body = new GameObject("body").transform; body.SetParent(go.transform, false); p.body = body;
       p.legL = Limb(body, new Vector3(-0.16f, 0.8f, 0)); Shapes.Capsule(p.legL, 0.13f, 0.5f, o.pants, new Vector3(0, -0.4f, 0));
@@ -301,6 +317,7 @@ namespace Snow
     /// <summary>Swings arms and legs for a walking speed in m/s.</summary>
     public void Animate(float speed, float dt)
     {
+      if (rig != null) { rig.Tick(speed, aiming, dt); return; }
       phase += dt * speed * 2.4f;
       float s = Mathf.Sin(phase) * Mathf.Min(1, speed / 2) * 0.6f * Mathf.Rad2Deg;
       legL.localRotation = Quaternion.Euler(s, 0, 0);
@@ -311,6 +328,6 @@ namespace Snow
     }
 
     /// <summary>Little idle hop, for customers waiting for their order.</summary>
-    public void Bounce(float t) { body.localPosition = new Vector3(0, Mathf.Abs(Mathf.Sin(t * 3)) * 0.08f, 0); }
+    public void Bounce(float t) { if (rig != null) { rig.Tick(0f, false, Time.deltaTime); return; } body.localPosition = new Vector3(0, Mathf.Abs(Mathf.Sin(t * 3)) * 0.08f, 0); }
   }
 }

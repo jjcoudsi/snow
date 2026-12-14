@@ -106,7 +106,7 @@ namespace Snow.Game
         int i = 0;
         RestoreLayers(m.transform, layers, ref i);
       }
-      m.aiming = false;
+      m.ResetPose();  // aiming off; rigged: animator back to idle
       m.transform.rotation = Quaternion.identity;
       m.gameObject.SetActive(false);
       _free.Push(m);

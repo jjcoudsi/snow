@@ -20,7 +20,10 @@ namespace Snow.EditorTools
       var mi = (ModelImporter)assetImporter;
       mi.globalScale = 1f; mi.useFileScale = true; mi.bakeAxisConversion = false;
       mi.importCameras = false; mi.importLights = false; mi.importVisibility = false; mi.importBlendShapes = false;
-      mi.importAnimation = false; mi.animationType = ModelImporterAnimationType.None;
+      // Rig_* models (rigged Humanoid, art direction C) keep their skeleton; everything else is static.
+      bool rig = System.IO.Path.GetFileName(assetPath).StartsWith("Rig_", System.StringComparison.Ordinal);
+      mi.importAnimation = false; mi.animationType = rig ? ModelImporterAnimationType.Human : ModelImporterAnimationType.None;
+      if (rig) mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
       // readable: SnowArt.BatchStatic (StaticBatchingUtility.Combine at runtime) needs mesh data on the CPU (perf H1)
       mi.addCollider = false; mi.isReadable = true; mi.preserveHierarchy = true;
       mi.importTangents = ModelImporterTangents.None;
