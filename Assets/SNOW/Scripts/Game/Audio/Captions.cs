@@ -12,8 +12,9 @@ namespace Snow
   {
     /// <summary>String id of the caption text (cap.siren, cop.stop.a, ...).</summary>
     public string Id;
-    /// <summary>Optional argument for the text, as a string id (e.g. "name.dex" for {name}); null = none.</summary>
-    public string ArgId;
+    /// <summary>Optional sender id for {name} ("vince", "dex", a regular's id: SimEvent.From as-is); the HUD
+    /// resolves it with Senders.Name. null = none.</summary>
+    public string From;
     /// <summary>Optional numeric argument ({value}); 0 when unused.</summary>
     public int Value;
     /// <summary>World position of the source; only meaningful when <see cref="HasPos"/>.</summary>
@@ -44,11 +45,11 @@ namespace Snow
     public int Version { get; private set; }
     public int Count => _count;
 
-    public void Push(string id, bool danger = false, string argId = null, int value = 0) => Add(id, danger, argId, value, Vector3.zero, false);
+    public void Push(string id, bool danger = false, string from = null, int value = 0) => Add(id, danger, from, value, Vector3.zero, false);
 
-    public void PushAt(string id, Vector3 pos, bool danger = false, string argId = null, int value = 0) => Add(id, danger, argId, value, pos, true);
+    public void PushAt(string id, Vector3 pos, bool danger = false, string from = null, int value = 0) => Add(id, danger, from, value, pos, true);
 
-    void Add(string id, bool danger, string argId, int value, Vector3 pos, bool hasPos)
+    void Add(string id, bool danger, string from, int value, Vector3 pos, bool hasPos)
     {
       if (!Enabled || string.IsNullOrEmpty(id)) return;
       float now = UnityEngine.Time.unscaledTime;
@@ -57,12 +58,12 @@ namespace Snow
       {
         int i = Index(k);
         if (now - _ring[i].Time > MergeSecs) break;
-        if (_ring[i].Id != id || _ring[i].ArgId != argId) continue;
+        if (_ring[i].Id != id || _ring[i].From != from) continue;
         _ring[i].Time = now; _ring[i].Pos = pos; _ring[i].HasPos = hasPos; _ring[i].Value = value;
         Version++;
         return;
       }
-      _ring[_head] = new Caption { Id = id, ArgId = argId, Value = value, Pos = pos, HasPos = hasPos, Time = now, Danger = danger };
+      _ring[_head] = new Caption { Id = id, From = from, Value = value, Pos = pos, HasPos = hasPos, Time = now, Danger = danger };
       _head = (_head + 1) % Capacity;
       if (_count < Capacity) _count++;
       Version++;

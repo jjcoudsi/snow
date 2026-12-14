@@ -63,7 +63,9 @@ namespace Snow.Game
     }
 
     System.Action<string> _logClose;
-    void LogPhoneClosed(string reason) => Debug.Log("SNOW phone closed: " + reason + " (frame " + Time.frameCount + ")");
+    System.Action _logOpen;
+    static void LogPhoneClosed(string reason) => PhoneLog.Closed(reason, "");
+    static void LogPhoneOpened() => PhoneLog.Opened("");
 
     public Act Frame(SnowGame.Scene scene)
     {
@@ -74,6 +76,7 @@ namespace Snow.Game
       if (!Driving) return Act.None;
       var r = o.Router; var hud = _x.Hud;
       r.PhoneClosed = _logClose ?? (_logClose = LogPhoneClosed);
+      r.PhoneOpened = _logOpen ?? (_logOpen = LogPhoneOpened);
       r.Reads = hud.Reads;  // one set of read marks for the badge and the Messages app
       r.BeginFrame();
       r.Sync();
@@ -137,6 +140,32 @@ namespace Snow.Game
       if (w > 0) return UiCommand.Up;
       if (w < 0) return UiCommand.Down;
       return UiCommand.None;
+    }
+  }
+
+  /// <summary>One log line per phone open and close, the close saying how long it was open (frames and seconds).
+  /// Shared by the router path (UiDriver) and the IMGUI path (HudPresenter), so a phone handed from one to the
+  /// other keeps its open time. Only allocates on an open or close, never per frame.</summary>
+  static class PhoneLog
+  {
+    static int _openFrame = -1;
+    static float _openTime;
+
+    /// <summary><paramref name="via"/>: "" for the router, " (IMGUI)" for the legacy phone.</summary>
+    public static void Opened(string via)
+    {
+      _openFrame = Time.frameCount;
+      _openTime = Time.unscaledTime;
+      Debug.Log("SNOW phone opened" + via + " (frame " + _openFrame + ")");
+    }
+
+    public static void Closed(string reason, string via)
+    {
+      int frame = Time.frameCount;
+      string open = _openFrame < 0 ? "open time unknown"  // loc-ok: log text
+        : "open " + (frame - _openFrame) + " frames, " + (Time.unscaledTime - _openTime).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s";
+      Debug.Log("SNOW phone closed" + via + ": " + reason + " (frame " + frame + ", " + open + ")");
+      _openFrame = -1;
     }
   }
 }

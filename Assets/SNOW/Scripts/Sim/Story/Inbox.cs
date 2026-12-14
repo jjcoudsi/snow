@@ -57,6 +57,20 @@ namespace Snow.Sim.Story
       return null;
     }
 
+    /// <summary>The newest message from <paramref name="from"/> with this text id (the inbox is newest first), or
+    /// null. A Text event's Value is not always the message id (orders carry the order id, tess.passout the
+    /// amount), so a toast for a text finds its message, and so its args, this way. No allocation.</summary>
+    public static InboxMessage Newest(System.Collections.Generic.IReadOnlyList<InboxMessage> inbox, string from, string textId)
+    {
+      if (inbox == null || textId == null) return null;
+      for (int i = 0; i < inbox.Count; i++)
+      {
+        var m = inbox[i];
+        if (string.Equals(m.TextId, textId, StringComparison.Ordinal) && string.Equals(m.From, from, StringComparison.Ordinal)) return m;
+      }
+      return null;
+    }
+
     /// <summary>Phone opened.</summary>
     public void MarkRead() => _s.Unread = 0;
 

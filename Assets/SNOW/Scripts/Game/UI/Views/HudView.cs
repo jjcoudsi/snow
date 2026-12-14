@@ -401,12 +401,12 @@ namespace Snow.Game
         float bearing = Captions.Bearing(c, listener);
         int side = float.IsNaN(bearing) ? 0 : bearing < -135f || bearing > 135f ? 3 : bearing < -30f ? 1 : bearing > 30f ? 2 : 0;
         int key;
-        unchecked { key = (c.Id != null ? c.Id.GetHashCode() : 1) * 31 + (c.ArgId != null ? c.ArgId.GetHashCode() : 0) * 7 + c.Value * 131 + side * 17 + 1; }
+        unchecked { key = (c.Id != null ? c.Id.GetHashCode() : 1) * 31 + (c.From != null ? c.From.GetHashCode() : 0) * 7 + c.Value * 131 + side * 17 + 1; }
         if (key != _captionKey[i])
         {
           _captionKey[i] = key;
           _args.Clear().Set("value", c.Value);
-          if (c.ArgId != null) _args.Set("name", Loc.Get(c.ArgId));
+          if (c.From != null) _args.Set("name", Senders.Name(c.From));
           string body = Loc.Format(c.Id, _args);
           l.text = side == 1 ? "< " + body : side == 2 ? body + " >" : side == 3 ? "v " + body : body;
           Class(l, "caption--danger", c.Danger);
@@ -493,12 +493,14 @@ namespace Snow.Game
         if (i >= notes.Count) { Show(l, false); _noteKey[i] = 0; continue; }
         var n = notes[i];
         Show(l, true);
+        // a phone text's toast needs the message's args ({amount} on vince.open.01): its inbox message, if any
+        var msg = n.Kind == NoteKind.Gold && n.From != null ? Inbox.Newest(_x.Sim.Story.Inbox, n.From, n.Id) : null;
         int key;
-        unchecked { key = (n.Id != null ? n.Id.GetHashCode() : 1) * 31 + (n.From != null ? n.From.GetHashCode() : 0) * 7 + n.Count * 131 + (int)n.Kind + 1; }
+        unchecked { key = (n.Id != null ? n.Id.GetHashCode() : 1) * 31 + (n.From != null ? n.From.GetHashCode() : 0) * 7 + n.Count * 131 + (msg != null ? msg.Id * 524287 : 0) + (int)n.Kind + 1; }
         if (key != _noteKey[i])
         {
           _noteKey[i] = key;
-          string body = _ids.Get(n.Id);
+          string body = msg != null ? MessageText(_x, msg, _args) : _ids.Get(n.Id);  // formatted like the phone does
           // "Dex: ..." and "... (2)" as HudPresenter writes them (requested: note-from / note-count ids)
           if (n.From != null) body = HudPresenter.FromName(n.From) + ": " + body;
           if (n.Count > 1) body = body + " (" + Loc.Int(n.Count) + ")";

@@ -61,6 +61,28 @@ namespace Snow.Sim.Tests.UI
       Assert.That(ui.Menus.IsOpen, Is.False);
     }
 
+    // Playtest 2026-12-14: the log showed three "phone closed: tab" lines but not how long the phone was up.
+    // Every open reports once (paired with its close), so the Runtime can log the open time.
+    [Test]
+    public void PhoneOpenedFiresOncePerOpenPairedWithItsClose()
+    {
+      var ui = new UiRouter();
+      var seen = new List<string>();
+      ui.PhoneOpened = () => seen.Add("open");
+      ui.PhoneClosed = r => seen.Add("close:" + r);
+      var inbox = StoryWith("dex").Inbox;
+
+      ui.BeginFrame();
+      ui.Handle(UiCommand.Phone, inbox, 0, 0, Calm);
+      ui.OpenPhone(inbox);  // already open: no second report
+      ui.BeginFrame();
+      ui.Handle(UiCommand.Phone, inbox, 0, 0, Calm);
+      ui.BeginFrame();
+      ui.Handle(UiCommand.Phone, inbox, 0, 0, Calm);
+      ui.SaleOpened();
+      Assert.That(seen, Is.EqualTo(new[] { "open", "close:tab", "open", "close:sale" }));
+    }
+
     // Playtest: "Tab drops the phone and it goes back up within half a second". The router must keep the
     // phone open across idle frames, close it only for a command or an interrupt, and say why each time.
     [Test]

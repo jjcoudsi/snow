@@ -32,6 +32,9 @@ namespace Snow.Sim.UI
     /// <summary>Called with a short reason ("tab", "esc", "back", "sale", "talk", "copStop", "screen", "reset")
     /// every time an open phone closes. The Runtime logs it so a phone that shuts by itself can be traced.</summary>
     public System.Action<string> PhoneClosed;
+    /// <summary>Called every time a closed phone opens (the Runtime logs it, paired with <see cref="PhoneClosed"/>,
+    /// so the log shows how long it stayed open).</summary>
+    public System.Action PhoneOpened;
     /// <summary>Why the phone last closed, or null if it has not closed yet.</summary>
     public string LastPhoneCloseReason { get; private set; }
 
@@ -182,8 +185,10 @@ namespace Snow.Sim.UI
 
     public void OpenPhone(IReadOnlyList<InboxMessage> inbox)
     {
+      bool wasOpen = Phone.IsOpen;
       Phone.Open(inbox, Reads);
       Focus.Push(UiLayer.Phone);
+      if (!wasOpen) PhoneOpened?.Invoke();
     }
 
     /// <summary>Closes the phone. <paramref name="reason"/> goes to <see cref="PhoneClosed"/> when it was open.</summary>

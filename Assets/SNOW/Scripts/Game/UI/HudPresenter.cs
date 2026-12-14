@@ -110,13 +110,8 @@ namespace Snow.Game
 
     // ---- text helpers ---------------------------------------------------------------------------
 
-    public static string FromName(string id)
-    {
-      if (id == RaidText.FromDealer) return Loc.Get("name.dex");
-      string k = "name." + id;
-      if (id != null && Loc.Has(k)) return Loc.Get(k);
-      return InteractionSystem.CustomerName(id);
-    }
+    /// <summary>A sender id's display name (Senders.Name: name.*, then customer.*, then the id).</summary>
+    public static string FromName(string id) => Senders.Name(id);
 
     static string ProductName(string id) { string k = "product." + id; return Loc.Has(k) ? Loc.Get(k) : id; }
 
@@ -201,7 +196,8 @@ namespace Snow.Game
 
     void OpenPhone(bool open, string reason = "tab")
     {
-      if (!open && PhoneOpen) Debug.Log("SNOW phone closed (IMGUI): " + reason + " (frame " + Time.frameCount + ")");
+      if (!open && PhoneOpen) PhoneLog.Closed(reason, " (IMGUI)");
+      else if (open && !PhoneOpen) PhoneLog.Opened(" (IMGUI)");
       PhoneOpen = open;
       if (open)
       {
