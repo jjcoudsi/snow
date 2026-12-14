@@ -26,6 +26,7 @@ namespace Snow.Game
     {
       public Person Model; public Spot Spot; public Vector3 Pos, Goal; public int Node, From; public float Pause;
       public int Id; public PedMode Mode; public float T;           // H18: hit registry id, flee/robber/down
+      public float HoldUp;                                           // rigged only: seconds of hands-up left (aimed at)
       public readonly List<PackItem> Stolen = new List<PackItem>(2);
     }
 
@@ -88,7 +89,7 @@ namespace Snow.Game
       p.Node = node; p.From = -1; p.Pos = at; p.Goal = p.Pos; p.Pause = _x.Rng() * 2f;
       p.Model.SetDead(false);  // rigged bodies stand back up (no-op for procedural people)
       Register(p, TargetKind.Pedestrian);  // a fresh body: full hp, walking
-      p.Mode = PedMode.Walk; p.T = 0; p.Stolen.Clear();
+      p.Mode = PedMode.Walk; p.T = 0; p.Stolen.Clear(); p.HoldUp = 0;
       if (p.Model != null) p.Model.transform.rotation = Quaternion.identity;
     }
 
@@ -118,8 +119,11 @@ namespace Snow.Game
       {
         var p = _peds[i]; float sp = 0;
         bool dealing = p == _dealWith;
-        if (p.Mode != PedMode.Walk) { TickHit(p, dt, me); p.Spot.pos = p.Pos; continue; }
-        if (!dealing)
+        // rigged poses (no-ops for procedural people): talk while haggling, hands up while held at gunpoint
+        if (p.Mode != PedMode.Walk) { p.HoldUp = 0; p.Model.SetHandsUp(false); p.Model.SetTalking(false); TickHit(p, dt, me); p.Spot.pos = p.Pos; continue; }
+        bool held = !dealing && p.Model.Rigged && HeldUp(p, dt);
+        p.Model.SetTalking(dealing); p.Model.SetHandsUp(held);
+        if (!dealing && !held)
         {
           if ((p.Pos - me).sqrMagnitude > 55f * 55f) Place(p, false);
           if (p.Pause > 0) p.Pause -= dt;
@@ -142,6 +146,18 @@ namespace Snow.Game
       }
       TickSteve(dt, me);
       TickSale(dt);
+    }
+
+    /// <summary>Hold-up (rigged people only, so the old look behaves as before): the player aims the pistol (ADS) at
+    /// this walking pedestrian within characters.json poses.holdUpRangeM / holdUpConeDeg. They stop, face the player and
+    /// raise their hands, for holdUpLingerSec after the aim leaves them. Cosmetic: the Sim is not told.</summary>
+    bool HeldUp(Ped p, float dt)
+    {
+      var cat = RiggedCharacters.Catalog; var cam = _x.Cam.transform; Vector3 e = cam.position, f = cam.forward;
+      bool aimed = _x.Combat.Slot == 0 && _x.Feel.Aim > 0.5f && !SaleOpen
+        && CharacterCatalog.InAimCone(e.x, e.y, e.z, f.x, f.y, f.z, p.Pos.x, p.Pos.y + 1.2f, p.Pos.z, cat.HoldUpRangeM, cat.HoldUpConeDeg);
+      p.HoldUp = aimed ? cat.HoldUpLingerSec : Mathf.Max(0f, p.HoldUp - dt);
+      return aimed || p.HoldUp > 0f;
     }
 
     // ---- beat 4: Sandals Steve (review M2) ------------------------------------------------------
@@ -181,6 +197,7 @@ namespace Snow.Game
         if (SteveSpot != null) SteveSpot.pos = _stevePos;
       }
       _steve.transform.position = _stevePos + Vector3.up * 0.25f;
+      _steve.SetTalking(_steveLeaving < 0f && wanted && dist <= SteveStopM + 0.3f);  // rigged: talks while waiting to buy
       _steve.Animate(sp, dt);
     }
 

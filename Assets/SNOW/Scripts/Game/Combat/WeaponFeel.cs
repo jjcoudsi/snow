@@ -53,7 +53,9 @@ namespace Snow.Game
     float _flashT;
 
     // Blender pistol parts (null when the art isn't imported and the primitive pistol is used)
-    Transform _artSlide, _artMag, _artEject; Vector3 _slideRest; float _slideBack;
+    Transform _artSlide, _artMag, _artEject, _artSight; Vector3 _slideRest; float _slideBack;
+    // rigged first-person arms (Mixamo player body, Game/Characters/FirstPersonArms.cs); null = today's FP_Pistol rig
+    FirstPersonArms _arms; float _armsReload;
     Vector3 _sightsPos = new Vector3(0f, -0.105f, 0.32f);
     const float ART_PISTOL_SCALE = 1.25f;
 
@@ -80,7 +82,22 @@ namespace Snow.Game
       _viewRoot = new GameObject("View Model").transform;
       _viewRoot.SetParent(_x.Cam.transform, false);
       _pistol = Group("pistol");
-      if (!BuildArtPistol())
+      _arms = FirstPersonArms.TryBuild(_viewRoot);
+      if (_arms != null)
+      {
+        // the gun rides the right hand; a gun-only model (the FP_Pistol art has the old hands baked in), else a plain gun
+        _pistol.SetParent(_arms.Grip, false);
+        _pistol.localPosition = Vector3.zero; _pistol.localRotation = Quaternion.identity; _pistol.localScale = Vector3.one;
+        _pistol.gameObject.SetActive(true);
+        if (!BuildArtPistol(_arms.GunModel, Vector3.zero, _arms.GunScale))
+        {
+          Shapes.RBox(_pistol, 0.032f, 0.032f, 0.19f, 0.008f, "#2f3440", new Vector3(0, 0.03f, 0.06f), 0.6f, 0.4f);
+          Shapes.RBox(_pistol, 0.03f, 0.1f, 0.045f, 0.008f, "#20242c", new Vector3(0, -0.02f, -0.005f)).transform.localRotation = Quaternion.Euler(-14, 0, 0);
+          _muzzle = new GameObject("muzzle").transform; _muzzle.SetParent(_pistol, false); _muzzle.localPosition = new Vector3(0, 0.035f, 0.16f);
+          _artSight = new GameObject("sight").transform; _artSight.SetParent(_pistol, false); _artSight.localPosition = new Vector3(0, 0.05f, -0.03f);
+        }
+      }
+      else if (!BuildArtPistol("FP_Pistol", new Vector3(0, -0.02f, 0.06f), ART_PISTOL_SCALE))
       {
         Shapes.RBox(_pistol, 0.07f, 0.07f, 0.3f, 0.02f, "#2f3440", new Vector3(0, 0.0f, 0.1f), 0.6f, 0.4f);
         Shapes.RBox(_pistol, 0.06f, 0.16f, 0.08f, 0.02f, "#ff8a3d", new Vector3(0, -0.15f, 0.01f)).transform.localRotation = Quaternion.Euler(-14, 0, 0);
@@ -109,6 +126,12 @@ namespace Snow.Game
       _muzzle.gameObject.SetActive(false);  // only a marker; the flash is the visible part
       foreach (Transform t2 in _viewRoot)
         foreach (var r in t2.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+      if (_arms != null)
+      {
+        _arms.Gun = _pistol; _arms.Sight = _artSight != null ? _artSight : _muzzle;
+        _arms.gameObject.SetActive(false);
+        _slotModels[0] = _arms.transform;   // slot 0 shows the arms (the gun is on their hand)
+      }
     }
 
     string _outfit = Looks.StarterJacket, _handProduct;
@@ -122,6 +145,7 @@ namespace Snow.Game
       var cols = Looks.OutfitColors(outfitId);
       SnowArt.Recolor(_fists, cols);
       SnowArt.Recolor(_pistol, cols);
+      if (_arms != null) _arms.SetOutfit(cols);
     }
 
     /// <summary>Product of the first pack in the bag (null when empty or before a run): the held six-pack's band.</summary>
@@ -161,10 +185,11 @@ namespace Snow.Game
       return true;
     }
 
-    /// <summary>Builds the view model from Resources/Art/FP_Pistol. False if it isn't there.</summary>
-    bool BuildArtPistol()
+    /// <summary>Builds the view model from Resources/Art/&lt;model&gt; (FP_Pistol, or the rigged arms' gun-only model).
+    /// False if it isn't there.</summary>
+    bool BuildArtPistol(string model, Vector3 at, float scale)
     {
-      var art = SnowArt.Spawn("FP_Pistol", _pistol, new Vector3(0, -0.02f, 0.06f), 0, ART_PISTOL_SCALE, false);
+      var art = string.IsNullOrEmpty(model) ? null : SnowArt.Spawn(model, _pistol, at, 0, scale, false);
       if (art == null) return false;
       _artSlide = SnowArt.Find(art, "Slide"); _artMag = SnowArt.Find(art, "Mag"); _artEject = SnowArt.Find(art, "Eject");
       _x.Fx.Pool.SetMagTemplate(_artMag != null ? _artMag.gameObject : null);  // M1-26: 2 copies built once
@@ -173,6 +198,7 @@ namespace Snow.Game
       _muzzle = new GameObject("muzzle").transform; _muzzle.SetParent(_pistol, false);
       _muzzle.position = mz != null ? mz.position : _pistol.TransformPoint(new Vector3(0, 0.035f, 0.33f));
       var sight = SnowArt.Find(art, "Sight");
+      _artSight = sight;
       if (sight != null)
       {
         Vector3 s = _pistol.InverseTransformPoint(sight.position) * _pistol.localScale.x;
@@ -236,6 +262,7 @@ namespace Snow.Game
       _trauma = Mathf.Min(1, _trauma + C.fireTrauma);
       ShowFlash();
       EjectShell();
+      if (_arms != null) _arms.Shoot();
     }
 
     /// <summary>The player's camera shake setting, 0..1 (settings screen; 1 without settings).</summary>
@@ -275,6 +302,7 @@ namespace Snow.Game
       float torque = Vector3.Cross(at - (c.Pos + Vector3.up * 1.15f), dir).y;
       c.FlinchYaw = (torque >= 0 ? 1f : -1f) * C.copFlinchYaw;
       c.FireT = Mathf.Max(c.FireT, C.copHitStagger);
+      if (c.Model != null) { c.Model.Hit(); if (killed) c.Model.SetDead(true); }  // rigged: hit reaction / death clip (no-op for procedural cops)
       if (killed && !c.Tumbling) Tumble(c, dir, head);
     }
 
@@ -377,7 +405,8 @@ namespace Snow.Game
       {
         var active = _slotModels[cb.Slot];
         if (active == _handPack) SyncHandPack();
-        PoseWeapon(active, _x.Motor.Speed, dt);
+        if (_arms != null && active == _arms.transform) PoseArms(_x.Motor.Speed, dt);
+        else PoseWeapon(active, _x.Motor.Speed, dt);
         if (active == _fists) { active.localPosition = new Vector3(0, -0.2f, 0.4f) + _gunPos.value; _fistR.position = _fists.TransformPoint(_fistRest + new Vector3(0, 0, cb.PunchT * 1.6f)); }
         if (active == _handPack || active == _brickModel || active == _cashModel) active.localRotation = Quaternion.Euler(-23 + _swayY, 23 + _swayX, 0);
       }
@@ -396,8 +425,40 @@ namespace Snow.Game
       Vector3 basePos = Vector3.Lerp(hip, sights, Smooth(Aim)) + C.sprintPosOffset * sb;
       basePos += new Vector3(Mathf.Sin(bob) * 0.012f, Mathf.Abs(Mathf.Cos(bob)) * 0.01f, 0) * moveBob;
       basePos += new Vector3(_swayX, _swayY, 0) * 0.002f;
+      float roll; float rel = ReloadAndSlide(active, dt, out roll);
+      active.localPosition = basePos + _gunPos.value + new Vector3(0, -rel * 0.12f, -rel * 0.04f);
+      Vector3 sr = C.sprintRotOffset * sb;
+      active.localRotation = Quaternion.Euler(_gunRot.value.x + rel * 30f + _swayY + sr.x, _gunRot.value.y + _swayX + sr.y, _gunRot.value.z + roll + _strafeTilt * 2f + sr.z);
+    }
+
+    /// <summary>Rigged arms: the Animator plays idle / aim / shoot / reload; FirstPersonArms pins the gun to the camera
+    /// axis (hip spot or sights) and these springs, sway, bob and sprint offsets go on top, scaled for a rig that pivots
+    /// at the eye (characters.json firstPerson.recoilRot). The magazine drop and slide work as on the old rig.</summary>
+    void PoseArms(float speed, float dt)
+    {
+      var C = _x.C; var cb = _x.Combat; float bob = _x.Motor.Bob; var cat = RiggedCharacters.Catalog;
+      float sb = Smooth(_x.Motor.SprintBlend);
+      float moveBob = Mathf.Min(1, speed / 4) * Mathf.Lerp(1f, 0.2f, Aim) * Mathf.Lerp(1f, C.sprintBobMul, sb);
+      Vector3 pos = C.sprintPosOffset * sb + _gunPos.value + new Vector3(_swayX, _swayY, 0) * 0.002f
+        + new Vector3(Mathf.Sin(bob) * 0.012f, Mathf.Abs(Mathf.Cos(bob)) * 0.01f, 0) * moveBob;
+      float roll; ReloadAndSlide(_pistol, dt, out roll);
+      bool reloading = cb.ReloadT > 0;
+      _armsReload = Mathf.MoveTowards(_armsReload, reloading ? 1f : 0f, dt * 6f);
+      float k = cat.FpRecoilRot; Vector3 sr = C.sprintRotOffset * sb;
+      _arms.OffsetPos = pos;
+      _arms.OffsetRot = Quaternion.Euler((_gunRot.value.x + _swayY) * k + sr.x, (_gunRot.value.y + _swayX) * k + sr.y, (_gunRot.value.z + _strafeTilt * 2f) * k + sr.z);
+      _arms.AdsWeight = Smooth(Aim);
+      _arms.AlignWeight = (1f - _armsReload) * (1f - sb);
+      _arms.Drive((cat.FpHipUsesAim && sb < 0.5f) || Aim > 0.5f, reloading);
+    }
+
+    /// <summary>Reload dip/roll amount (0..1, and roll in degrees) with the magazine drop halfway, plus the slide
+    /// blowback / lock-back on gun (the active pistol group).</summary>
+    float ReloadAndSlide(Transform active, float dt, out float roll)
+    {
+      var C = _x.C; var cb = _x.Combat;
       // reload: dip, roll and come back up, dropping the empty magazine halfway
-      float rel = 0, roll = 0, reloadT = cb.ReloadT;
+      float rel = 0, reloadT = cb.ReloadT; roll = 0;
       if (reloadT > 0)
       {
         float k = 1 - reloadT / C.reloadSecs;
@@ -414,9 +475,7 @@ namespace Snow.Game
         float back = cb.Ammo <= 0 && reloadT <= 0 ? 1f : Mathf.Max(_slideBack, reloadT > 0 && 1 - reloadT / (float)_x.Sim.CombatRules.ReloadSec > 0.75f && 1 - reloadT / (float)_x.Sim.CombatRules.ReloadSec < 0.85f ? 1f : 0f);
         _artSlide.localPosition = _slideRest + _artSlide.parent.InverseTransformDirection(-active.forward) * (0.03f * back) / _artSlide.parent.lossyScale.x * active.lossyScale.x;
       }
-      active.localPosition = basePos + _gunPos.value + new Vector3(0, -rel * 0.12f, -rel * 0.04f);
-      Vector3 sr = C.sprintRotOffset * sb;
-      active.localRotation = Quaternion.Euler(_gunRot.value.x + rel * 30f + _swayY + sr.x, _gunRot.value.y + _swayX + sr.y, _gunRot.value.z + roll + _strafeTilt * 2f + sr.z);
+      return rel;
     }
   }
 }

@@ -5,8 +5,18 @@
   "walkSpeed": 1.4,
   "runSpeed": 4.5,
   "cullScreenHeight": 0.015,
-  "civilians": ["civ_m1", "civ_m2", "civ_m3", "civ_f1", "civ_f2", "civ_f3"],
-  "cops": ["cop_m", "cop_f"],
+  "civilians": [
+    "civ_m1",
+    "civ_m2",
+    "civ_m3",
+    "civ_f1",
+    "civ_f2",
+    "civ_f3"
+  ],
+  "cops": [
+    "cop_m",
+    "cop_f"
+  ],
   "cast": {
     "dex": "dex",
     "brenda": "brenda",
@@ -17,6 +27,61 @@
     "marco": "marco"
   },
   "tints": {
-    "cop": { "shirt": "#2d3e6b", "top": "#2d3e6b", "pants": "#1f2d50", "bottom": "#1f2d50" }
+    "cop": {
+      "shirt": "#2d3e6b",
+      "top": "#2d3e6b",
+      "pants": "#1f2d50",
+      "bottom": "#1f2d50"
+    }
+  },
+  "player": "player",
+  "fpController": "FirstPersonAnimator",
+  "eyeHeight": 1.65,
+  "crouchEyeHeight": 1.05,
+  "sources": {
+    "civ_m1": "Bryce",
+    "civ_m2": "Remy",
+    "civ_m3": "AJ",
+    "civ_f1": "Kaya",
+    "civ_f2": "Megan",
+    "civ_f3": "Shae",
+    "cop_m": "Brian",
+    "cop_f": "Michelle",
+    "dex": "Bryce",
+    "brenda": "Shae",
+    "skater_jo": "Jody",
+    "old_walt": "Leonard",
+    "player": "Ty"
+  },
+  "firstPerson": {
+    "eye": [
+      0,
+      0.08,
+      0.12
+    ],
+    "gripPos": [
+      0,
+      0.04,
+      0.03
+    ],
+    "gripEuler": [
+      0,
+      90,
+      90
+    ],
+    "hipSight": [
+      0.12,
+      -0.11
+    ],
+    "recoilRot": 0.35,
+    "hipUsesAim": true,
+    "gun": "FP_Gun",
+    "gunScale": 1.0
+  },
+  "poses": {
+    "holdUpRangeM": 12,
+    "holdUpConeDeg": 9,
+    "holdUpLingerSec": 1.5,
+    "copAimHoldSec": 0.8
   }
 }

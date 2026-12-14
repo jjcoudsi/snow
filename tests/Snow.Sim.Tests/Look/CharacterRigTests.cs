@@ -19,6 +19,12 @@ namespace Snow.Sim.Tests
     [TestCase("die", RigClip.Die)]
     [TestCase("Aim.fbx", RigClip.Aim)]
     [TestCase("Assets/SNOW/Art/CharacterAnims/walk_casual.fbx", RigClip.Walk)]
+    [TestCase("Pistol_Aim.fbx", RigClip.Aim)]
+    [TestCase("Idle_Breathing", RigClip.Idle)]
+    [TestCase("HandsUp.fbx", RigClip.HandsUp)]
+    [TestCase("Hit_Front", RigClip.Hit)]
+    [TestCase("Death_Front.fbx", RigClip.Die)]
+    [TestCase("Talk_1", RigClip.Talk)]
     public void ClassifiesByLeadingWord(string name, RigClip expected)
     {
       Assert.That(RigClips.TryClassify(name, out var c), Is.True);
@@ -158,6 +164,76 @@ namespace Snow.Sim.Tests
       Assert.That(c.TintFor("pike", true)["shirt"], Is.EqualTo("#2d3e6b"));
       Assert.That(c.TintFor("someone", false)["shirt"], Is.EqualTo("#ff7f6e"));
       Assert.That(CharacterCatalog.Parse("{}").TintFor("someone", false), Is.Null);
+    }
+
+    [TestCase("Pistol_Idle.fbx", FpClip.Idle)]
+    [TestCase("Pistol_Aim", FpClip.Aim)]
+    [TestCase("Assets/SNOW/ThirdParty/Mixamo/Anims/Pistol/Pistol_Shoot.fbx", FpClip.Shoot)]
+    [TestCase("pistol reload 2", FpClip.Reload)]
+    [TestCase("fp_fire", FpClip.Shoot)]
+    public void ClassifiesFirstPersonClips(string name, FpClip expected)
+    {
+      Assert.That(FpClips.TryClassify(name, out var c), Is.True);
+      Assert.That(c, Is.EqualTo(expected));
+    }
+
+    [TestCase("Pistol_Walk")]
+    [TestCase("Pistol_Run.fbx")]
+    [TestCase("Idle")]
+    [TestCase("Aim")]
+    [TestCase("")]
+    [TestCase(null)]
+    public void FirstPersonIgnoresOtherClips(string name)
+    {
+      Assert.That(FpClips.TryClassify(name, out _), Is.False);
+    }
+
+    [Test]
+    public void FirstPersonShootAndReloadPlayOnce()
+    {
+      Assert.That(FpClips.Loops(FpClip.Idle) && FpClips.Loops(FpClip.Aim), Is.True);
+      Assert.That(FpClips.Loops(FpClip.Shoot) || FpClips.Loops(FpClip.Reload), Is.False);
+    }
+
+    [Test]
+    public void CatalogReadsFirstPersonPosesAndSources()
+    {
+      var c = CharacterCatalog.Parse(@"{ ""civilians"": [""civ_a""], ""player"": ""player"", ""sources"": { ""Player"": ""Ty"", ""civ_a"": ""Kaya"" },
+        ""firstPerson"": { ""eye"": [0.1, 0.2], ""recoilRot"": 7, ""hipUsesAim"": false },
+        ""eyeHeight"": 1.6, ""poses"": { ""holdUpRangeM"": 8, ""holdUpConeDeg"": 90, ""copAimHoldSec"": 0.5 } }");
+      Assert.That(c.Player, Is.EqualTo("player"));
+      Assert.That(c.Sources["player"], Is.EqualTo("Ty"));
+      Assert.That(c.FpEye, Is.EqualTo(new[] { 0.1f, 0.2f, 0.12f }), "missing entries keep their defaults");
+      Assert.That(c.FpRecoilRot, Is.EqualTo(1f), "clamped");
+      Assert.That(c.FpHipUsesAim, Is.False);
+      Assert.That(c.EyeHeight, Is.EqualTo(1.6f));
+      Assert.That(c.HoldUpRangeM, Is.EqualTo(8f)); Assert.That(c.HoldUpConeDeg, Is.EqualTo(45f), "clamped");
+      Assert.That(c.CopAimHoldSec, Is.EqualTo(0.5f)); Assert.That(c.HoldUpLingerSec, Is.EqualTo(1.5f), "default");
+      var d = CharacterCatalog.Parse("{}");
+      Assert.That(d.Player, Is.EqualTo("")); Assert.That(d.Sources, Is.Empty);
+    }
+
+    [Test]
+    public void EyeHeightSwitchesOnlyForRiggedPeople()
+    {
+      var c = CharacterCatalog.Parse(@"{ ""eyeHeight"": 1.6, ""crouchEyeHeight"": 1.0 }");
+      Assert.That(c.EyeFor(false, false, 1.65f, 1.8f), Is.EqualTo(1.65f), "old look keeps the config value");
+      Assert.That(c.EyeFor(true, false, 1.65f, 1.8f), Is.EqualTo(1.6f));
+      Assert.That(c.EyeFor(true, true, 1.05f, 1.2f), Is.EqualTo(1.0f));
+      Assert.That(CharacterCatalog.Parse(@"{ ""eyeHeight"": 2.5 }").EyeFor(true, false, 1.65f, 1.8f), Is.EqualTo(1.7f).Within(1e-5), "stays inside the capsule");
+      Assert.That(CharacterCatalog.Parse(@"{ ""eyeHeight"": 0 }").EyeFor(true, false, 1.65f, 1.8f), Is.EqualTo(1.65f), "0 = keep config");
+    }
+
+    [Test]
+    public void AimConeNeedsRangeAndAngle()
+    {
+      // eye at the origin looking down +z
+      Assert.That(CharacterCatalog.InAimCone(0, 0, 0, 0, 0, 1, 0, 0, 10, 12, 9), Is.True);
+      Assert.That(CharacterCatalog.InAimCone(0, 0, 0, 0, 0, 1, 1, 0, 10, 12, 9), Is.True, "about 5.7 degrees off");
+      Assert.That(CharacterCatalog.InAimCone(0, 0, 0, 0, 0, 1, 2, 0, 10, 12, 9), Is.False, "about 11 degrees off");
+      Assert.That(CharacterCatalog.InAimCone(0, 0, 0, 0, 0, 1, 0, 0, 13, 12, 9), Is.False, "out of range");
+      Assert.That(CharacterCatalog.InAimCone(0, 0, 0, 0, 0, 1, 0, 0, -5, 12, 9), Is.False, "behind");
+      Assert.That(CharacterCatalog.InAimCone(0, 0, 0, 0, 0, 1, 0, 0, 5, 0, 9), Is.False, "range 0 = off");
     }
   }
 }

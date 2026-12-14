@@ -117,7 +117,11 @@ namespace Snow.Game
     public float EyeOffset(out float bobAmp)
     {
       var C = _x.C;
-      float eye = Mathf.Lerp(C.eyeHeight, C.crouchHeight, Crouch);
+      // art bible C: 1.65 m for the Mixamo people; only while they are on (characters.json eyeHeight / crouchEyeHeight,
+      // kept under the capsule so the Room 7 exit and doors are unchanged), else SnowConfig as before
+      bool rigged = RiggedCharacters.Enabled; var cat = RiggedCharacters.Catalog;
+      float stand = cat.EyeFor(rigged, false, C.eyeHeight, 1.8f), crouch = cat.EyeFor(rigged, true, C.crouchHeight, 1.2f);
+      float eye = Mathf.Lerp(stand, crouch, Crouch);
       bobAmp = C.headBob * Mathf.Min(1, Speed / C.sprintSpeed) * (OnGround ? 1 : 0) * Mathf.Lerp(1f, 0.3f, _x.Feel.Aim);
       return eye + Mathf.Abs(Mathf.Sin(Bob)) * bobAmp * 2 - bobAmp;
     }

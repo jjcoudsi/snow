@@ -38,11 +38,11 @@ namespace Snow.Sim
       if (Word(n, "talk")) { clip = RigClip.Talk; return true; }
       if (Word(n, "hit")) { clip = RigClip.Hit; return true; }
       if (Word(n, "die") || Word(n, "death")) { clip = RigClip.Die; return true; }
-      if (Word(n, "aim")) { clip = RigClip.Aim; return true; }
+      if (Word(n, "aim") || Word(n, "pistol_aim")) { clip = RigClip.Aim; return true; }  // Mixamo list: Pistol_Aim.fbx
       return false;
     }
 
-    static bool Word(string n, string w)
+    internal static bool Word(string n, string w)
     {
       if (!n.StartsWith(w, StringComparison.Ordinal)) return false;
       if (n.Length == w.Length) return true;
@@ -63,6 +63,38 @@ namespace Snow.Sim
         default: return c.ToString();
       }
     }
+  }
+
+  /// <summary>First-person arms slots (player body on the camera, Game/Characters/FirstPersonArms.cs).</summary>
+  public enum FpClip { Idle, Aim, Shoot, Reload }
+
+  public static class FpClips
+  {
+    public const int Count = 4;
+    public const string Aim = "Aim", Reload = "Reload", Shoot = "Shoot";
+
+    /// <summary>Slot for a first-person clip file: "pistol_" or "fp_" then idle / aim / shoot (or fire) / reload, as in
+    /// MIXAMO_DOWNLOADS.md 4d (Pistol_Idle.fbx, Pistol_Aim.fbx, Pistol_Shoot.fbx, Pistol_Reload.fbx). Case-insensitive.</summary>
+    public static bool TryClassify(string name, out FpClip clip)
+    {
+      clip = FpClip.Idle;
+      if (string.IsNullOrEmpty(name)) return false;
+      string n = name.Trim().ToLowerInvariant();
+      int slash = Math.Max(n.LastIndexOf('/'), n.LastIndexOf('\\'));
+      if (slash >= 0) n = n.Substring(slash + 1);
+      n = n.Replace(' ', '_').Replace('-', '_');
+      if (n.StartsWith("pistol_", StringComparison.Ordinal)) n = n.Substring(7);
+      else if (n.StartsWith("fp_", StringComparison.Ordinal)) n = n.Substring(3);
+      else return false;
+      if (RigClips.Word(n, "idle")) { clip = FpClip.Idle; return true; }
+      if (RigClips.Word(n, "aim")) { clip = FpClip.Aim; return true; }
+      if (RigClips.Word(n, "shoot") || RigClips.Word(n, "fire")) { clip = FpClip.Shoot; return true; }
+      if (RigClips.Word(n, "reload")) { clip = FpClip.Reload; return true; }
+      return false;
+    }
+
+    /// <summary>Idle and Aim loop; Shoot and Reload play once.</summary>
+    public static bool Loops(FpClip c) => c == FpClip.Idle || c == FpClip.Aim;
   }
 
   /// <summary>Animator parameter names shared by the Runtime driver and the Editor builder.</summary>
@@ -155,6 +187,38 @@ namespace Snow.Sim
     public readonly Dictionary<string, string> Cast = new Dictionary<string, string>();
     /// <summary>Tint key ("cop", "civilian", or a cast name) to (material name part, lower case, to hex colour).</summary>
     public readonly Dictionary<string, Dictionary<string, string>> Tints = new Dictionary<string, Dictionary<string, string>>();
+    /// <summary>Model id (as used above, plus "player") to the Mixamo body folder name under
+    /// Assets/SNOW/ThirdParty/Mixamo/Characters/ (MIXAMO_DOWNLOADS.md). The Editor menu SNOW/Build Characters turns each
+    /// into Resources/Characters/&lt;id&gt;.prefab inside that (git-ignored) folder. Keys lower case.</summary>
+    public readonly Dictionary<string, string> Sources = new Dictionary<string, string>();
+
+    // ---- first-person arms (WeaponFeel, Game/Characters/FirstPersonArms.cs) ----
+    /// <summary>Model id of the player's body for the first-person arms ("" = no rigged arms).</summary>
+    public string Player = "";
+    /// <summary>AnimatorController for the arms, at Resources/&lt;Root&gt;/&lt;FpController&gt; (SNOW/Build Characters).</summary>
+    public string FpController = "FirstPersonAnimator";
+    /// <summary>Camera position relative to the Head bone, in body space (x right, y up, z forward), metres.</summary>
+    public float[] FpEye = { 0f, 0.08f, 0.12f };
+    /// <summary>The pistol's grip relative to the RightHand bone: position (metres) and Euler angles (degrees).</summary>
+    public float[] FpGripPos = { 0f, 0.04f, 0.03f }, FpGripEuler = { 0f, 90f, 90f };
+    /// <summary>Where the sight sits on screen at the hip, camera space (x right, y up), metres at the sight's depth.</summary>
+    public float[] FpHipSight = { 0.12f, -0.11f };
+    /// <summary>Share of WeaponFeel's gun rotation (recoil, sway) applied to the whole arms rig (it pivots at the eye).</summary>
+    public float FpRecoilRot = 0.35f;
+    /// <summary>Hold the aim pose at the hip too (third-person pistol idles hold the gun out of view).</summary>
+    public bool FpHipUsesAim = true;
+    /// <summary>Gun-only view model (Resources/Art/&lt;FpGun&gt;, same Slide / Mag / Muzzle / Sight / Eject parts as FP_Pistol,
+    /// but without the baked v1 hands and sleeves) and its scale. Missing: a plain primitive gun.</summary>
+    public string FpGun = "FP_Gun"; public float FpGunScale = 1f;
+
+    // ---- eye height (PlayerMotor; art bible C section 1) ----
+    /// <summary>Standing / crouched eye height while rigged characters are on (0 = keep SnowConfig's).</summary>
+    public float EyeHeight = 1.65f, CrouchEyeHeight = 1.05f;
+
+    // ---- gameplay poses ----
+    /// <summary>A walking pedestrian the player aims the pistol at (within range and cone) puts their hands up and stops,
+    /// for linger seconds after the aim leaves them. Cops hold the aim pose this long after each shot.</summary>
+    public float HoldUpRangeM = 12f, HoldUpConeDeg = 9f, HoldUpLingerSec = 1.5f, CopAimHoldSec = 0.8f;
 
     public bool Empty => Civilians.Count == 0 && Cops.Count == 0 && Cast.Count == 0;
 
@@ -187,7 +251,60 @@ namespace Snow.Sim
         }
         if (tints.KeyAt(i) != null && map.Count > 0) c.Tints[tints.KeyAt(i).ToLowerInvariant()] = map;
       }
+      var src = root["sources"];
+      for (int i = 0; i < src.Count; i++)
+      {
+        string v = src.ValueAt(i).AsString();
+        if (!string.IsNullOrEmpty(v) && src.KeyAt(i) != null) c.Sources[src.KeyAt(i).ToLowerInvariant()] = v;
+      }
+      c.Player = root["player"].AsString(c.Player) ?? "";
+      c.FpController = root["fpController"].AsString(c.FpController);
+      var fp = root["firstPerson"];
+      Floats(fp["eye"], c.FpEye); Floats(fp["gripPos"], c.FpGripPos); Floats(fp["gripEuler"], c.FpGripEuler);
+      Floats(fp["hipSight"], c.FpHipSight);
+      c.FpRecoilRot = Clamp(fp["recoilRot"].AsFloat(c.FpRecoilRot), 0f, 1f);
+      c.FpHipUsesAim = fp["hipUsesAim"].AsBool(c.FpHipUsesAim);
+      c.FpGun = fp["gun"].AsString(c.FpGun) ?? "";
+      c.FpGunScale = Clamp(fp["gunScale"].AsFloat(c.FpGunScale), 0.1f, 5f);
+      c.EyeHeight = root["eyeHeight"].AsFloat(c.EyeHeight);
+      c.CrouchEyeHeight = root["crouchEyeHeight"].AsFloat(c.CrouchEyeHeight);
+      var poses = root["poses"];
+      c.HoldUpRangeM = Clamp(poses["holdUpRangeM"].AsFloat(c.HoldUpRangeM), 0f, 60f);
+      c.HoldUpConeDeg = Clamp(poses["holdUpConeDeg"].AsFloat(c.HoldUpConeDeg), 0f, 45f);
+      c.HoldUpLingerSec = Clamp(poses["holdUpLingerSec"].AsFloat(c.HoldUpLingerSec), 0f, 10f);
+      c.CopAimHoldSec = Clamp(poses["copAimHoldSec"].AsFloat(c.CopAimHoldSec), 0f, 5f);
       return c;
+    }
+
+    static float Clamp(float v, float lo, float hi) => float.IsNaN(v) ? lo : v < lo ? lo : v > hi ? hi : v;
+
+    /// <summary>Copies up to into.Length numbers from a JSON array; anything missing or not a number keeps its default.</summary>
+    static void Floats(JsonNode arr, float[] into)
+    {
+      for (int i = 0; i < into.Length && i < arr.Count; i++) into[i] = arr[i].AsFloat(into[i]);
+    }
+
+    /// <summary>Standing (crouch false) or crouched eye height. Rigged people on and a sane catalog value: the catalog's,
+    /// kept at least 0.1 m under the player's capsule top and above 0.5 m; otherwise the config value (old look).</summary>
+    public float EyeFor(bool rigged, bool crouch, float configEye, float capsuleHeight)
+    {
+      float v = crouch ? CrouchEyeHeight : EyeHeight;
+      if (!rigged || !(v > 0f)) return configEye;
+      float top = capsuleHeight - 0.1f;
+      return v > top ? top : v < 0.5f ? 0.5f : v;
+    }
+
+    /// <summary>True when target is within range of the eye and inside the cone (half-angle, degrees) around the unit
+    /// aim direction (fx, fy, fz). Plain floats so the Runtime needs no conversions.</summary>
+    public static bool InAimCone(float ex, float ey, float ez, float fx, float fy, float fz, float tx, float ty, float tz, float range, float coneDeg)
+    {
+      float dx = tx - ex, dy = ty - ey, dz = tz - ez;
+      float d2 = dx * dx + dy * dy + dz * dz;
+      if (!(range > 0f) || d2 > range * range || d2 < 1e-6f) return false;
+      float along = dx * fx + dy * fy + dz * fz;
+      if (along <= 0f) return false;
+      double cos = Math.Cos(coneDeg * Math.PI / 180.0);
+      return along * along >= cos * cos * d2;
     }
 
     static void Strings(JsonNode arr, List<string> into)

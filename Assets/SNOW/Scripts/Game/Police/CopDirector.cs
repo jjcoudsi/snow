@@ -22,6 +22,8 @@ namespace Snow.Game
     public float Yaw, FireT, DownT, Flank, Fall, Flinch, FlinchYaw;
     /// <summary>Set per frame by movement: standing and aiming at the player at AimDist metres. The shot itself is on the fixed tick.</summary>
     public bool Aiming; public float AimDist;
+    /// <summary>Rigged cops: seconds left of the aim pose after a shot (characters.json poses.copAimHoldSec).</summary>
+    public float AimHold;
     public bool Tumbling;
     public CopMode LastMode;
     // M1: the brain's latest intent (per fixed tick) and the cached NavMesh path towards its MoveTo
@@ -34,7 +36,7 @@ namespace Snow.Game
     public void ResetForSpawn()
     {
       Id = 0; Rec = null; Model = null; Pos = Target = RaidTo = default;
-      Yaw = FireT = DownT = Flank = Fall = Flinch = FlinchYaw = 0; Aiming = false; AimDist = 0; Tumbling = false;
+      Yaw = FireT = DownT = Flank = Fall = Flinch = FlinchYaw = 0; Aiming = false; AimDist = 0; Tumbling = false; AimHold = 0;
       LastMode = default; Intent = default; HasIntent = false;
       Path.Clear(); PathIdx = 0; PathGoal = default; PathOk = false;
     }
@@ -381,6 +383,7 @@ namespace Snow.Game
         Arrest01 = Mathf.Max(Arrest01, it.Arrest01);
         if (it.Fire)
         {
+          c.AimHold = RiggedCharacters.Catalog.CopAimHoldSec;  // rigged: gun up for every shot (MoveM1)
           Vector3 muzzle = c.Pos + Vector3.up * 1.4f;
           _x.Sfx.PlayAt("copShot", muzzle); _x.Sfx.Captions.PushAt("cap.gunshot", muzzle, true);
           if (_x.Mood != null) _x.Mood.NotifyShot();
@@ -431,7 +434,7 @@ namespace Snow.Game
       if (c.HasIntent)
       {
         var it = c.Intent;
-        m.aiming = it.Aiming;
+        m.aiming = it.Aiming || (m.Rigged && c.AimHold > 0f);  // procedural cops keep today's pose
         if (it.Move)
         {
           Vector3 goal = GameContext.ToUnity(it.MoveTo); goal.y = 0;
@@ -467,6 +470,7 @@ namespace Snow.Game
         if (it.Face) { Vector3 f = GameContext.ToUnity(it.FaceAt) - c.Pos; if (f.x * f.x + f.z * f.z > 0.0001f) c.Yaw = Mathf.Atan2(f.x, f.z); }
       }
       c.Rec.Pos = GameContext.ToSim(c.Pos);
+      c.AimHold = Mathf.Max(0f, c.AimHold - dt);
       c.Flinch = Mathf.Max(0, c.Flinch - dt * 4f);
       float fl = Mathf.Min(1f, c.Flinch);
       m.transform.position = c.Pos + Vector3.up * 0.25f;

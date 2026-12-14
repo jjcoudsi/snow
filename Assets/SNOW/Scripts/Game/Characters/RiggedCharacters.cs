@@ -4,6 +4,9 @@
 //   Resources/Data/characters.json         lists model ids for civilians / cops / cast (Sim CharacterCatalog)
 //   Resources/<root>/<id>                  a model or prefab with a Humanoid avatar (FBX import: Rig > Humanoid)
 //   Resources/<root>/<controller>          the AnimatorController from menu SNOW/Build Character Animator
+// Resources/<root> can be Assets/SNOW/Resources/Characters/ or, for the git-ignored Mixamo download
+// (docs/studio/wave4/MIXAMO_DOWNLOADS.md section 6), Assets/SNOW/ThirdParty/Mixamo/Resources/Characters/, which the menu
+// SNOW/Build Character Animator fills with one prefab per characters.json "sources" entry plus both controllers.
 // Otherwise it returns false and Person builds today's procedural person, so the game runs unchanged without the files.
 // Rigged characters never go through SnowArt.Spawn (which strips Animators from Resources/Art models).
 using System.Collections.Generic;
@@ -53,6 +56,20 @@ namespace Snow
       foreach (var id in _catalog.Cops) if (Model(id) != null) return true;
       foreach (var kv in _catalog.Cast) if (Model(kv.Value) != null) return true;
       return false;
+    }
+
+    /// <summary>A model or prefab at Resources/&lt;root&gt;/&lt;id&gt; (cached; null when missing). Used for the player's arms too.</summary>
+    public static GameObject LoadModel(string id)
+    {
+      Load();
+      return string.IsNullOrEmpty(id) ? null : Model(id);
+    }
+
+    /// <summary>An AnimatorController at Resources/&lt;root&gt;/&lt;name&gt; (null when missing).</summary>
+    public static RuntimeAnimatorController LoadController(string name)
+    {
+      Load();
+      return string.IsNullOrEmpty(name) ? null : Resources.Load<RuntimeAnimatorController>(_catalog.Root + "/" + name);
     }
 
     static GameObject Model(string id)
