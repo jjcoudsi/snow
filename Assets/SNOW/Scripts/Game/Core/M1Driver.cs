@@ -2,7 +2,6 @@
 // M1 switch-on: the Runtime side of one M1Run tick (20 Hz). Gathers what the Runtime knows (cop
 // perception, player input, the camera view test, the bench key), ticks M1Run, and acts on the result:
 // cop intents and spawns through CopDirector, the bench outcome, caught / passed-out wake-ups.
-// Legacy mode never touches this class.
 using UnityEngine;
 
 namespace Snow.Game

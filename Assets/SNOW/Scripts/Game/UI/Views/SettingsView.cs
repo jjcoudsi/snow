@@ -60,7 +60,7 @@ namespace Snow.Game
       }
       for (int i = 0; i < Window; i++)
       {
-        var r = El(Root, null, "menu-row settings-row");
+        var r = El(Root, null, "menu-row settings-row");  // loc-ok: USS class names
         r.pickingMode = PickingMode.Position;
         _rowTitle[i] = Txt(r, null, "menu-row-title");
         _rowValue[i] = Txt(r, null, "settings-value");

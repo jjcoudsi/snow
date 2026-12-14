@@ -26,7 +26,7 @@ namespace Snow.Sim.Tests.Text
     // ---- ratchets ------------------------------------------------------------------------------
 
     /// <summary>Player-facing literals counted on 2026-12-08. Lower it as code moves to Loc; never raise it.</summary>
-    const int LiteralRatchet = 42;
+    const int LiteralRatchet = 0;
 
     /// <summary>Ids code references that en.json lacks, as of 2026-12-08 (writer adds them, then delete here).</summary>
     internal static readonly HashSet<string> KnownMissing = new HashSet<string>(StringComparer.Ordinal)

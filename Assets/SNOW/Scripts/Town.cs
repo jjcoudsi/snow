@@ -3,13 +3,15 @@
 // eleven rounded buildings with signs and awnings, palms, a pier, cars, lamps and Snowcap props.
 // The beach is to +z ("south" on the compass); every building has box colliders.
 using System.Collections.Generic;
+using Snow.Sim.Text;
 using UnityEngine;
 
 namespace Snow
 {
   public class BuildingDef
   {
-    public string id; public int i, j; public string[] label; public string wall, trim; public float h; public string signBg, signFg;
+    public string id; public int i, j; public string[] label;  // label: en.json sign.* ids, one per sign line
+    public string wall, trim; public float h; public string signBg, signFg;
     public BuildingDef(string id, int i, int j, string[] label, string wall, string trim, float h, string signBg, string signFg)
     { this.id = id; this.i = i; this.j = j; this.label = label; this.wall = wall; this.trim = trim; this.h = h; this.signBg = signBg; this.signFg = signFg; }
   }
@@ -34,18 +36,26 @@ namespace Snow
     public Rect park;
 
     static readonly BuildingDef[] DEFS = {
-      new BuildingDef("motel", 0, 0, new[] { "SUNRISE MOTEL", "vacancy" }, "#ffb3a7", "#e2574c", 7, "#ffdf6b", "#c0392b"),
-      new BuildingDef("diner", 1, 0, new[] { "MEL'S DINER", "pie all day" }, "#fff0a8", "#e9a23b", 6, "#ff6b6b", "#ffffff"),
-      new BuildingDef("apts", 2, 0, new[] { "PALM APTS" }, "#b9eedb", "#3fae8c", 12, "#3fae8c", "#ffffff"),
-      new BuildingDef("garage", 3, 0, new[] { "GARAGE", "for sale" }, "#d4cfc8", "#8a8279", 6, "#555555", "#ffd34d"),
-      new BuildingDef("laundro", 0, 1, new[] { "SUDS", "laundromat" }, "#cfe0ff", "#5b7fe0", 6, "#5b7fe0", "#ffffff"),
-      new BuildingDef("police", 2, 1, new[] { "POLICE" }, "#e3e8f2", "#2d3e6b", 9, "#2d3e6b", "#ffffff"),
-      new BuildingDef("apts2", 3, 1, new[] { "SEAVIEW FLATS" }, "#ffd0e6", "#d0609a", 11, "#d0609a", "#ffffff"),
-      new BuildingDef("arcade", 0, 2, new[] { "PIXEL ARCADE" }, "#ddc6ff", "#7a4fd6", 7, "#1b1036", "#ff6fe0"),
-      new BuildingDef("shops", 1, 2, new[] { "STRIP MALL", "deals deals deals" }, "#fff3d1", "#d1a640", 6, "#d1a640", "#ffffff"),
-      new BuildingDef("church", 2, 2, new[] { "BAYVIEW CHAPEL" }, "#f7f1e6", "#a8764e", 9, "#a8764e", "#ffffff"),
-      new BuildingDef("depot", 3, 2, new[] { "SNOWCAP", "bottling depot" }, "#eaf7ff", "#2f7fe0", 8, "#2f7fe0", "#eaf7ff"),
+      new BuildingDef("motel", 0, 0, new[] { "sign.motel.name", "sign.motel.tag" }, "#ffb3a7", "#e2574c", 7, "#ffdf6b", "#c0392b"),
+      new BuildingDef("diner", 1, 0, new[] { "sign.diner.name", "sign.diner.tag" }, "#fff0a8", "#e9a23b", 6, "#ff6b6b", "#ffffff"),
+      new BuildingDef("apts", 2, 0, new[] { "sign.apts.name" }, "#b9eedb", "#3fae8c", 12, "#3fae8c", "#ffffff"),
+      new BuildingDef("garage", 3, 0, new[] { "sign.garage.name", "sign.garage.tag" }, "#d4cfc8", "#8a8279", 6, "#555555", "#ffd34d"),
+      new BuildingDef("laundro", 0, 1, new[] { "sign.laundro.name", "sign.laundro.tag" }, "#cfe0ff", "#5b7fe0", 6, "#5b7fe0", "#ffffff"),
+      new BuildingDef("police", 2, 1, new[] { "sign.police.name" }, "#e3e8f2", "#2d3e6b", 9, "#2d3e6b", "#ffffff"),
+      new BuildingDef("apts2", 3, 1, new[] { "sign.apts2.name" }, "#ffd0e6", "#d0609a", 11, "#d0609a", "#ffffff"),
+      new BuildingDef("arcade", 0, 2, new[] { "sign.arcade.name" }, "#ddc6ff", "#7a4fd6", 7, "#1b1036", "#ff6fe0"),
+      new BuildingDef("shops", 1, 2, new[] { "sign.shops.name", "sign.shops.tag" }, "#fff3d1", "#d1a640", 6, "#d1a640", "#ffffff"),
+      new BuildingDef("church", 2, 2, new[] { "sign.church.name" }, "#f7f1e6", "#a8764e", 9, "#a8764e", "#ffffff"),
+      new BuildingDef("depot", 3, 2, new[] { "sign.depot.name", "sign.depot.tag" }, "#eaf7ff", "#2f7fe0", 8, "#2f7fe0", "#eaf7ff"),
     };
+
+    /// <summary>Resolves sign line ids (en.json "sign.*") to display text through Loc.</summary>
+    static string[] SignText(string[] ids)
+    {
+      var lines = new string[ids.Length];
+      for (int k = 0; k < ids.Length; k++) lines[k] = Loc.Get(ids[k]);
+      return lines;
+    }
 
     public static Rect BlockRect(int i, int j)
     {
@@ -192,7 +202,7 @@ namespace Snow
           Vector3 c = g.InverseTransformPoint(br.bounds.center);
           signPos = new Vector3(c.x, c.y, c.z + br.bounds.extents.z + 0.12f);
         }
-        Shapes.Sign(g, d.label, d.signBg, d.signFg, 9, 2.2f, signPos);
+        Shapes.Sign(g, SignText(d.label), d.signBg, d.signFg, 9, 2.2f, signPos);
         Collider(g, new Vector3(0, d.h / 2, 0), new Vector3(w, d.h, dep));
         return built;
       }
@@ -243,7 +253,7 @@ namespace Snow
         string[] fl = { "#ff6f9a", "#ffd34d", "#ffffff" };
         for (int f = 0; f < 3; f++) Shapes.Sphere(g, 0.09f, fl[f], new Vector3(sx + Mathf.Cos(f * 2.1f) * 0.3f, 1.1f, hz + 0.6f + Mathf.Sin(f * 2.1f) * 0.3f));
       }
-      Shapes.Sign(g, d.label, d.signBg, d.signFg, 9, 2.2f, new Vector3(0, d.h - 1.3f, hz + 0.25f));
+      Shapes.Sign(g, SignText(d.label), d.signBg, d.signFg, 9, 2.2f, new Vector3(0, d.h - 1.3f, hz + 0.25f));
       Collider(g, new Vector3(0, d.h / 2, 0), new Vector3(w, d.h, dep));
       return built;
     }
@@ -330,7 +340,7 @@ namespace Snow
       Shapes.Cyl(g, 0.18f, 4, "#777777", new Vector3(-3, 2, 0));
       Shapes.Cyl(g, 0.18f, 4, "#777777", new Vector3(3, 2, 0));
       Shapes.RBox(g, 9.4f, 3.4f, 0.2f, 0.08f, "#1d4f99", new Vector3(0, 3.3f, -0.05f));
-      Shapes.Sign(g, new[] { "SNOWCAP COLA", "it hits different" }, "#2f7fe0", "#eaf7ff", 9, 3, new Vector3(0, 5, 0.12f));
+      Shapes.Sign(g, SignText(new[] { "sign.billboard.name", "sign.billboard.tag" }), "#2f7fe0", "#eaf7ff", 9, 3, new Vector3(0, 5, 0.12f));
       Collider(g, new Vector3(0, 3, 0), new Vector3(6.6f, 6, 0.6f));
     }
 

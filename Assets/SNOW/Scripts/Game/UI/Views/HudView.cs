@@ -108,7 +108,7 @@ namespace Snow.Game
       var compass = El(cw, "compass");
       for (int i = 0; i < 4; i++)
       {
-        _letters[i] = Txt(compass, null, i == 0 ? "txt compass-letter compass-letter--north" : "txt compass-letter");
+        _letters[i] = Txt(compass, null, i == 0 ? "txt compass-letter compass-letter--north" : "txt compass-letter");  // loc-ok: USS class names
         _letters[i].usageHints = UsageHints.DynamicTransform;
       }
       _mark = Add(compass, new ShapeIcon(ShapeIcon.Kind.Diamond), "compass-mark");
@@ -119,7 +119,7 @@ namespace Snow.Game
 
       // crosshair
       _cross = El(Root, "crosshair");
-      for (int i = 0; i < 4; i++) { _arms[i] = El(_cross, null, i < 2 ? "ch-arm ch-arm--h" : "ch-arm ch-arm--v"); _arms[i].usageHints = UsageHints.DynamicTransform; }
+      for (int i = 0; i < 4; i++) { _arms[i] = El(_cross, null, i < 2 ? "ch-arm ch-arm--h" : "ch-arm ch-arm--v"); _arms[i].usageHints = UsageHints.DynamicTransform; }  // loc-ok: USS class names
       El(_cross, null, "ch-dot");
       _hit = El(_cross, "hitmark");
       _hit.usageHints = UsageHints.DynamicTransform;
@@ -140,13 +140,13 @@ namespace Snow.Game
 
       // notes
       var notes = El(Root, "notes");
-      for (int i = 0; i < _notes.Length; i++) { _notes[i] = Txt(notes, null, "txt note"); _notes[i].style.display = DisplayStyle.None; }
+      for (int i = 0; i < _notes.Length; i++) { _notes[i] = Txt(notes, null, "txt note"); _notes[i].style.display = DisplayStyle.None; }  // loc-ok: USS class names
 
       // banner, caption, saved
       _bannerWrap = El(Root, "banner-wrap");
       _banner = Txt(_bannerWrap, "search-banner");
       _captionWrap = El(Root, "caption-wrap");
-      for (int i = 0; i < _captions.Length; i++) { _captions[i] = Txt(_captionWrap, null, "txt caption caption--medium"); _captions[i].style.display = DisplayStyle.None; }
+      for (int i = 0; i < _captions.Length; i++) { _captions[i] = Txt(_captionWrap, null, "txt caption caption--medium"); _captions[i].style.display = DisplayStyle.None; }  // loc-ok: USS class names
       var pips = El(Root, "pips", "layer");
       for (int i = 0; i < PipPool; i++)
       {
@@ -172,9 +172,9 @@ namespace Snow.Game
       {
         _slots[i] = El(_hotbar, null, "slot");
         _glyphs[i] = Add(_slots[i], new HotbarGlyph(), "slot-glyph");
-        var key = Txt(_slots[i], null, "txt slot-key");
+        var key = Txt(_slots[i], null, "txt slot-key");  // loc-ok: USS class names
         key.text = Loc.Int(i + 1);
-        _slotCount[i] = Txt(_slots[i], null, "txt slot-count");
+        _slotCount[i] = Txt(_slots[i], null, "txt slot-count");  // loc-ok: USS class names
         _slotN[i] = long.MinValue;
       }
 
@@ -185,7 +185,7 @@ namespace Snow.Game
       _cashClean = Txt(box, "cash-clean");
       var chip = El(cash, "phone-chip");
       Add(chip, new ShapeIcon(ShapeIcon.Kind.Phone), "phone-glyph");
-      _phoneBadge = Txt(chip, "phone-badge", "txt badge");
+      _phoneBadge = Txt(chip, "phone-badge", "txt badge");  // loc-ok: USS class names
 
       Show(_bannerWrap, false); Show(_captionWrap, false); Show(_known, false); Show(_health, false);
       Show(_objective, false); Show(_mark, false); Show(_pack, false); Show(_promptWrap, false);

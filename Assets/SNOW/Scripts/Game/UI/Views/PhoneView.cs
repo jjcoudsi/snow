@@ -70,8 +70,8 @@ namespace Snow.Game
         var t = El(_home, null, "app-tile");
         var icon = Add(t, new AppIcon(), "app-icon");
         icon.Set((PhoneApp)i);
-        Txt(t, null, "txt app-label").text = Loc.Get(PhoneModel.AppLabelId((PhoneApp)i));
-        _tileBadge[i] = Txt(t, null, "txt badge");
+        Txt(t, null, "txt app-label").text = Loc.Get(PhoneModel.AppLabelId((PhoneApp)i));  // loc-ok: USS class names
+        _tileBadge[i] = Txt(t, null, "txt badge");  // loc-ok: USS class names
         _tileBadge[i].style.display = DisplayStyle.None;
         _tiles[i] = t;
       }
@@ -80,8 +80,8 @@ namespace Snow.Game
       for (int i = 0; i < Rows; i++)
       {
         var r = El(_list, null, "row");
-        _rowTitle[i] = Txt(r, null, "txt row-title");
-        _rowSub[i] = Txt(r, null, "txt row-sub");
+        _rowTitle[i] = Txt(r, null, "txt row-title");  // loc-ok: USS class names
+        _rowSub[i] = Txt(r, null, "txt row-sub");  // loc-ok: USS class names
         _rowPips[i] = El(r, null, "pips");
         _pips[i] = new VisualElement[5];
         for (int k = 0; k < 5; k++) _pips[i][k] = El(_rowPips[i], null, "pip");

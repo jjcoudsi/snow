@@ -65,12 +65,12 @@ namespace Snow.Sim.Save
     public static SaveAttempt TryBuild(GameState s, string slotId, SaveKind kind, in SaveGateInput frame,
                                        string savedUtc = null, string label = null)
     {
-      if (!SaveSlots.IsValid(slotId)) return SaveAttempt.No(ReasonBadSlot, "unknown slot");
-      if (kind == SaveKind.Manual && !SaveSlots.IsManual(slotId)) return SaveAttempt.No(ReasonBadSlot, "manual save to " + slotId);
-      if (kind == SaveKind.Auto && !SaveSlots.IsAuto(slotId)) return SaveAttempt.No(ReasonBadSlot, "autosave to " + slotId);
+      if (!SaveSlots.IsValid(slotId)) return SaveAttempt.No(ReasonBadSlot, "unknown slot");  // loc-ok: dev detail, logged by Autosaver; the player sees ReasonId text
+      if (kind == SaveKind.Manual && !SaveSlots.IsManual(slotId)) return SaveAttempt.No(ReasonBadSlot, "manual save to " + slotId);  // loc-ok: dev detail, logged by Autosaver; the player sees ReasonId text
+      if (kind == SaveKind.Auto && !SaveSlots.IsAuto(slotId)) return SaveAttempt.No(ReasonBadSlot, "autosave to " + slotId);  // loc-ok: dev detail, logged by Autosaver; the player sees ReasonId text
       if (s == null) return SaveAttempt.No(SaveReason.Invalid, "no state");
       SaveGateResult calm = Calm(s, frame);
-      if (!calm.Ok) return SaveAttempt.No(calm.ReasonId, "not calm");
+      if (!calm.Ok) return SaveAttempt.No(calm.ReasonId, "not calm");  // loc-ok: dev detail, logged by Autosaver; the player sees ReasonId text
       string text = SaveCodec.Write(SaveCodec.Capture(s, savedUtc, label), out string err);
       if (text == null) return SaveAttempt.No(SaveReason.Invalid, err);
       int bytes = Encoding.UTF8.GetByteCount(text);

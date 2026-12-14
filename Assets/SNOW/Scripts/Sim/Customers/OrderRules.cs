@@ -1,6 +1,6 @@
 // Snow.Sim customers: the numbers the order board runs on (W2-05).
-// Legacy() = today's prototype (SnowConfig defaults, SnowGame.MakeOrder and the order timer in
-// SnowGame.Play), plus two fixes: orders expire 2 game hours after due with one miss penalty (OJ-01),
+// Legacy() = the original prototype numbers (SnowConfig defaults),
+// plus two fixes: orders expire 2 game hours after due with one miss penalty (OJ-01),
 // and a customer never has two open orders (G-08, OJ-02).
 using System.Collections.Generic;
 

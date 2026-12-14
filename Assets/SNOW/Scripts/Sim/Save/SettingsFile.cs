@@ -94,18 +94,18 @@ namespace Snow.Sim.Save
       try
       {
         if (string.IsNullOrWhiteSpace(text)) { detail = "empty"; return new SettingsData(); }
-        if (text.Length > MaxBytes) { detail = "too big"; return new SettingsData(); }
+        if (text.Length > MaxBytes) { detail = "too big"; return new SettingsData(); }  // loc-ok: dev detail, logged by SettingsController
         if (!JsonReader.TryParse(text, JsonReader.DefaultMaxDepth, MaxBytes, out JsonNode root, out string perr) || !root.IsObject)
-        { detail = perr ?? "root is not an object"; return new SettingsData(); }
+        { detail = perr ?? "root is not an object"; return new SettingsData(); }  // loc-ok: dev detail, logged by SettingsController
         if (!root["schemaVersion"].TryGetInt(out int v) || v < 1 || v > CurrentSchema) { detail = "schema"; return new SettingsData(); }
         JsonNode node = root["settings"];
-        if (!node.IsObject) { detail = "settings missing"; return new SettingsData(); }
+        if (!node.IsObject) { detail = "settings missing"; return new SettingsData(); }  // loc-ok: dev detail, logged by SettingsController
         var d = new SettingsData();
         var sj = new StateJson();
         sj.Fill(d, node, "settings");
         if (sj.Errors.Count > 0) { detail = string.Join("; ", sj.Errors); return new SettingsData(); }
         int fixedCount = d.Clamp();
-        if (fixedCount > 0) detail = fixedCount + " values clamped";
+        if (fixedCount > 0) detail = fixedCount + " values clamped";  // loc-ok: dev detail, logged by SettingsController
         ok = true;
         return d;
       }

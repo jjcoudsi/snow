@@ -40,9 +40,9 @@ namespace Snow.Game
       _pipsRow = El(pr, null, "pips");
       for (int i = 0; i < MaxPips; i++) _pips[i] = El(_pipsRow, null, "pip");
       _actions = El(_panel, "sale-actions");
-      _main = Txt(_actions, null, "txt sale-action sale-action--main");
-      _alt = Txt(_actions, null, "txt sale-action");
-      _walk = Txt(_actions, null, "txt sale-action");
+      _main = Txt(_actions, null, "txt sale-action sale-action--main");  // loc-ok: USS class names
+      _alt = Txt(_actions, null, "txt sale-action");  // loc-ok: USS class names
+      _walk = Txt(_actions, null, "txt sale-action");  // loc-ok: USS class names
       _outcome = Txt(_panel, "sale-outcome");
       Root.style.display = DisplayStyle.None;
     }

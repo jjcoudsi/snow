@@ -855,7 +855,7 @@ namespace Snow
         if (!limiter.enabled) limiter.enabled = true;
         return;
       }
-      AudioListener[] all = UnityEngine.Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None);
+      AudioListener[] all = UnityEngine.Object.FindObjectsByType<AudioListener>();
       AudioListener l = null;
       for (int i = 0; i < all.Length; i++) if (all[i].isActiveAndEnabled) { l = all[i]; break; }
       if (l == null) return;

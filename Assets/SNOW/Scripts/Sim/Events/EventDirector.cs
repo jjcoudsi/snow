@@ -147,12 +147,12 @@ namespace Snow.Sim.Events
       return id;
     }
 
-    public const string ReasonRolled = "quiet roll";
-    public const string ReasonForced = "quiet limit";
+    public const string ReasonRolled = "quiet roll";  // loc-ok: dev diagnostic (EventsState.LastReason), never shown
+    public const string ReasonForced = "quiet limit";  // loc-ok: dev diagnostic (EventsState.LastReason), never shown
     /// <summary>Forced pick that only passed its own cooldown (no-repeat window relaxed).</summary>
-    public const string ReasonForcedRepeat = "quiet limit, repeat allowed";
-    public const string ReasonStarved = "quiet limit, nothing eligible";
-    public const string ReasonRollEmpty = "roll hit, nothing eligible";
+    public const string ReasonForcedRepeat = "quiet limit, repeat allowed";  // loc-ok: dev diagnostic (EventsState.LastReason), never shown
+    public const string ReasonStarved = "quiet limit, nothing eligible";  // loc-ok: dev diagnostic (EventsState.LastReason), never shown
+    public const string ReasonRollEmpty = "roll hit, nothing eligible";  // loc-ok: dev diagnostic (EventsState.LastReason), never shown
 
     void TickLive(EventsState s, in StreetContext ctx, Pcg32 rng, EventQueue events)
     {
