@@ -313,7 +313,7 @@ namespace Snow.Game
       if (hud != null && hud.PhoneOpen != Router.Phone.IsOpen)
       {
         if (hud.PhoneOpen) { Router.Phone.Open(_x.Sim.Story.Inbox, hud.Reads); Router.Focus.Push(UiLayer.Phone); }
-        else Router.ClosePhone();
+        else Router.ClosePhone("mirror");
       }
 
       bool paused = scene == SnowGame.Scene.Pause;

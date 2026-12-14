@@ -156,7 +156,7 @@ namespace Snow.Game
       _routerStop = stop;
       if (stop)
       {
-        router.StopStarted(); if (PhoneOpen && !owner.RouterDriven) OpenPhone(false);
+        router.StopStarted(); if (PhoneOpen && !owner.RouterDriven) OpenPhone(false, "copStop");
         var c = _x.Cops.Nearest(_x.Motor.Pos); if (c != null) Pip(PipKind.Whistle, c.Pos);  // the cop who called the stop
       }
       else router.StopEnded();
@@ -191,8 +191,9 @@ namespace Snow.Game
       _snap.Build(gs, facts, Feed, Reads);
     }
 
-    void OpenPhone(bool open)
+    void OpenPhone(bool open, string reason = "tab")
     {
+      if (!open && PhoneOpen) Debug.Log("SNOW phone closed (IMGUI): " + reason + " (frame " + Time.frameCount + ")");
       PhoneOpen = open;
       if (open)
       {
@@ -222,7 +223,7 @@ namespace Snow.Game
         if (w != 0) cb.Cycle(w < 0 ? 1 : -1);
         return;
       }
-      if (SnowInput.Pressed(K.Tab)) OpenPhone(!PhoneOpen);
+      if (_x.Ui.PhoneKey) OpenPhone(!PhoneOpen);  // UiDriver is the only Tab reader (read once per frame)
       PhoneRaise += ((PhoneOpen ? 1 : 0) - PhoneRaise) * (1f - Mathf.Exp(-12f * dt));
       float wheel = SnowInput.Scroll();
       if (PhoneOpen)

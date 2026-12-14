@@ -49,13 +49,31 @@ namespace Snow.Game
     /// <summary>True while the router owns phone/pause/sale input (views on, Play or Pause).</summary>
     public bool Driving { get; private set; }
 
+    /// <summary>This frame's phone key (Tab), read once at the top of <see cref="Frame"/>. UiDriver is the only
+    /// reader of Tab: the router uses it when <see cref="Driving"/>, otherwise HudPresenter's IMGUI phone does.
+    /// A press only counts after a frame with the key up, so one held press can never toggle twice.</summary>
+    public bool PhoneKey { get; private set; }
+    bool _phoneKeyHeld;
+
+    void ReadPhoneKey()
+    {
+      bool held = SnowInput.Held(K.Tab);
+      PhoneKey = SnowInput.Pressed(K.Tab) && !_phoneKeyHeld;
+      _phoneKeyHeld = held;
+    }
+
+    System.Action<string> _logClose;
+    void LogPhoneClosed(string reason) => Debug.Log("SNOW phone closed: " + reason + " (frame " + Time.frameCount + ")");
+
     public Act Frame(SnowGame.Scene scene)
     {
+      ReadPhoneKey();
       var o = HudOwner.Current;
       if (o != null) { o.RouterDriven = o.ViewsOn; o.MirrorLegacy = !o.ViewsOn; }
       Driving = o != null && o.ViewsOn && (scene == SnowGame.Scene.Play || scene == SnowGame.Scene.Pause);
       if (!Driving) return Act.None;
       var r = o.Router; var hud = _x.Hud;
+      r.PhoneClosed = _logClose ?? (_logClose = LogPhoneClosed);
       r.Reads = hud.Reads;  // one set of read marks for the badge and the Messages app
       r.BeginFrame();
       r.Sync();
@@ -64,7 +82,7 @@ namespace Snow.Game
       if (scene == SnowGame.Scene.Pause && top != UiLayer.Menu) return Act.Resume;
 
       if (o.HandleSettingsInput()) return Act.None;  // SettingsView owns its keys (Bindings capture, sliders) first
-      var cmd = Read(top);
+      var cmd = Read(top, PhoneKey);
       if (cmd == UiCommand.None) return Act.None;
       var snap = hud.Snapshot;
       var gate = snap == null || snap.SaveBlockedId == null ? SaveGateResult.Calm : SaveGateResult.No(snap.SaveBlockedId);
@@ -104,10 +122,10 @@ namespace Snow.Game
     /// <summary>Title screen: the newest save, if any.</summary>
     public Act Continue() => _x.Save.LatestSlot() != null ? Load(_x.Save.LatestSlot()) : Act.None;
 
-    static UiCommand Read(UiLayer top)
+    static UiCommand Read(UiLayer top, bool phoneKey)
     {
       if (SnowInput.Pressed(K.Escape) || SnowInput.Pressed(K.P)) return UiCommand.Escape;
-      if (SnowInput.Pressed(K.Tab)) return UiCommand.Phone;
+      if (phoneKey) return UiCommand.Phone;
       if (top == UiLayer.Gameplay) return SnowInput.Pressed(K.D6) ? UiCommand.Phone : UiCommand.None;
       if (SnowInput.Pressed(K.E) || SnowInput.Pressed(K.Enter)) return UiCommand.Select;
       if (SnowInput.Pressed(K.Q)) return UiCommand.Back;

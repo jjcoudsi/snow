@@ -29,6 +29,12 @@ namespace Snow.Sim.UI
     public readonly SaveGate Gate = new SaveGate();
     public PhoneReadMarks Reads = new PhoneReadMarks();
 
+    /// <summary>Called with a short reason ("tab", "esc", "back", "sale", "talk", "copStop", "screen", "reset")
+    /// every time an open phone closes. The Runtime logs it so a phone that shuts by itself can be traced.</summary>
+    public System.Action<string> PhoneClosed;
+    /// <summary>Why the phone last closed, or null if it has not closed yet.</summary>
+    public string LastPhoneCloseReason { get; private set; }
+
     public CursorPolicy Cursor => Focus.Cursor;
 
     /// <summary>Gate and save age; the Runtime sets it once per frame. Pause and the phone's menus open with it.</summary>
@@ -64,20 +70,22 @@ namespace Snow.Sim.UI
     /// on load call Reset(false), then put the loaded read marks in <see cref="Reads"/>.</summary>
     public void Reset(bool clearReads)
     {
+      bool wasOpen = Phone.IsOpen;
       Focus.Reset(); Phone.Reset(); Menus.CloseAll(); Sale.Close(); Gate.Clear();
+      if (wasOpen) NotePhoneClosed("reset");
       if (clearReads) Reads = new PhoneReadMarks();
     }
 
-    public void ShowMainMenu() { Focus.Reset(); Phone.Reset(); Sale.Close(); Menus.OpenMain(); Focus.Push(UiLayer.Menu); }
+    public void ShowMainMenu() { bool wasOpen = Phone.IsOpen; Focus.Reset(); Phone.Reset(); if (wasOpen) NotePhoneClosed("mainMenu"); Sale.Close(); Menus.OpenMain(); Focus.Push(UiLayer.Menu); }
 
     /// <summary>The sale panel was opened on a deal (call after Sale.Open).</summary>
-    public void SaleOpened() { if (Phone.IsOpen) ClosePhone(); if (Sale.IsOpen) Focus.Push(UiLayer.Sale); }
-    public void TalkStarted() { if (Phone.IsOpen) ClosePhone(); Focus.Push(UiLayer.Talk); }
+    public void SaleOpened() { if (Phone.IsOpen) ClosePhone("sale"); if (Sale.IsOpen) Focus.Push(UiLayer.Sale); }
+    public void TalkStarted() { if (Phone.IsOpen) ClosePhone("talk"); Focus.Push(UiLayer.Talk); }
     public void TalkEnded() => Focus.Remove(UiLayer.Talk);
     /// <summary>A cop stop started: the phone goes away, the sale is interrupted by the Sim.</summary>
-    public void StopStarted() { if (Phone.IsOpen) ClosePhone(); Focus.Push(UiLayer.Search); }
+    public void StopStarted() { if (Phone.IsOpen) ClosePhone("copStop"); Focus.Push(UiLayer.Search); }
     public void StopEnded() => Focus.Remove(UiLayer.Search);
-    public void ScreenShown() { if (Phone.IsOpen) ClosePhone(); Focus.Push(UiLayer.Screen); }
+    public void ScreenShown() { if (Phone.IsOpen) ClosePhone("screen"); Focus.Push(UiLayer.Screen); }
     public void ScreenClosed() => Focus.Remove(UiLayer.Screen);
 
     /// <summary>Per frame: keeps the stack in step with models that close themselves (sale outcome, menus).</summary>
@@ -101,7 +109,7 @@ namespace Snow.Sim.UI
         switch (top)
         {
           case UiLayer.Menu: r.Menu = Menus.Back(); Sync(); return r;
-          case UiLayer.Phone: ClosePhone(); r.PhoneToggled = true; return r;
+          case UiLayer.Phone: ClosePhone("esc"); r.PhoneToggled = true; return r;
           case UiLayer.Screen: return r;
           default: Pause(gate); r.Paused = true; return r; // gameplay, sale, talk, search: pause anywhere
         }
@@ -116,8 +124,8 @@ namespace Snow.Sim.UI
         case UiLayer.Phone:
           switch (cmd)
           {
-            case UiCommand.Phone: ClosePhone(); r.PhoneToggled = true; break;
-            case UiCommand.Back: if (Phone.Back()) { Focus.Remove(UiLayer.Phone); r.PhoneToggled = true; } break;
+            case UiCommand.Phone: ClosePhone("tab"); r.PhoneToggled = true; break;
+            case UiCommand.Back: if (Phone.Back()) { Focus.Remove(UiLayer.Phone); r.PhoneToggled = true; NotePhoneClosed("back"); } break;
             case UiCommand.Select:
               r.Phone = Phone.Select(inbox, jobCount, contactCount, gate);
               if (r.Phone.Kind != PhoneIntentKind.None && r.Phone.Kind != PhoneIntentKind.SetWaypoint) RefreshGate(gate);
@@ -168,10 +176,19 @@ namespace Snow.Sim.UI
       Focus.Push(UiLayer.Phone);
     }
 
-    public void ClosePhone()
+    /// <summary>Closes the phone. <paramref name="reason"/> goes to <see cref="PhoneClosed"/> when it was open.</summary>
+    public void ClosePhone(string reason = "code")
     {
+      bool wasOpen = Phone.IsOpen;
       Phone.Close();
       Focus.Remove(UiLayer.Phone);
+      if (wasOpen) NotePhoneClosed(reason);
+    }
+
+    void NotePhoneClosed(string reason)
+    {
+      LastPhoneCloseReason = reason;
+      PhoneClosed?.Invoke(reason);
     }
 
     void Pause(in SaveGateResult gate)

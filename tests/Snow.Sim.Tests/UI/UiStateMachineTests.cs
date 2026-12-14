@@ -61,6 +61,59 @@ namespace Snow.Sim.Tests.UI
       Assert.That(ui.Menus.IsOpen, Is.False);
     }
 
+    // Playtest: "Tab drops the phone and it goes back up within half a second". The router must keep the
+    // phone open across idle frames, close it only for a command or an interrupt, and say why each time.
+    [Test]
+    public void PhoneStaysOpenAfterTabUntilSomethingClosesItAndSaysWhy()
+    {
+      var ui = new UiRouter();
+      var reasons = new List<string>();
+      ui.PhoneClosed = reasons.Add;
+      var inbox = StoryWith("dex").Inbox;
+
+      ui.BeginFrame();
+      ui.Handle(UiCommand.Phone, inbox, 0, 0, Calm);
+      ui.Sync();
+      Assert.That(ui.Phone.IsOpen, Is.True, "Tab opens the phone");
+      for (int frame = 0; frame < 120; frame++)  // two seconds at 60 fps, the way UiDriver.Frame runs it
+      {
+        ui.BeginFrame();
+        ui.Sync();
+        ui.Handle(UiCommand.None, inbox, 0, 0, Calm);
+        ui.Phone.Tick(1f / 60f, inbox, ui.Reads);  // the 0.5 s read dwell must not close anything
+      }
+      Assert.That(ui.Phone.IsOpen, Is.True, "nothing closes the phone on its own");
+      Assert.That(ui.Focus.Top, Is.EqualTo(UiLayer.Phone));
+      Assert.That(reasons, Is.Empty);
+
+      ui.BeginFrame();
+      ui.Handle(UiCommand.Phone, inbox, 0, 0, Calm);
+      Assert.That(ui.Phone.IsOpen, Is.False, "the next Tab closes it");
+      Assert.That(reasons, Is.EqualTo(new[] { "tab" }));
+
+      ui.BeginFrame();
+      ui.Handle(UiCommand.Phone, inbox, 0, 0, Calm);
+      ui.SaleOpened();
+      ui.BeginFrame();
+      ui.Handle(UiCommand.Phone, inbox, 0, 0, Calm);
+      ui.Handle(UiCommand.Escape, inbox, 0, 0, Calm);
+      ui.TalkStarted();
+      ui.TalkEnded();
+      ui.BeginFrame();
+      ui.Handle(UiCommand.Phone, inbox, 0, 0, Calm);
+      ui.StopStarted();
+      Assert.That(reasons, Is.EqualTo(new[] { "tab", "sale", "talk", "copStop" }));
+      Assert.That(ui.LastPhoneCloseReason, Is.EqualTo("copStop"));
+
+      ui.StopEnded();
+      ui.BeginFrame();
+      ui.Handle(UiCommand.Phone, inbox, 0, 0, Calm);
+      ui.Reset(false);
+      Assert.That(reasons[reasons.Count - 1], Is.EqualTo("reset"));
+      ui.ClosePhone("code");
+      Assert.That(reasons.Count, Is.EqualTo(5), "closing a closed phone reports nothing");
+    }
+
     [Test]
     public void TransitionConsumesTheFrame()
     {
