@@ -36,3 +36,7 @@ __pycache__/
 
 # Studio dashboard live log (local only)
 /.studio-live/
+
+# Mixamo raw files must not be redistributed (repo is public): keep them local
+/Assets/SNOW/ThirdParty/Mixamo/
+/Assets/SNOW/ThirdParty/Mixamo.meta

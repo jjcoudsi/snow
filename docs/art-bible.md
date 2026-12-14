@@ -1,3 +1,5 @@
+> **Superseded (2026-12-14):** James chose Direction C. The new source of truth is `docs/studio/wave4/ART_BIBLE_C.md` (grounded semi-real). This v1 bible is kept for history and for v1 art not yet replaced.
+
 # SNOW Art Bible (v1, 2026-12-08)
 
 Source of truth for every Blender script (`Tools/Blender/*.py`) and primitive builder (`Town.cs`, `Person.cs`).
