@@ -33,3 +33,6 @@ __pycache__/
 /tests/**/[Oo]bj/
 /tests/**/TestResults/
 /tests/out/
+
+# Studio dashboard live log (local only)
+/.studio-live/

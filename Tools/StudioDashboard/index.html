@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SNOW Studio · live</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #07090d; --panel: rgba(16,21,29,.86); --line: #1f2a38;
+    --text: #e6edf3; --dim: #8b98a8; --faint: #4b5868;
+    --working: #4cc2ff; --reviewing: #b18cff; --blocked: #ff6b6b; --done: #4ade80; --handoff: #ffb347;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: radial-gradient(ellipse at 40% 50%, #0d1420 0%, var(--bg) 70%); color: var(--text); font: 13px/1.4 ui-sans-serif, -apple-system, "SF Pro Text", system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; display: block; cursor: grab; }
+  canvas.drag { cursor: grabbing; }
+  header { position: fixed; top: 16px; left: 20px; display: flex; align-items: center; gap: 14px; z-index: 3; pointer-events: none; }
+  h1 { font-size: 16px; margin: 0; letter-spacing: .16em; font-weight: 700; }
+  h1 span { color: var(--working); }
+  .live { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12px; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--blocked); }
+  .live.on i { background: var(--done); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(74,222,128,.6); } 70% { box-shadow: 0 0 0 8px rgba(74,222,128,0); } 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); } }
+  .branch { font: 11px ui-monospace, "SF Mono", monospace; color: var(--dim); border: 1px solid var(--line); padding: 2px 8px; border-radius: 6px; }
+  .legend { position: fixed; left: 20px; bottom: 18px; display: flex; gap: 14px; color: var(--dim); font-size: 12px; z-index: 3; pointer-events: none; }
+  .legend b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+  .hint { color: var(--faint); }
+
+  aside { position: fixed; top: 14px; right: 14px; bottom: 14px; width: 360px; display: flex; flex-direction: column; gap: 10px; z-index: 3; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(10px); overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+  .box h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); margin: 0; padding: 10px 14px 6px; font-weight: 600; flex: none; }
+  .scroll { overflow-y: auto; min-height: 0; }
+  #detailBox { flex: none; }
+  #detail { padding: 0 14px 12px; }
+  #detail .n { font-size: 15px; font-weight: 600; }
+  #detail .pill { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; padding: 2px 8px; border-radius: 99px; margin-left: 8px; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+  #detail .d { color: var(--dim); font-size: 12px; margin: 6px 0; }
+  #detail .m { font-size: 13px; }
+  .feedBox { flex: 1 1 55%; }
+  .ev { display: grid; grid-template-columns: 44px 1fr; gap: 8px; padding: 6px 14px; font-size: 12px; border-top: 1px solid rgba(31,42,56,.6); animation: in .5s ease; }
+  @keyframes in { from { background: rgba(76,194,255,.14); } to { background: transparent; } }
+  .ev time { color: var(--faint); font: 10.5px ui-monospace, monospace; padding-top: 2px; }
+  .ev b { color: var(--c, var(--text)); font-weight: 600; cursor: pointer; }
+  .ev.commit b { color: var(--done); }
+  .commitBox { flex: 0 1 25%; }
+  .treeBox { flex: 0 1 20%; }
+  .mono { font: 11px ui-monospace, "SF Mono", monospace; padding: 0 14px 10px; }
+  .mono div { padding: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mono span { color: var(--done); margin-right: 8px; }
+  .treeList div { color: var(--handoff); }
+  @media (max-width: 900px) { aside { width: 280px; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<header>
+  <h1>SNOW <span>STUDIO</span></h1>
+  <span class="live" id="live"><i></i><span>connecting</span></span>
+  <span class="branch" id="branch">…</span>
+</header>
+<div class="legend" id="legend"></div>
+<aside>
+  <div class="box" id="detailBox"><h2>Selected</h2><div id="detail"><div class="d">Click any node. Drag to pan, scroll to zoom.</div></div></div>
+  <div class="box feedBox"><h2>Live activity</h2><div class="scroll" id="feed"></div></div>
+  <div class="box commitBox"><h2>Commits</h2><div class="scroll mono" id="commits"></div></div>
+  <div class="box treeBox"><h2>Uncommitted (<span id="treeN">0</span>)</h2><div class="scroll mono treeList" id="tree"></div></div>
+</aside>
+<script>
+const COL = { working: '#4cc2ff', reviewing: '#b18cff', blocked: '#ff6b6b', done: '#4ade80', handoff: '#ffb347', idle: '#3a4656' };
+const DEPTS = [
+  ['Leadership', /director$|^producer$/, '#ffd166'],
+  ['Design & story', /designer|narrative|writer|world-builder/, '#f78fb3'],
+  ['Art & audio', /art|sound|audio|shader/, '#c3a6ff'],
+  ['QA & release', /^qa-|release|devops|community|localization|accessibility|security|analytics|performance/, '#7ee0b5'],
+  ['Engine specialists', /^unity|^godot|^ue-|^unreal/, '#7fb7ff'],
+  ['Programming', /.*/, '#5fd4e6'],
+];
+let S = { roster: {}, agents: {}, feed: [], commits: [], tree: { changed: 0, files: [] } };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const hhmm = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const ago = t => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? `${s | 0}s ago` : s < 3600 ? `${(s / 60) | 0}m ago` : `${(s / 3600) | 0}h ago`; };
+
+// ---------- graph model ----------
+const cv = $('c'), cx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+const view = { x: 0, y: 0, k: 1 };
+let nodes = new Map();   // id -> node
+let edges = [];          // tree edges {a,b}
+let particles = [];      // flowing sparks
+let ripples = [];        // pulse rings
+let selected = null, hover = null, userZoomed = false;
+
+function deptOf(name) { return DEPTS.findIndex(([, re]) => re.test(name)); }
+
+function buildGraph() {
+  const names = [...new Set([...Object.keys(S.roster), ...Object.keys(S.agents)])].sort();
+  const groups = DEPTS.map(() => []);
+  for (const n of names) groups[deptOf(n)].push(n);
+  const old = nodes; nodes = new Map(); edges = [];
+  const root = { id: 'SNOW', kind: 'root', r: 22, ...pos(old, 'SNOW', 0, 0) };
+  nodes.set(root.id, root);
+  const total = names.length || 1;
+  let acc = 0;
+  DEPTS.forEach(([label, , color], i) => {
+    const list = groups[i]; if (!list.length) return;
+    const span = (list.length / total) * Math.PI * 2;
+    const mid = acc + span / 2 - Math.PI / 2;
+    const R1 = 170;
+    const d = { id: 'd:' + label, kind: 'dept', label, color, r: 11, ...pos(old, 'd:' + label, Math.cos(mid) * R1, Math.sin(mid) * R1) };
+    d.hx = Math.cos(mid) * R1; d.hy = Math.sin(mid) * R1;
+    nodes.set(d.id, d); edges.push({ a: root, b: d });
+    list.forEach((n, j) => {
+      // leaves fan out on two staggered rings so labels breathe
+      const ang = acc - Math.PI / 2 + (j + 0.5) / list.length * span;
+      const R2 = 330 + (j % 2) * 70 + (list.length > 10 ? (j % 3) * 18 : 0);
+      const hx = Math.cos(ang) * R2, hy = Math.sin(ang) * R2;
+      const a = { id: n, kind: 'agent', dept: d, color, hx, hy, ang, r: 5, glow: 0, ...pos(old, n, hx, hy) };
+      nodes.set(n, a); edges.push({ a: d, b: a });
+    });
+    acc += span;
+  });
+}
+function pos(old, id, x, y) { const o = old.get(id); return o ? { x: o.x, y: o.y, vx: 0, vy: 0, glow: o.glow || 0 } : { x: x * 0.2, y: y * 0.2, vx: 0, vy: 0 }; }
+
+function state(id) { return S.agents[id]?.state || 'idle'; }
+function active(id) { const s = state(id); return s === 'working' || s === 'reviewing' || s === 'handoff' || s === 'blocked'; }
+
+// ---------- simulation: springs to home + light repulsion = organic sway ----------
+function step(t) {
+  const arr = [...nodes.values()];
+  for (const n of arr) {
+    if (n.kind === 'root') { n.x += (0 - n.x) * 0.1; n.y += (0 - n.y) * 0.1; continue; }
+    const hx = n.hx ?? 0, hy = n.hy ?? 0;
+    const sway = n.kind === 'agent' ? 6 : 3;
+    const tx = hx + Math.sin(t / 2400 + hx * 0.013) * sway, ty = hy + Math.cos(t / 2900 + hy * 0.011) * sway;
+    n.vx += (tx - n.x) * 0.02; n.vy += (ty - n.y) * 0.02;
+  }
+  for (let i = 0; i < arr.length; i++) for (let j = i + 1; j < arr.length; j++) {
+    const a = arr[i], b = arr[j]; const dx = b.x - a.x, dy = b.y - a.y; const d2 = dx * dx + dy * dy;
+    if (d2 > 2500 || d2 === 0) continue; const f = 20 / d2; a.vx -= dx * f; a.vy -= dy * f; b.vx += dx * f; b.vy += dy * f;
+  }
+  for (const n of arr) {
+    n.vx *= 0.82; n.vy *= 0.82; n.x += n.vx; n.y += n.vy;
+    if (n.kind === 'agent') { const tgt = active(n.id) ? 1 : state(n.id) === 'done' ? 0.45 : 0; n.glow += (tgt - n.glow) * 0.06; }
+  }
+}
+
+// ---------- drawing ----------
+function curve(a, b) {
+  // branch-like curve: bend out from the root
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  const nx = -(b.y - a.y), ny = b.x - a.x, L = Math.hypot(nx, ny) || 1;
+  return { x0: a.x, y0: a.y, cx: mx + nx / L * 18, cy: my + ny / L * 18, x1: b.x, y1: b.y };
+}
+function bez(c, t) { const u = 1 - t; return { x: u * u * c.x0 + 2 * u * t * c.cx + t * t * c.x1, y: u * u * c.y0 + 2 * u * t * c.cy + t * t * c.y1 }; }
+function rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+
+function draw(t) {
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  cx.clearRect(0, 0, W, H);
+  cx.translate(W / 2 - 180 + view.x, H / 2 + view.y); cx.scale(view.k, view.k);
+
+  // tree edges
+  for (const e of edges) {
+    const c = curve(e.a, e.b);
+    const live = e.b.kind === 'agent' ? e.b.glow : Math.max(0, ...[...nodes.values()].filter(n => n.dept === e.b).map(n => n.glow));
+    const col = e.b.kind === 'agent' ? (active(e.b.id) || state(e.b.id) === 'done' ? COL[state(e.b.id)] : e.b.color) : e.b.color;
+    cx.beginPath(); cx.moveTo(c.x0, c.y0); cx.quadraticCurveTo(c.cx, c.cy, c.x1, c.y1);
+    cx.strokeStyle = rgba(col, 0.10 + live * 0.55); cx.lineWidth = (e.a.kind === 'root' ? 2.2 : 1) + live * 1.6; cx.stroke();
+  }
+
+  // handoff links between agents
+  for (const [id, a] of Object.entries(S.agents)) {
+    if (!a.with || !nodes.has(a.with) || !nodes.has(id)) continue;
+    const A = nodes.get(id), B = nodes.get(a.with);
+    cx.save(); cx.setLineDash([6, 6]); cx.lineDashOffset = -t / 40;
+    cx.beginPath(); cx.moveTo(A.x, A.y); cx.quadraticCurveTo(0, 0, B.x, B.y);
+    cx.strokeStyle = rgba(COL.handoff, 0.75); cx.lineWidth = 1.6; cx.stroke(); cx.restore();
+  }
+
+  // sparks flowing root -> dept -> agent for active agents
+  if (Math.random() < 0.35) for (const n of nodes.values()) if (n.kind === 'agent' && active(n.id) && Math.random() < 0.25) particles.push({ n, t: 0, s: 0.006 + Math.random() * 0.006 });
+  particles = particles.filter(p => p.t < 2);
+  for (const p of particles) {
+    p.t += p.s * 3;
+    const leg = p.t < 1 ? curve(nodes.get('SNOW'), p.n.dept) : curve(p.n.dept, p.n);
+    const q = bez(leg, p.t < 1 ? p.t : p.t - 1);
+    const col = COL[state(p.n.id)] || '#fff';
+    cx.beginPath(); cx.arc(q.x, q.y, 2.2, 0, 7); cx.fillStyle = col; cx.shadowColor = col; cx.shadowBlur = 10; cx.fill(); cx.shadowBlur = 0;
+  }
+
+  // ripples (commits, new events)
+  ripples = ripples.filter(r => r.a > 0.01);
+  for (const r of ripples) { r.rad += 1.6; r.a *= 0.965; cx.beginPath(); cx.arc(r.x, r.y, r.rad, 0, 7); cx.strokeStyle = rgba(r.c, r.a); cx.lineWidth = 2; cx.stroke(); }
+
+  // nodes
+  for (const n of nodes.values()) {
+    if (n.kind === 'root') {
+      const g = cx.createRadialGradient(n.x, n.y, 0, n.x, n.y, 60); g.addColorStop(0, 'rgba(76,194,255,.35)'); g.addColorStop(1, 'rgba(76,194,255,0)');
+      cx.fillStyle = g; cx.beginPath(); cx.arc(n.x, n.y, 60, 0, 7); cx.fill();
+      cx.beginPath(); cx.arc(n.x, n.y, n.r, 0, 7); cx.fillStyle = '#0e1622'; cx.fill(); cx.strokeStyle = '#4cc2ff'; cx.lineWidth = 2; cx.stroke();
+      label('SNOW', n.x, n.y + 4, '#e6edf3', 12, 'center', 700);
+      continue;
+    }
+    if (n.kind === 'dept') {
+      cx.beginPath(); cx.arc(n.x, n.y, n.r, 0, 7); cx.fillStyle = rgba(n.color, 0.18); cx.fill(); cx.strokeStyle = n.color; cx.lineWidth = 1.5; cx.stroke();
+      label(n.label, n.x, n.y - 17, rgba(n.color, 0.95), 12, 'center', 600);
+      continue;
+    }
+    const st = state(n.id), col = st === 'idle' ? n.color : COL[st];
+    const r = n.r + n.glow * 6 + (n === hover ? 2 : 0);
+    if (n.glow > 0.05) {
+      const pr = r + 10 + Math.sin(t / 300 + n.x) * 3 * n.glow;
+      const g = cx.createRadialGradient(n.x, n.y, 0, n.x, n.y, pr * 2.2); g.addColorStop(0, rgba(col, 0.45 * n.glow)); g.addColorStop(1, rgba(col, 0));
+      cx.fillStyle = g; cx.beginPath(); cx.arc(n.x, n.y, pr * 2.2, 0, 7); cx.fill();
+    }
+    cx.beginPath(); cx.arc(n.x, n.y, r, 0, 7);
+    cx.fillStyle = st === 'idle' ? rgba(n.color, 0.28) : col; cx.fill();
+    if (n === selected) { cx.strokeStyle = '#fff'; cx.lineWidth = 2; cx.stroke(); }
+    if (st === 'working' || st === 'reviewing') { // orbit tick
+      const a = t / 380 + n.x; cx.beginPath(); cx.arc(n.x, n.y, r + 5, a, a + 1.4); cx.strokeStyle = col; cx.lineWidth = 2; cx.stroke();
+    }
+    // labels: outward from center so the tree reads like a mind map
+    const showAll = view.k > 1.15;
+    if (st !== 'idle' || n === hover || n === selected || showAll) {
+      const right = Math.cos(n.ang) >= 0; const off = r + 7;
+      label(n.id, n.x + (right ? off : -off), n.y + 4, st === 'idle' ? '#8b98a8' : '#e6edf3', st === 'idle' ? 11 : 12.5, right ? 'left' : 'right', st === 'idle' ? 400 : 600);
+      const msg = S.agents[n.id]?.task;
+      if (msg && st !== 'idle') label(trim(msg, 42), n.x + (right ? off : -off), n.y + 19, rgba(col, 0.85), 10.5, right ? 'left' : 'right', 400);
+    }
+  }
+}
+function label(s, x, y, color, size, align, weight) { cx.font = `${weight} ${size}px -apple-system, system-ui, sans-serif`; cx.textAlign = align; cx.fillStyle = color; cx.fillText(s, x, y); }
+function trim(s, n) { return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+function frame(t) { step(t); draw(t); requestAnimationFrame(frame); }
+function resize() { DPR = window.devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px'; if (!userZoomed) view.k = Math.max(0.45, Math.min(1.1, (W - 400) / 1000, (H - 60) / 960)); }
+addEventListener('resize', resize); resize();
+
+// ---------- interaction ----------
+function toWorld(px, py) { return { x: (px - (W / 2 - 180 + view.x)) / view.k, y: (py - (H / 2 + view.y)) / view.k }; }
+function pick(px, py) { const p = toWorld(px, py); let best = null, bd = 18 / view.k; for (const n of nodes.values()) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd + (n.r || 5)) { bd = d; best = n; } } return best; }
+let drag = null;
+cv.addEventListener('mousedown', e => { drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; cv.classList.add('drag'); });
+addEventListener('mouseup', e => { if (drag && !drag.moved) { const n = pick(e.clientX, e.clientY); if (n) select(n.id); } drag = null; cv.classList.remove('drag'); });
+cv.addEventListener('mousemove', e => { if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; view.x = drag.vx + dx; view.y = drag.vy + dy; } else { hover = pick(e.clientX, e.clientY); cv.style.cursor = hover ? 'pointer' : 'grab'; } });
+cv.addEventListener('wheel', e => { e.preventDefault(); userZoomed = true; const k0 = view.k; view.k = Math.min(2.6, Math.max(0.45, view.k * Math.exp(-e.deltaY * 0.0012))); const cxp = e.clientX - (W / 2 - 180), cyp = e.clientY - H / 2; view.x = cxp - (cxp - view.x) * view.k / k0; view.y = cyp - (cyp - view.y) * view.k / k0; }, { passive: false });
+
+function select(id) {
+  const n = nodes.get(id); if (!n) return; selected = n;
+  if (n.kind !== 'agent') { $('detail').innerHTML = `<div class="n">${esc(n.label || 'SNOW')}</div><div class="d">${n.kind === 'dept' ? [...nodes.values()].filter(x => x.dept === n).length + ' agents' : 'Milestone 1 · free assets · GTX 1660 @ 1080p60'}</div>`; return; }
+  const a = S.agents[id] || {}; const st = a.state || 'idle';
+  $('detail').innerHTML = `<div><span class="n">${esc(id)}</span><span class="pill" style="--c:${COL[st]}">${esc(st)}</span></div>
+    <div class="d">${esc(S.roster[id]?.description || '')}</div>
+    ${a.task ? `<div class="d">Task: <span style="color:var(--text)">${esc(a.task)}</span></div>` : ''}
+    ${a.msg ? `<div class="m">${esc(a.msg)}</div>` : '<div class="d">Not on this wave.</div>'}
+    ${a.updated ? `<div class="d">${a.events} updates · last ${ago(a.updated)}${a.with ? ` · ⇄ ${esc(a.with)}` : ''}</div>` : ''}`;
+}
+
+// ---------- side panels ----------
+function evHtml(e) {
+  const col = e.state ? COL[e.state] : '';
+  return `<div class="ev ${e.kind === 'commit' ? 'commit' : ''}" style="--c:${col}"><time>${hhmm(e.t)}</time><div>${e.agent ? `<b data-a="${esc(e.agent)}">${esc(e.agent)}</b> · ${esc(e.state || '')}${e.with ? ` ⇄ ${esc(e.with)}` : ''}<br>` : '<b>git</b> '}${esc(e.msg)}</div></div>`;
+}
+$('feed').addEventListener('click', e => { const a = e.target.closest('[data-a]'); if (a) select(a.dataset.a); });
+function renderFeed() { $('feed').innerHTML = S.feed.slice().reverse().map(evHtml).join(''); }
+function renderCommits(b) { if (b) $('branch').textContent = b; $('commits').innerHTML = S.commits.map(c => `<div title="${esc(c.subject)}"><span>${esc(c.hash)}</span>${esc(c.subject)}</div>`).join(''); }
+function renderTree() { $('treeN').textContent = S.tree.changed; $('tree').innerHTML = S.tree.files.map(f => `<div>${esc(f)}</div>`).join('') || '<div style="color:var(--faint)">clean</div>'; if (S.tree.branch) $('branch').textContent = S.tree.branch; }
+function renderLegend() {
+  const c = {}; for (const a of Object.values(S.agents)) c[a.state] = (c[a.state] || 0) + 1;
+  $('legend').innerHTML = ['working', 'reviewing', 'handoff', 'blocked', 'done'].map(k => `<span><i class="dot" style="background:${COL[k]}"></i>${k} <b>${c[k] || 0}</b></span>`).join('') + `<span class="hint">· ${Object.keys(S.roster).length} agents in the studio</span>`;
+}
+
+// ---------- live connection ----------
+function connect() {
+  const es = new EventSource('/api/stream');
+  es.addEventListener('open', () => { $('live').className = 'live on'; $('live').lastChild.textContent = 'live'; });
+  es.addEventListener('error', () => { $('live').className = 'live'; $('live').lastChild.textContent = 'reconnecting'; });
+  es.addEventListener('snapshot', m => { S = JSON.parse(m.data); buildGraph(); renderFeed(); renderCommits(); renderTree(); renderLegend(); });
+  es.addEventListener('event', m => {
+    const e = JSON.parse(m.data);
+    S.feed.push(e); if (S.feed.length > 150) S.feed.shift();
+    if (e.agent) {
+      const known = !!nodes.get(e.agent);
+      const a = S.agents[e.agent] || (S.agents[e.agent] = { events: 0 });
+      for (const k of ['state', 'task', 'msg', 'with']) if (e[k]) a[k] = e[k];
+      a.updated = e.t; a.events = (a.events || 0) + 1;
+      if (!known) buildGraph();
+      const n = nodes.get(e.agent); if (n) ripples.push({ x: n.x, y: n.y, rad: 8, a: 0.8, c: COL[e.state] || '#ffffff' });
+      if (selected?.id === e.agent) select(e.agent);
+    } else { const r = nodes.get('SNOW'); if (r) ripples.push({ x: r.x, y: r.y, rad: 24, a: 0.9, c: COL.done }); }
+    $('feed').insertAdjacentHTML('afterbegin', evHtml(e)); renderLegend();
+  });
+  es.addEventListener('commits', m => { const d = JSON.parse(m.data); S.commits = d.commits; renderCommits(d.branch); });
+  es.addEventListener('reload', () => location.reload());
+  es.addEventListener('tree', m => { S.tree = JSON.parse(m.data); renderTree(); });
+}
+connect();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
