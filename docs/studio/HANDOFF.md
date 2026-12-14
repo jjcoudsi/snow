@@ -45,6 +45,9 @@ Also done in the cloud (wave 5b):
 
 - M2 entry cleanup (TD C3/C5): `LiteralRatchet` 42 -> 0, `loc-baseline.txt` 173 -> 7 (left: MoodDirector 4, TownNavMesh 2, EventDefs 1), building sign text now comes from en.json `sign.*`, Sfx.cs CS0618 switched to the no-argument `FindObjectsByType`. C3 code work was already done; IMGUI HUD removal still waits on J2. **Run `tests/shadow-compile.sh` on the Mac first**: this wave touched UI views, Town.cs and Sfx.cs without a Unity compile.
 
+- **James decided (2026-12-14): rename Rock and Fishscale** before M2. Data uses neutral ids `quick` and `premium`; the writer proposes snow-themed names for James to pick.
+- Parked, unreviewed: a partial start on M2 data (regulars 4-8 in customers.json, quick/premium in products.json, tuning) on branch `claude/project-thread-e9vz8v`. Not tested, text ids not in en.json. Pick it up or redo it when M2 starts.
+
 Open items (no Unity needed):
 - Decide: Unity Mesh LOD (bible) vs Blender-made LODs (npc-budget.md) for Mixamo bodies.
 - Lefty's wardrobe/crate doors could use `objectSpace` if they move.
