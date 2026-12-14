@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_doc": "Town re-art (ART_BIBLE_C 9.2-9.4). surfaces: one SNOW_TriplanarLit material each, baked by the editor (menu SNOW/Art/Bake Town Materials, or automatically when textures land) from the first folder in 'folders' that exists under textureRoot, to Resources/<materialRoot>/<id>.mat. models: v1 Blender material slots (SN_<v1 hex>, or a part name prefix) -> surface + tint. A model is only re-materialled once its 'gate' surface is baked; any slot whose surface is not baked keeps its v1 flat colour. Tint: slot tint, else surface tint, else the v1 colour. flat surfaces need no textures (URP Lit colour) and only apply once the gate is open.",
+  "_doc": "Town re-art (ART_BIBLE_C 9.2-9.4). surfaces: one SNOW_TriplanarLit material each, baked by the editor (menu SNOW/Art/Bake Town Materials, or automatically when textures land) from the first folder in 'folders' that exists under textureRoot, to Resources/<materialRoot>/<id>.mat. models: v1 Blender material slots (SN_<v1 hex>, or a part name prefix) -> surface + tint. A model is only re-materialled once its 'gate' surface is baked; any slot whose surface is not baked keeps its v1 flat colour. Tint: slot tint, else surface tint, else the v1 colour. flat surfaces need no textures (URP Lit colour) and only apply once the gate is open. A slot with an empty surface keeps its v1 material (moving parts: the world-space triplanar would swim on them).",
   "_fields": "tileM = metres per texture repeat; smoothness = value when there is no roughness map; smoothnessScale = multiplier on the packed smoothness; maxSize/aniso = import settings for that folder (bible 3.2: walls 1024, ground 2048, aniso 4 ground / 2 elsewhere)",
   "textureRoot": "Assets/SNOW/Art/Textures",
   "materialRoot": "Materials/Town",
@@ -592,6 +592,13 @@
           "v1": "8a8279",
           "surface": "M_Trim_PaintedWood",
           "tint": "#77706a"
+        },
+        {
+          "slot": "rolldoor",
+          "part": "",
+          "v1": "c9ccd6",
+          "surface": "M_Metal_Corrugated",
+          "tint": ""
         }
       ]
     },
@@ -777,6 +784,13 @@
           "tint": ""
         },
         {
+          "slot": "roof",
+          "part": "Roof",
+          "v1": "",
+          "surface": "M_Roof_ClayTile",
+          "tint": ""
+        },
+        {
           "slot": "wall",
           "part": "",
           "v1": "f7f1e6",
@@ -830,6 +844,95 @@
           "v1": "2f7fe0",
           "surface": "M_Trim_PaintedWood",
           "tint": "#2f6db8"
+        }
+      ]
+    },
+    {
+      "model": "Int_MotelRoom",
+      "gate": "M_Stucco_Paint",
+      "slots": [
+        {
+          "slot": "door",
+          "part": "Door",
+          "v1": "",
+          "surface": "",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "fff3d1",
+          "surface": "M_Stucco_Paint",
+          "tint": "#eee2c4"
+        },
+        {
+          "slot": "carpet",
+          "part": "",
+          "v1": "3fae8c",
+          "surface": "M_Carpet",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "e2574c",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#b5554a"
+        },
+        {
+          "slot": "glass",
+          "part": "",
+          "v1": "8fdcff",
+          "surface": "M_Glass_Window",
+          "tint": ""
+        }
+      ]
+    },
+    {
+      "model": "Int_LeftyDoor",
+      "gate": "M_Stucco_Paint",
+      "slots": [
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "d4cfc8",
+          "surface": "M_Stucco_Paint",
+          "tint": "#c9c4bc"
+        },
+        {
+          "slot": "floor",
+          "part": "",
+          "v1": "4a4f5e",
+          "surface": "M_Wood_Boardwalk",
+          "tint": ""
+        },
+        {
+          "slot": "steel",
+          "part": "",
+          "v1": "8a8279",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "dark",
+          "part": "",
+          "v1": "2a2d35",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "plate",
+          "part": "",
+          "v1": "e9e4d8",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wood",
+          "part": "",
+          "v1": "a8764e",
+          "surface": "M_Wood_Door",
+          "tint": ""
         }
       ]
     }
