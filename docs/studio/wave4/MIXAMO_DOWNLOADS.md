@@ -64,14 +64,22 @@ Pick a mix of ages, builds and genders. Named cast assignments are suggestions a
 | 2 | **Bryce** | Josh | Young man, casual tee/hoodie | Crowd; **Dex** (best friend) |
 | 3 | **Remy** | Ty | Young man, blazer or smart-casual | Crowd; **Chad** (customer) |
 | 4 | **Megan** | Michelle | Woman in office/smart clothes | Crowd; **Dr. Feld** (customer) |
-| 5 | **Big Vegas** | Any heavy-set man | Heavy-set man, loud outfit | **Vince** (loan shark) or **Gus** (customer) |
+| 5 | **Big Vegas** (save the folder as `BigVegas`) | Any heavy-set man, ideally in a **plain** (unprinted) shirt | Heavy-set man | **Officer Pike** (M1). Recoloured to the cop uniform, plus cap, badge and sunglasses. Not crowd, not Vince or Gus (they get bodies in the M2 pass) |
 | 6 | **Sporty Granny** | Any older woman | Older woman in a tracksuit | **Mrs. Pham** (customer) |
 | 7 | **Leonard** | Any older man | Older man, beard or flat cap | **Old Walt** (customer) |
 | 8 | **Jody** | Sophie | Young woman, sporty/street | **Skater Jo** (customer) |
 | 9 | **AJ** (or "Aj") | Any young man in a hoodie | Young man, hoodie, street look | Crowd; **Lil Tony** (customer) |
 | 10 | **Shae** | Louise / Claire | Woman, any casual outfit | Crowd; **Brenda** (customer) |
 
-**Also for the cast:** **Marco** (docks supplier) uses whichever of the men is left over, with a work-jacket tint. Don't download more than 10 bodies yet: VRAM and variety are better spent on tint sets.
+### 2b. Two dedicated cast bodies (added wave 5, 2026-12-14)
+Each named character needs one body that the crowd never uses (`ART_BIBLE_C.md` §5.2), and skin is never tinted (§2.3), so these two can't be borrowed from the list above. Pick on sight: save the one you choose under the **role** folder name below (any `.fbx` name inside it works), then tell the art-director which Mixamo character it was.
+
+| # | Save folder as | Look for | Use in SNOW | When |
+|---|---|---|---|---|
+| 11 | `Characters/Lefty/` | Heavy-set man, **darker skin**, 35-55, plain light T-shirt or work shirt (no print, no logo), plain trousers. Free Mixamo character only, no costume | **Lefty** (gun dealer, seen at 3-5 m over his counter) | **M1: get it now** |
+| 12 | `Characters/Marco/` | Broad, middle-aged man, **tan / olive skin**, work jacket or plain overshirt and work trousers (a fisherman or dock-worker look). Free Mixamo character only | **Marco** (docks supplier) | M2: can wait |
+
+If nothing in the catalogue fits row 11, take the closest heavy-set man in a plain shirt and say so; the apron and red beanie carry most of Lefty's read. Otherwise don't download more bodies yet: VRAM and variety are better spent on tint sets.
 
 **Avoid:** fantasy/sci-fi (Paladin, Vanguard, Exo Gray, Mutant, zombies), kids (Timmy), mannequins as townspeople, and anyone in a costume.
 
@@ -172,7 +180,7 @@ Pick a mix of ages, builds and genders. Named cast assignments are suggestions a
 
 **Don't download:** smoking clips (keep tobacco off-screen), anything with a weapon other than a pistol for now, Mixamo's "Gangnam"/meme dances.
 
-**Totals:** about 10 bodies (~20-40 MB each with embedded textures) + ~60 clips (~0.3-1 MB each) ≈ **300-450 MB**.
+**Totals:** about 12 bodies (~20-40 MB each with embedded textures) + ~60 clips (~0.3-1 MB each) ≈ **300-450 MB**.
 
 ---
 

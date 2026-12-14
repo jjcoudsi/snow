@@ -32,6 +32,48 @@
       "top": "#2d3e6b",
       "pants": "#1f2d50",
       "bottom": "#1f2d50"
+    },
+    "pike": {
+      "shirt": "#2d3e6b",
+      "top": "#2d3e6b",
+      "pants": "#1f2d50",
+      "bottom": "#1f2d50"
+    },
+    "dex": {
+      "shirt": "#8f80c9",
+      "top": "#8f80c9",
+      "pants": "#2e2e33",
+      "bottom": "#2e2e33"
+    },
+    "brenda": {
+      "shirt": "#d9776a",
+      "top": "#d9776a",
+      "pants": "#2e2e33",
+      "bottom": "#2e2e33"
+    },
+    "skater_jo": {
+      "shirt": "#e0bf5a",
+      "top": "#e0bf5a",
+      "pants": "#5a7591",
+      "bottom": "#5a7591"
+    },
+    "old_walt": {
+      "shirt": "#bfb39a",
+      "top": "#bfb39a",
+      "pants": "#6b5a45",
+      "bottom": "#6b5a45"
+    },
+    "lefty": {
+      "shirt": "#f2f0ea",
+      "top": "#f2f0ea",
+      "pants": "#6b5a45",
+      "bottom": "#6b5a45"
+    },
+    "marco": {
+      "shirt": "#d9955a",
+      "top": "#d9955a",
+      "pants": "#c2ae88",
+      "bottom": "#c2ae88"
     }
   },
   "player": "player",
@@ -51,6 +93,9 @@
     "brenda": "Shae",
     "skater_jo": "Jody",
     "old_walt": "Leonard",
+    "pike": "BigVegas",
+    "lefty": "Lefty",
+    "marco": "Marco",
     "player": "Ty"
   },
   "firstPerson": {
