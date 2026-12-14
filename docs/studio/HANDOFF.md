@@ -22,16 +22,29 @@ Also done (wave 4, late):
 - Town re-art system: `SNOW/Triplanar Lit` shader, `Resources/Data/town_materials.json` (24 surfaces, 11 buildings), texture importer, and **SNOW/Art/Bake Town Materials**. Buildings stay flat-coloured until each one's wall texture folder exists under `Assets/SNOW/Art/Textures/<id>/`.
 - Poses: customers talk during a sale; pedestrians put their hands up when aimed at (cosmetic, rigged only); cops flinch when hit and hold their aim. Rigged first-person arms with WeaponFeel on top. Eye height comes from characters.json.
 
-Open items for the next session (none of these need Unity):
-- Roads and sidewalks: `Town.cs` builds them with `Shapes.Box`; swap to `TownMaterials.Get("M_Asphalt_Street", null, hex) ?? Shapes.Mat(hex)` (and the sidewalk, sand and grass equivalents).
-- Interiors (`Int_*`), the church roof and the garage doors are not mapped in town_materials.json yet.
-- Gun-only first-person model `FP_Gun` with parts Slide, Mag, Muzzle, Sight and Eject, under a clean licence (technical-artist).
-- Art-director: confirm the cast body mapping in characters.json `sources` (Lefty, Pike and Marco have none) and the plinth picks.
-- One existing plain-C# test was flaky once in a `run.sh` run (it passed on rerun). Find which one.
-- Untested in the editor: EditMode tests weren't run after the poses/arms change, and the `firstPerson.*` grip values are guesses to tune in Play mode.
+## State (2026-12-14, cloud session, wave 5)
+
+Done in the cloud (pushed; notes in `docs/studio/wave5/`). Plain-C# gate `tests/run.sh` passes (1696 pass, 6 skipped). Nothing below was opened in Unity yet.
+- **Town textures downloaded** (James said yes): 21 CC0 sets, ~109 MB, in `Assets/SNOW/Art/Textures/<folder>/`, sources in `CREDITS.md` there. On the Mac, the first import should auto-bake the materials; if not, run **SNOW/Art/Bake Town Materials**.
+- Ground in `Town.cs` (roads, sidewalks, sand, park grass and paths, pier deck) now takes the library material once baked; unbaked it is unchanged. Lawn will go from bright green to the dry-grass tint.
+- `town_materials.json`: `Int_MotelRoom`, `Int_LeftyDoor`, garage roller door slot, and a church `Roof` part slot (does nothing until `buildings.py` outputs the roof as its own `Roof` child). The motel door keeps its v1 material (triplanar would slide on a moving door).
+- `FP_Gun` built in Blender from our own geometry (`Tools/Blender/fp_gun.py`, 2,244 tris, parts Body/Slide/Mag + empties Muzzle/Sight/Eject, real scale, origin at the palm). Previews in `Tools/Blender/previews/fp_gun_*.png`. Its `.fbx.meta` was written outside Unity; let Unity fill it in.
+- Cast bodies: Pike = Big Vegas recoloured as a cop; Lefty and Marco get dedicated bodies (MIXAMO_DOWNLOADS.md 2b; Lefty now, Marco M2). Tint sets added for the named cast.
+- NPC budget for 30+ bodies: `docs/studio/wave5/npc-budget.md`. Code: skinned motion vectors off, LOD1+ skins with 2 bones, LOD2+ casts no shadows.
+- Flaky test: not reproducible in 10 runs; most likely a test reading a data file while an agent was editing it (`wave5/flaky-test.md`).
+
+Check on the Mac / Windows PC:
+- Import: Console clean, textures import with the right types (NormalGL as normal map), materials bake, town looks right; retained screenshot in `production/qa/evidence/`.
+- FP_Gun in Play mode: tune `firstPerson.gripPos/gripEuler`, slide travel, eject point.
+- PC profiling: `gpuSkinning: 0` (CPU skinning) and Ultra's `lodBias: 2` are the two open perf risks (npc-budget.md section 7).
+
+Open items (no Unity needed):
+- `buildings.py`: output the church roof as a `Roof` child and the garage/depot roller doors as a `RollDoor` part so they can be mapped cleanly.
+- Object-space variant of `SNOW/Triplanar Lit` for moving parts (doors, wardrobes).
+- Test-gate hardening from flaky-test.md (keep a TRX on failure, lock against overlapping runs, fail loudly on an empty data file): needs a yes from the lead/James since it changes the gate scripts.
+- Decide: Unity Mesh LOD (bible) vs Blender-made LODs (npc-budget.md) for Mixamo bodies.
 
 Waiting on James:
-- Yes or no to downloading about 22 CC0 town texture sets (ambientCG and Poly Haven, roughly 150-300 MB).
 - Mixamo downloads, using the list in MIXAMO_DOWNLOADS.md.
 - Keep the repo public (Mixamo files stay out of git) or make it private.
 - Playtest in Unity: the phone, plus PLAYTEST_M1 checks J1-J4. GTX 1660 profiling happens on the Windows PC.
