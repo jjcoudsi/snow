@@ -191,6 +191,14 @@ namespace Snow.Game
       _snap.Build(gs, facts, Feed, Reads);
     }
 
+    /// <summary>The badge comes from <see cref="Reads"/>; the saved StoryState.Unread counter is only zeroed
+    /// (Inbox.MarkRead) once every text has a read mark, so it never disagrees with the badge. A plain field
+    /// write: no event, so no story step can react to it.</summary>
+    void SyncStoryUnread(int unread)
+    {
+      if (unread == 0 && Sim.Story.Unread != 0 && Sim.M1 != null) Sim.M1.Inbox.MarkRead();
+    }
+
     void OpenPhone(bool open, string reason = "tab")
     {
       if (!open && PhoneOpen) Debug.Log("SNOW phone closed (IMGUI): " + reason + " (frame " + Time.frameCount + ")");
@@ -200,7 +208,7 @@ namespace Snow.Game
         var inbox = Sim.Story.Inbox;
         // Opens on the texts when any are unread; the Messages app shows every text, so they all count as read.
         if (Reads.Unread(inbox) > 0) { _phoneApp = 0; _phoneSel = 0; }
-        if (_phoneApp == 0) for (int i = 0; i < inbox.Count; i++) Reads.MarkRead(inbox[i].Id);
+        if (_phoneApp == 0) { for (int i = 0; i < inbox.Count; i++) Reads.MarkRead(inbox[i].Id); SyncStoryUnread(Reads.Unread(inbox)); }
       }
       _x.Sfx.Play(open ? "phoneOpen" : "phoneClose");
     }
@@ -215,6 +223,8 @@ namespace Snow.Game
       {
         var owner = HudOwner.Current;
         PhoneOpen = owner != null && owner.Router.Phone.IsOpen;
+        // the 0.5 s read dwell (marks only: it can't close the phone or fire a story step)
+        if (owner != null) SyncStoryUnread(owner.Router.Tick(dt, Sim.Story.Inbox));
         PhoneRaise += ((PhoneOpen ? 1 : 0) - PhoneRaise) * (1f - Mathf.Exp(-12f * dt));
         if (PhoneOpen || _x.Ui.Modal) return;
         for (int k = 0; k < 5; k++)
@@ -230,7 +240,7 @@ namespace Snow.Game
       {
         if (SnowInput.Pressed(K.Q) || SnowInput.Pressed(K.Left)) { _phoneApp = (_phoneApp + 3) % 4; _phoneSel = 0; _x.Sfx.Play("uiNav"); }
         if (SnowInput.Pressed(K.E) || SnowInput.Pressed(K.Right)) { _phoneApp = (_phoneApp + 1) % 4; _phoneSel = 0; _x.Sfx.Play("uiNav"); }
-        if (_phoneApp == 0) { var inbox = Sim.Story.Inbox; for (int i = 0; i < inbox.Count; i++) Reads.MarkRead(inbox[i].Id); }
+        if (_phoneApp == 0) { var inbox = Sim.Story.Inbox; for (int i = 0; i < inbox.Count; i++) Reads.MarkRead(inbox[i].Id); SyncStoryUnread(Reads.Unread(inbox)); }
         int n = Jobs != null ? Jobs.Count : 0;
         if (SnowInput.Pressed(K.Up) || wheel > 0) { _phoneSel = Mathf.Max(0, _phoneSel - 1); _x.Sfx.Play("uiNav"); }
         if (SnowInput.Pressed(K.Down) || wheel < 0) { _phoneSel = Mathf.Min(Mathf.Max(0, n - 1), _phoneSel + 1); _x.Sfx.Play("uiNav"); }

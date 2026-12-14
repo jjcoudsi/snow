@@ -170,6 +170,16 @@ namespace Snow.Sim.UI
       return r;
     }
 
+    /// <summary>Per play frame (the Runtime calls it whether or not the phone is open): an open thread left on
+    /// screen for <see cref="PhoneModel.ReadDwellSec"/> marks its texts read in <see cref="Reads"/>. Only read marks
+    /// change: it never opens, closes or moves the phone, touches the focus stack, or pushes a Sim event. No allocation
+    /// once the marks list has grown to the inbox size. Returns the unread count after marking.</summary>
+    public int Tick(float dt, IReadOnlyList<InboxMessage> inbox)
+    {
+      Phone.Tick(dt, inbox, Reads);
+      return Reads != null ? Reads.Unread(inbox) : 0;
+    }
+
     public void OpenPhone(IReadOnlyList<InboxMessage> inbox)
     {
       Phone.Open(inbox, Reads);
