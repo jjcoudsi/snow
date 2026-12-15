@@ -39,6 +39,15 @@ namespace Snow.Sim
     public double UnlockAfterSec;
     public int UnlockChanceBp;
     public int UnlockGuaranteedBySale;
+    /// <summary>customers.json milestone (1 when absent). Flag off loads ≤ 1, M2 flag on ≤ 2.</summary>
+    public int Milestone = 1;
+    /// <summary>M2a §3.2: the appointments (filled only with tuning.features.m2 on; from <c>schedule[]</c>, else
+    /// one every-day entry per window). Empty in M1, which iterates <see cref="Windows"/>.</summary>
+    public readonly List<ScheduleEntry> Schedule = new List<ScheduleEntry>();
+    /// <summary>M2a §3.5: the referrer's id when <see cref="UnlockRule"/> is "referral".</summary>
+    public string ReferredBy;
+    /// <summary>M2a §3.7: introduced by Dex (Bond writes on their no-shows).</summary>
+    public bool DexIntroduced => UnlockRule == "dex_repaid";
 
     public static string PrefixOf(string id)
     {
@@ -58,6 +67,8 @@ namespace Snow.Sim
     public bool NeedsSupply = true;
     /// <summary>Trust a regular needs for the stage-2 gate (the "regular" tier, 40).</summary>
     public int StageGateTrust = 40;
+    /// <summary>M2a appointments; null while tuning.features.m2 is off (every M1 path is then unchanged).</summary>
+    public AppointmentRules Appointments;
 
     public RegularDef Def(string id)
     {
@@ -105,12 +116,15 @@ namespace Snow.Sim
       r.NeedsSupply = defs.Orders.NeedsSupply;
       foreach (var t in r.Trust.Tiers) if (t.Id == "regular") r.StageGateTrust = t.MinTrust;
       r.StageGateTrust = defs.Data.Int("tuning.stageGate.needsRegularTrust", r.StageGateTrust);
+      AppointmentRules appt = AppointmentRules.FromDefs(defs);
+      if (appt.Enabled) r.Appointments = appt;
+      int maxMilestone = r.Appointments != null ? 2 : 1;
 
       JsonNode list = defs.Data.Get("customers.regulars");
       for (int i = 0; i < list.Count; i++)
       {
         JsonNode n = list[i];
-        if (!n["enabled"].AsBool(false)) continue;
+        if (!n["enabled"].AsBool(false) || n["milestone"].AsInt(1) > maxMilestone) continue;
         string id = n["id"].AsString();
         if (string.IsNullOrEmpty(id) || r.Def(id) != null) continue;
         var d = new RegularDef
@@ -124,6 +138,7 @@ namespace Snow.Sim
           PacksMin = Math.Max(1, n["packsMin"].AsInt(1)),
           Snitchy = Math.Max(0, n["snitchy"].AsInt(0)),
           OrderEveningBefore = n["orderTextAt"].AsString() == "evening_before",
+          Milestone = n["milestone"].AsInt(1),
         };
         d.PacksMax = Math.Max(d.PacksMin, n["packsMax"].AsInt(d.PacksMin));
         if (GameClock.TryParseHhMm(n["orderTextTime"].AsString(), out int otm)) d.OrderTextMinute = otm;
@@ -139,7 +154,15 @@ namespace Snow.Sim
         d.UnlockAfterSec = u["afterSec"].AsDouble(0);
         d.UnlockChanceBp = (int)Math.Round(u["chancePerSale"].AsDouble(0) * EconomyRules.BasisPoints);
         d.UnlockGuaranteedBySale = u["guaranteedBySale"].AsInt(0);
-        if (d.ProductId != null && d.Windows.Count > 0 && d.Places.Count > 0) r.Regulars.Add(d);
+        if (d.UnlockRule == "referral") d.ReferredBy = u["from"].AsString();
+        if (r.Appointments != null)
+        {
+          JsonNode sched = n["schedule"];
+          for (int e = 0; e < sched.Count; e++) if (ScheduleEntry.Read(sched[e], d) is ScheduleEntry se) d.Schedule.Add(se);
+          if (sched.Count == 0) foreach (var w in d.Windows) d.Schedule.Add(ScheduleEntry.FromWindow(d, w));
+          if (d.ProductId != null && d.Schedule.Count > 0 && d.Places.Count > 0) r.Regulars.Add(d);
+        }
+        else if (d.ProductId != null && d.Windows.Count > 0 && d.Places.Count > 0) r.Regulars.Add(d);
       }
       return r;
     }
@@ -186,6 +209,16 @@ namespace Snow.Sim
 
     /// <summary>Transient input, set by the caller before Tick: the player holds product or Dex is selling.</summary>
     public bool SupplyAvailable = true;
+
+    /// <summary>M2a §3.2 transient input: can the player get this product (buy it or holds some)? Null = every
+    /// product. Read only when <see cref="Appointments"/> is set.</summary>
+    public Func<string, bool> ProductAvailable;
+
+    /// <summary>M2a appointment rules, or null with tuning.features.m2 off.</summary>
+    public AppointmentRules Appointments => Rules.Appointments;
+
+    /// <summary>Open-order cap for regulars: the appointments cap with M2 on, else the M1 cap.</summary>
+    int OpenCap => Rules.Appointments != null ? Rules.Appointments.MaxOpenTotal : Rules.MaxOpenTotal;
 
     /// <summary>The board this object places orders on (set by the OrderBoard constructor).</summary>
     public OrderBoard Board { get; internal set; }
@@ -315,6 +348,7 @@ namespace Snow.Sim
     void SpawnOrders(GameClock clock, OrderBoard board, EventQueue events)
     {
       if (Rules.NeedsSupply && !SupplyAvailable) return;
+      if (Rules.Appointments != null) { SpawnAppointments(clock, board, events); return; }
       long now = clock.TotalSeconds;
       int today = clock.Day, minute = clock.MinuteOfDay;
       foreach (var d in Rules.Regulars)
@@ -347,18 +381,63 @@ namespace Snow.Sim
       }
     }
 
+    /// <summary>
+    /// M2a §3.2 spawn: regulars from index <c>day mod n</c> (wrapping), one appointment per regular per game
+    /// day (first scheduled entry wins), only while the product is available; the appointments cap applies.
+    /// </summary>
+    void SpawnAppointments(GameClock clock, OrderBoard board, EventQueue events)
+    {
+      long now = clock.TotalSeconds;
+      int today = clock.Day, minute = clock.MinuteOfDay, n = Rules.Regulars.Count;
+      int start = AppointmentRules.RotationStart(today, n);
+      for (int k = 0; k < n; k++)
+      {
+        if (board.Open.Count >= OpenCap) return;
+        RegularDef d = Rules.Regulars[(start + k) % n];
+        RegularState s = GetOrAdd(d.Id);
+        if (!s.Unlocked || s.Left || board.OpenFor(d.Id) > 0) continue;
+        foreach (var e in d.Schedule)
+        {
+          int windowDay;
+          long openAt, dueAt;
+          if (e.OrderEveningBefore)
+          {
+            if (minute < e.OrderTextMinute) continue;
+            windowDay = today + 1;
+            openAt = GameClock.AbsoluteSeconds(windowDay, e.From);
+            dueAt = GameClock.AbsoluteSeconds(windowDay, e.To);
+          }
+          else
+          {
+            if (minute < e.From || minute >= e.To) continue;
+            windowDay = today;
+            openAt = now;
+            dueAt = Math.Min(now + Rules.DueMinutes * GameClock.SecondsPerMinute, GameClock.AbsoluteSeconds(today, e.To));
+          }
+          if (s.LastWindowDay >= windowDay || !e.ScheduledOn(windowDay)) continue;
+          if (ProductAvailable != null && !ProductAvailable(e.ProductId)) break; // not placed, nothing charged
+          Place(d.Id, d.TextPrefix, e.Places, e.ProductId, e.PacksMin, e.PacksMax, e.MinMix, s, windowDay, openAt, dueAt, now, board, events);
+          break;
+        }
+      }
+    }
+
     /// <summary>Places one order (free place, packs from trust) and sends the order text. False if no place is free.</summary>
-    bool Place(RegularDef d, RegularState s, int windowDay, long openAt, long dueAt, long now, OrderBoard board, EventQueue events)
+    bool Place(RegularDef d, RegularState s, int windowDay, long openAt, long dueAt, long now, OrderBoard board, EventQueue events) =>
+      Place(d.Id, d.TextPrefix, d.Places, d.ProductId, d.PacksMin, d.PacksMax, d.MinMix, s, windowDay, openAt, dueAt, now, board, events);
+
+    bool Place(string id, string prefix, List<string> places, string product, int packsMin, int packsMax, int minMix,
+      RegularState s, int windowDay, long openAt, long dueAt, long now, OrderBoard board, EventQueue events)
     {
       _free.Clear();
-      foreach (string p in d.Places) if (!board.DropBusy(p)) _free.Add(p);
+      foreach (string p in places) if (!board.DropBusy(p)) _free.Add(p);
       if (_free.Count == 0) return false;
       string place = _free.Count == 1 ? _free[0] : _free[_rng.NextInt(_free.Count)];
-      int packs = Rules.Trust.PacksFor(s.Trust, d.PacksMin, d.PacksMax);
+      int packs = Rules.Trust.PacksFor(s.Trust, packsMin, packsMax);
       long expires = dueAt + Rules.Trust.LateWindowMinutes * GameClock.SecondsPerMinute;
-      Order o = board.AddOrder(d.Id, place, d.ProductId, packs, d.MinMix, now, openAt, dueAt, expires, events);
+      Order o = board.AddOrder(id, place, product, packs, minMix, now, openAt, dueAt, expires, events);
       s.LastWindowDay = windowDay;
-      events?.Push(new SimEvent(SimEventKind.Text, -1, d.Id, d.TextPrefix + ".order." + (char)('a' + o.Id % 3), value: o.Id));
+      events?.Push(new SimEvent(SimEventKind.Text, -1, id, prefix + ".order." + (char)('a' + o.Id % 3), value: o.Id));
       return true;
     }
 
@@ -375,6 +454,7 @@ namespace Snow.Sim
       if (board == null || clock == null || !board.M1) return;
       if (Rules.NeedsSupply && !SupplyAvailable) return;
       long now = clock.TotalSeconds;
+      if (Rules.Appointments != null) { SkipAppointments(skip, now, board, events); return; }
       foreach (var d in Rules.Regulars)
       {
         if (!d.OrderEveningBefore || !skip.Crossed(d.OrderTextMinute)) continue;
@@ -391,6 +471,32 @@ namespace Snow.Sim
           long openAt = GameClock.AbsoluteSeconds(windowDay, w.From), dueAt = GameClock.AbsoluteSeconds(windowDay, w.To);
           if (now >= dueAt) continue;
           if (Place(d, s, windowDay, openAt, dueAt, now, board, events)) break;
+        }
+      }
+    }
+
+    /// <summary>M2a twin of the evening-before catch-up: per schedule entry, rotation order, scheduled days only.</summary>
+    void SkipAppointments(in Snow.Sim.Story.TimeSkip skip, long now, OrderBoard board, EventQueue events)
+    {
+      int n = Rules.Regulars.Count;
+      int toDay = (int)(skip.ToSeconds / GameClock.SecondsPerDay) + 1;
+      int toMinute = (int)(skip.ToSeconds % GameClock.SecondsPerDay / GameClock.SecondsPerMinute);
+      int start = AppointmentRules.RotationStart(toDay, n);
+      for (int k = 0; k < n; k++)
+      {
+        if (board.Open.Count >= OpenCap) return;
+        RegularDef d = Rules.Regulars[(start + k) % n];
+        RegularState s = GetOrAdd(d.Id);
+        if (!s.Unlocked || s.Left || board.OpenFor(d.Id) > 0) continue;
+        foreach (var e in d.Schedule)
+        {
+          if (!e.OrderEveningBefore || !skip.Crossed(e.OrderTextMinute)) continue;
+          int windowDay = (toMinute >= e.OrderTextMinute ? toDay : toDay - 1) + 1;
+          if (s.LastWindowDay >= windowDay || !e.ScheduledOn(windowDay)) continue;
+          long openAt = GameClock.AbsoluteSeconds(windowDay, e.From), dueAt = GameClock.AbsoluteSeconds(windowDay, e.To);
+          if (now >= dueAt) continue;
+          if (ProductAvailable != null && !ProductAvailable(e.ProductId)) break;
+          if (Place(d.Id, d.TextPrefix, e.Places, e.ProductId, e.PacksMin, e.PacksMax, e.MinMix, s, windowDay, openAt, dueAt, now, board, events)) break;
         }
       }
     }

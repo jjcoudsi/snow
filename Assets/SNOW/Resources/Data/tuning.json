@@ -145,5 +145,33 @@
     "prepaidDays": 3,
     "perDay": 25,
     "evicts": false
+  },
+  "features": {
+    "_src": "docs/studio/wave8/M2A_APPOINTMENTS.md §5, §8",
+    "_doc": "m2: the M2 appointments flag. false = M1 regulars run byte-for-byte unchanged.",
+    "m2": false
+  },
+  "appointments": {
+    "_src": "docs/studio/wave8/M2A_APPOINTMENTS.md §3, §4, §8 (provisional; [JAMES] marks feel values)",
+    "_doc": "Read only with features.m2 on. maxOpenTotal 4-6 (>5 floods the phone). No-show loss = missedLoss x min(noShowMaxMul, 1 + noShowStreakStep x (streak-1)): -15/-23/-30. Decline -2 is 1/7 of a miss so honest triage beats ghosting. payShare 0.25 makes Dex's cover a save, not a profit. capacityTarget is a runner target, not gameplay.",
+    "maxOpenTotal": 5,
+    "lateGain": 0,
+    "latePayMul": 0.9,
+    "noShowStreakStep": 0.5,
+    "noShowMaxMul": 2.0,
+    "breakAfterNoShows": 2,
+    "breakGameDays": 1,
+    "declineNoticeGameMin": 60,
+    "declineLoss": -2,
+    "lateDeclineLoss": -6,
+    "referralTier": "trusted",
+    "referralStartTrust": 30,
+    "referralFallbackGameDays": 5,
+    "vouchLoss": -3,
+    "vouchUntilTrust": 40,
+    "bond": { "dexRegularNoShow": -2, "dailyLossCap": -6, "cleanDayGain": 1, "cleanDayMinDeliveries": 3 },
+    "dexCover": { "enabled": true, "minBond": 40, "perGameDay": 1, "payShare": 0.25, "bondCost": -3 },
+    "loyal": { "forgiveEveryGameDays": 3 },
+    "capacityTarget": { "peakBlockGameHours": 3, "min": 1.2, "max": 1.8 }
   }
 }
