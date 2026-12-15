@@ -24,7 +24,7 @@ namespace Snow.Sim
     public long PlacedAt, DueAt, ExpiresAt;
     /// <summary>M1: product asked for (null = any, today's orders). A regular's order (product set) is still
     /// deliverable AT ExpiresAt ("late ≤ 1 game hour") and expires one second later; today's are gone at
-    /// ExpiresAt. Derived, not saved, so the save format is unchanged.</summary>
+    /// ExpiresAt. Saved like every public field (StateJson walks them all; null/0/false for orders from older saves).</summary>
     public string ProductId;
     /// <summary>M1: hand-over possible from this game second (Walt's window opens next morning); 0 = at once.</summary>
     public long OpenAt;

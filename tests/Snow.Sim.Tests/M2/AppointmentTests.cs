@@ -17,13 +17,13 @@ namespace Snow.Sim.Tests.M2
     public const string Product = Reg.SC;
 
     /// <summary>A milestone-2 fixture regular: one every-day 10:00-12:00 window at its own place, 1 pack.</summary>
-    public static string Regular(string id, string scheduleJson = null)
+    public static string Regular(string id, string scheduleJson = null, string unlockJson = null)
     {
       var sb = new StringBuilder();
       sb.Append("{\"id\":\"").Append(id).Append("\",\"milestone\":2,\"enabled\":true,\"favoriteProduct\":\"").Append(Product)
         .Append("\",\"minMix\":1,\"packsMin\":1,\"packsMax\":1,\"windows\":[{\"from\":\"10:00\",\"to\":\"12:00\"}],")
         .Append("\"orderTextAt\":\"window_start\",\"places\":[\"fx_place_").Append(id).Append("\"],\"snitchy\":0,")
-        .Append("\"unlock\":{\"rule\":\"street_conversion\",\"zone\":\"boardwalk\"}");
+        .Append("\"unlock\":").Append(unlockJson ?? "{\"rule\":\"street_conversion\",\"zone\":\"boardwalk\"}");
       if (scheduleJson != null) sb.Append(",\"schedule\":").Append(scheduleJson);
       return sb.Append('}').ToString();
     }

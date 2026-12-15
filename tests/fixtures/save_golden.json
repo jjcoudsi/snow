@@ -408,6 +408,16 @@
       "Regulars": {
         "List": []
       },
+      "Appointments": {
+        "Started": false,
+        "StartedAtSec": 0,
+        "CoverDay": 0,
+        "CoversToday": 0,
+        "BondDay": 0,
+        "BondLossToday": 0,
+        "DeliveriesToday": 0,
+        "NoShowsToday": 0
+      },
       "Events": {
         "Started": false,
         "LastBeatAt": 0,
@@ -563,5 +573,5 @@
       "Pending": []
     }
   },
-  "crc32": "4b8615ec"
+  "crc32": "5817929c"
 }

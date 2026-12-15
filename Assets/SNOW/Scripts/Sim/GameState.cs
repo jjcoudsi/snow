@@ -198,6 +198,8 @@ namespace Snow.Sim
     public int NextLocalId = 1;
     /// <summary>Trusted regulars: trust, tiers, windows (M1-07, Sim/Customers/Regulars.cs).</summary>
     public RegularsState Regulars = new RegularsState();
+    /// <summary>M2a appointments counters (Sim/Customers/AppointmentRules.cs); untouched while tuning.features.m2 is off.</summary>
+    public AppointmentsState Appointments = new AppointmentsState();
     public Snow.Sim.Events.EventsState Events = new Snow.Sim.Events.EventsState();
     public Snow.Sim.UI.PhoneReadMarks ReadMarks = new Snow.Sim.UI.PhoneReadMarks();
   }

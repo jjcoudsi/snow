@@ -193,6 +193,18 @@ namespace Snow.Sim
     public int LastWindowDay;
     /// <summary>Qualifying street sales counted toward a street conversion.</summary>
     public int ConversionSales;
+    // M2a §7.3 (additive; the defaults are the "never happened" values, so M1 and v1 saves load unchanged).
+    /// <summary>M2a §3.4: consecutive no-shows (any delivery resets it; so does the end of a break).</summary>
+    public int NoShowStreak;
+    /// <summary>M2a §3.4: game second the current or last break ends (0 = never on a break). Kept after the
+    /// break ends so a window that opened during it places no order that day.</summary>
+    public long BreakUntilSec;
+    /// <summary>M2a §3.5, set on the REFERRER: it reached appointments.referralTier once, so the regulars it
+    /// refers are owed their introduction (it fires when their product is available). Never cleared, so a
+    /// referrer that leaves and is won back does not refer again.</summary>
+    public bool ReferralDone;
+    /// <summary>M2a §3.6: game day a Loyal late was last forgiven (0 = never).</summary>
+    public int LastForgiveDay;
   }
 
   /// <summary>Rules over <see cref="RegularsState"/>. Holds no game state of its own. Listens to clock skips
@@ -206,6 +218,7 @@ namespace Snow.Sim
     readonly Pcg32 _rng;
     readonly List<string> _free = new List<string>();
     readonly List<PackItem> _taken = new List<PackItem>();
+    readonly List<RegularDef> _active = new List<RegularDef>();
 
     /// <summary>Transient input, set by the caller before Tick: the player holds product or Dex is selling.</summary>
     public bool SupplyAvailable = true;
@@ -341,7 +354,11 @@ namespace Snow.Sim
           s.IdlePenalties++;
           if (s.Trust > t.IdleFloor) s.Trust = Math.Max(t.IdleFloor, s.Trust + t.IdleLossPerDay);
         }
+        // M2a §3.4: the streak that started a break resets when the break ends.
+        if (Rules.Appointments != null && Rules.Appointments.StartsBreak(s.NoShowStreak) && s.BreakUntilSec > 0 && now >= s.BreakUntilSec)
+          s.NoShowStreak = 0;
       }
+      if (Rules.Appointments != null) TickReferrals(now, board, events);
       SpawnOrders(clock, board, events);
     }
 
@@ -388,14 +405,16 @@ namespace Snow.Sim
     void SpawnAppointments(GameClock clock, OrderBoard board, EventQueue events)
     {
       long now = clock.TotalSeconds;
-      int today = clock.Day, minute = clock.MinuteOfDay, n = Rules.Regulars.Count;
+      int today = clock.Day, minute = clock.MinuteOfDay;
+      List<RegularDef> active = ActiveDefs();
+      int n = active.Count;
       int start = AppointmentRules.RotationStart(today, n);
       for (int k = 0; k < n; k++)
       {
         if (board.Open.Count >= OpenCap) return;
-        RegularDef d = Rules.Regulars[(start + k) % n];
+        RegularDef d = active[(start + k) % n];
         RegularState s = GetOrAdd(d.Id);
-        if (!s.Unlocked || s.Left || board.OpenFor(d.Id) > 0) continue;
+        if (board.OpenFor(d.Id) > 0) continue;
         foreach (var e in d.Schedule)
         {
           int windowDay;
@@ -415,10 +434,70 @@ namespace Snow.Sim
             dueAt = Math.Min(now + Rules.DueMinutes * GameClock.SecondsPerMinute, GameClock.AbsoluteSeconds(today, e.To));
           }
           if (s.LastWindowDay >= windowDay || !e.ScheduledOn(windowDay)) continue;
+          if (OnBreak(s, windowDay, e.From)) continue; // §3.4: a window that opens inside a break places nothing
           if (ProductAvailable != null && !ProductAvailable(e.ProductId)) break; // not placed, nothing charged
           Place(d.Id, d.TextPrefix, e.Places, e.ProductId, e.PacksMin, e.PacksMax, e.MinMix, s, windowDay, openAt, dueAt, now, board, events);
           break;
         }
+      }
+    }
+
+    /// <summary>M2a §3.2: the active regulars (unlocked, not left) in data order; the rotation runs over these
+    /// only, so locked regulars do not skew which one the cap skips.</summary>
+    List<RegularDef> ActiveDefs()
+    {
+      _active.Clear();
+      foreach (var d in Rules.Regulars)
+      {
+        RegularState s = GetOrAdd(d.Id);
+        if (s.Unlocked && !s.Left) _active.Add(d);
+      }
+      return _active;
+    }
+
+    /// <summary>M2a §3.4: the window (day, from-minute) opens before the regular's break ends.</summary>
+    static bool OnBreak(RegularState s, int windowDay, int fromMinute) =>
+      s.BreakUntilSec > 0 && GameClock.AbsoluteSeconds(windowDay, fromMinute) < s.BreakUntilSec;
+
+    /// <summary>
+    /// M2a §3.5 referrals (flag on). The first call starts the M2 clock. A referrer reaching referralTier marks
+    /// itself ReferralDone (once, never cleared); each locked "referral" regular whose referrer is done is then
+    /// introduced by the referrer once its product is available, whatever the referrer's tier by then. If
+    /// referralFallbackGameDays passed since M2 started, Dex introduces it instead. Both start at referralStartTrust.
+    /// </summary>
+    void TickReferrals(long now, OrderBoard board, EventQueue events)
+    {
+      AppointmentRules ap = Rules.Appointments;
+      AppointmentsState st = board.State.Appointments;
+      if (st == null) board.State.Appointments = st = new AppointmentsState();
+      if (!st.Started) { st.Started = true; st.StartedAtSec = now; }
+      TrustRules t = Rules.Trust;
+      int tierAt = -1;
+      for (int i = 0; i < t.Tiers.Count; i++)
+        if (string.Equals(t.Tiers[i].Id, ap.ReferralTier, StringComparison.Ordinal)) { tierAt = i; break; }
+      foreach (var d in Rules.Regulars)
+      {
+        if (d.ReferredBy == null) continue;
+        RegularState r = Get(d.ReferredBy);
+        if (r != null && !r.ReferralDone && tierAt >= 0 && r.Unlocked && !r.Left && t.TierIndex(r.Trust) >= tierAt)
+          r.ReferralDone = true;
+      }
+      bool fallback = ap.FallbackDue(st.StartedAtSec, now);
+      foreach (var d in Rules.Regulars)
+      {
+        if (d.ReferredBy == null) continue;
+        RegularState s = GetOrAdd(d.Id);
+        if (s.Unlocked) continue;
+        RegularState r = Get(d.ReferredBy);
+        bool byReferrer = r != null && r.ReferralDone;
+        if (!byReferrer && !fallback) continue;
+        if (ProductAvailable != null && !ProductAvailable(d.ProductId)) continue;
+        if (!Unlock(d.Id, now)) continue;
+        s.Trust = t.Clamp(ap.ReferralStartTrust);
+        RegularDef from = byReferrer ? Rules.Def(d.ReferredBy) : null;
+        events?.Push(from != null
+          ? SimEvent.TextMsg(-1, from.Id, from.TextPrefix + ".refer." + d.Id)
+          : SimEvent.TextMsg(-1, "dex", "dex.refer." + d.Id));
       }
     }
 
@@ -478,23 +557,24 @@ namespace Snow.Sim
     /// <summary>M2a twin of the evening-before catch-up: per schedule entry, rotation order, scheduled days only.</summary>
     void SkipAppointments(in Snow.Sim.Story.TimeSkip skip, long now, OrderBoard board, EventQueue events)
     {
-      int n = Rules.Regulars.Count;
+      List<RegularDef> active = ActiveDefs();
+      int n = active.Count;
       int toDay = (int)(skip.ToSeconds / GameClock.SecondsPerDay) + 1;
       int toMinute = (int)(skip.ToSeconds % GameClock.SecondsPerDay / GameClock.SecondsPerMinute);
       int start = AppointmentRules.RotationStart(toDay, n);
       for (int k = 0; k < n; k++)
       {
         if (board.Open.Count >= OpenCap) return;
-        RegularDef d = Rules.Regulars[(start + k) % n];
+        RegularDef d = active[(start + k) % n];
         RegularState s = GetOrAdd(d.Id);
-        if (!s.Unlocked || s.Left || board.OpenFor(d.Id) > 0) continue;
+        if (board.OpenFor(d.Id) > 0) continue;
         foreach (var e in d.Schedule)
         {
           if (!e.OrderEveningBefore || !skip.Crossed(e.OrderTextMinute)) continue;
           int windowDay = (toMinute >= e.OrderTextMinute ? toDay : toDay - 1) + 1;
           if (s.LastWindowDay >= windowDay || !e.ScheduledOn(windowDay)) continue;
           long openAt = GameClock.AbsoluteSeconds(windowDay, e.From), dueAt = GameClock.AbsoluteSeconds(windowDay, e.To);
-          if (now >= dueAt) continue;
+          if (now >= dueAt || OnBreak(s, windowDay, e.From)) continue;
           if (ProductAvailable != null && !ProductAvailable(e.ProductId)) break;
           if (Place(d.Id, d.TextPrefix, e.Places, e.ProductId, e.PacksMin, e.PacksMax, e.MinMix, s, windowDay, openAt, dueAt, now, board, events)) break;
         }
@@ -509,7 +589,17 @@ namespace Snow.Sim
       RegularDef d = Rules.Def(o?.CustomerId);
       if (d == null) return;
       events?.Push(SimEvent.TextMsg(-1, d.Id, d.TextPrefix + ".missed"));
-      ApplyLoss(d, Rules.Trust.MissedLoss, now, board, events);
+      AppointmentRules ap = Rules.Appointments;
+      if (ap == null) { ApplyLoss(d, Rules.Trust.MissedLoss, now, board, events); return; }
+      // M2a §3.4 / §4.4: the loss grows with the no-show streak; breakAfterNoShows in a row starts a break.
+      RegularState s = GetOrAdd(d.Id);
+      s.NoShowStreak++;
+      ApplyLoss(d, ap.NoShowLoss(s.NoShowStreak), now, board, events);
+      if (ap.StartsBreak(s.NoShowStreak) && !s.Left)
+      {
+        s.BreakUntilSec = ap.BreakUntil(now);
+        events?.Push(SimEvent.TextMsg(-1, d.Id, d.TextPrefix + ".break"));
+      }
     }
 
     /// <summary>
@@ -552,14 +642,26 @@ namespace Snow.Sim
         pay += Prices.PackPrice(econ, p.ProductId, p.Mix, EconomyRules.FullPpm, rateBp);
         if (p.Mix < lowest) lowest = p.Mix;
       }
+      bool late = now > o.DueAt, forgiven = false;
+      AppointmentRules ap = Rules.Appointments;
+      if (ap != null)
+      {
+        // M2a §3.3 / §3.6 / §4.3: late pays latePayMul; Loyal tips on time and forgives one late per window.
+        bool loyal = string.Equals(t.Tiers.Count > 0 ? t.Tiers[t.TierIndex(before)].Id : null, "loyal", StringComparison.Ordinal);
+        int today = (int)(now / GameClock.SecondsPerDay) + 1;
+        if (late && ap.CanForgive(loyal, today, s.LastForgiveDay)) forgiven = true;
+        pay = ap.Pay(pay, late, loyal, forgiven);
+      }
       if (pay > 0 && wallet.Earn(pay) != MoneyResult.Ok)
       {
         foreach (var p in _taken) bag.TryAdd(p);
         return new DealResult(DealOutcome.Invalid, o.Id, o.CustomerId, 0, 0);
       }
 
-      bool late = now > o.DueAt;
-      int gain = late ? t.LateGain : t.OnTimeGainFor(before, lowest - minMix);
+      if (forgiven) { s.LastForgiveDay = (int)(now / GameClock.SecondsPerDay) + 1; late = false; }
+      int gain = ap != null ? ap.DeliveryTrustGain(late, false, t.OnTimeGainFor(before, lowest - minMix))
+        : late ? t.LateGain : t.OnTimeGainFor(before, lowest - minMix);
+      if (ap != null) s.NoShowStreak = 0; // §3.4: any delivery resets the streak
       int tierBefore = t.TierIndex(before);
       s.Trust = t.Clamp(before + gain);
       s.IdleSinceSec = now;
@@ -619,6 +721,7 @@ namespace Snow.Sim
       {
         RegularState s = st.List[i];
         if (s == null || s.Id == null || s.Trust < 0 || s.IdlePenalties < 0 || s.WinBacks < 0 || s.ConversionSales < 0) return false;
+        if (s.NoShowStreak < 0 || s.BreakUntilSec < 0 || s.LastForgiveDay < 0) return false;
         if (r != null && s.Trust > r.Trust.Max) return false;
         if (i > 0 && string.CompareOrdinal(st.List[i - 1].Id, s.Id) >= 0) return false;
       }

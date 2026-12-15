@@ -7,6 +7,22 @@ using System;
 
 namespace Snow.Sim
 {
+  /// <summary>
+  /// M2a §7.3 saved appointments counters (CustomersState.Appointments). Defaults are the "never happened"
+  /// values, so a v1 save loads with Started false and the first flag-on Tick starts M2 at that second.
+  /// Cover/Bond/day counters are reserved for the Dex Bond and "Dex covers" slice (unused so far).
+  /// </summary>
+  [Serializable]
+  public sealed class AppointmentsState
+  {
+    public bool Started;
+    /// <summary>Game second of the first flag-on Tick (the referral fallback clock, §3.5).</summary>
+    public long StartedAtSec;
+    public int CoverDay, CoversToday;
+    public int BondDay, BondLossToday;
+    public int DeliveriesToday, NoShowsToday;
+  }
+
   public sealed class AppointmentRules
   {
     /// <summary>tuning.features.m2. False: RegularsRules.Appointments is null and M1 runs unchanged.</summary>
