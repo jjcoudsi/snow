@@ -56,3 +56,8 @@ Render counters only show up in dev builds and the editor. If a column is `-`, t
 Run each A/B twice and keep the better pair. Differences under ~5% are within run-to-run noise.
 
 Owners: rendering (LOD, batching) goes to technical-artist, skinning and the spawn pool go to engine/gameplay programmer, budgets go to technical-director.
+
+## Caveats
+
+- **Autosave spikes in C stress.** If an autosave fires during the 30 s stress segment it shows up as a single long frame (Worst ms, `>33.3 ms` count, GC alloc max). Do not read such a spike as cop-pool or spawn cost: check whether it lines up with an autosave in the log, and re-run (or disable autosave for the run) before deciding.
+- **Skipped frames.** Frames with `Time.timeScale == 0` (paused) or the dev panel open are not sampled. The count is in the report header (`Skipped frames`) and the log. Segment time still runs on wall-clock, so a long pause shortens the sampled data.

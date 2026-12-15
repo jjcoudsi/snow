@@ -26,3 +26,5 @@ Send back `Builds/build.log` (whole file) and the exit code. Exit code 2 means t
 ## Version
 
 `Assets/SNOW/Scripts/Sim/GameVersion.cs` is the single source; a unit test checks it equals `bundleVersion` in ProjectSettings.
+
+The build sets `PlayerSettings.bundleVersion` from `GameVersion`. After a version bump this can leave `ProjectSettings/ProjectSettings.asset` modified; review and commit that change with the bump.

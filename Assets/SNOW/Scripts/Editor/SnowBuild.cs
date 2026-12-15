@@ -67,28 +67,51 @@ namespace Snow.EditorTools
       var projectRoot = Path.GetDirectoryName(Application.dataPath);
       var platformDir = target == BuildTarget.StandaloneOSX ? "Mac" : "Windows";
       var outDir = Path.Combine(projectRoot, "Builds", platformDir, "SNOW-" + GameVersion.Full);
-      if (Directory.Exists(outDir)) Directory.Delete(outDir, true);
-      Directory.CreateDirectory(outDir);
+      // Build into a sibling temp folder so a failed build never destroys the last good one.
+      var tmpDir = outDir + ".tmp";
+      if (Directory.Exists(tmpDir)) Directory.Delete(tmpDir, true);
+      Directory.CreateDirectory(tmpDir);
       var exeName = target == BuildTarget.StandaloneOSX ? "SNOW.app" : "SNOW.exe";
 
       var options = new BuildPlayerOptions
       {
         scenes = scenes,
-        locationPathName = Path.Combine(outDir, exeName),
+        locationPathName = Path.Combine(tmpDir, exeName),
         target = target,
         options = development ? BuildOptions.Development : BuildOptions.None,
       };
 
-      Debug.Log("SNOW build: " + target + (development ? " (development)" : "") + " -> " + outDir);  // loc-ok: log text
+      Debug.Log("SNOW build: " + target + (development ? " (development)" : "") + " -> " + outDir + " (via " + tmpDir + ")");  // loc-ok: log text
       var report = BuildPipeline.BuildPlayer(options);
       var summary = report.summary;
+
+      string finalOutput = summary.outputPath;
+      if (summary.result == BuildResult.Succeeded)
+      {
+        try
+        {
+          if (Directory.Exists(outDir)) Directory.Delete(outDir, true);
+          Directory.Move(tmpDir, outDir);
+          finalOutput = Path.Combine(outDir, exeName);
+        }
+        catch (Exception e)
+        {
+          Debug.LogError("SNOW build: could not move " + tmpDir + " into place: " + e.Message);  // loc-ok: log text
+          return 1;
+        }
+      }
+      else
+      {
+        try { if (Directory.Exists(tmpDir)) Directory.Delete(tmpDir, true); }
+        catch (Exception e) { Debug.LogWarning("SNOW build: could not delete " + tmpDir + ": " + e.Message); }  // loc-ok: log text
+      }
 
       var sb = new StringBuilder();
       sb.AppendLine("SNOW build report");  // loc-ok: log text
       sb.AppendLine("  result:   " + summary.result);
       sb.AppendLine("  version:  " + GameVersion.Full + (development ? " (development)" : ""));
       sb.AppendLine("  platform: " + summary.platform);
-      sb.AppendLine("  output:   " + summary.outputPath);
+      sb.AppendLine("  output:   " + finalOutput);
       sb.AppendLine("  size:     " + (summary.totalSize / (1024.0 * 1024.0)).ToString("F1") + " MiB");
       sb.AppendLine("  time:     " + summary.totalTime.TotalSeconds.ToString("F1") + " s");
       sb.AppendLine("  errors:   " + summary.totalErrors + ", warnings: " + summary.totalWarnings);

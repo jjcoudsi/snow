@@ -62,6 +62,7 @@ namespace Snow.Game.DevTools
     int _seg;
     float _segT, _autoT, _spawnT;
     int _spawned;
+    int _skipped;
     int _starsBefore = -1;
     Camera _cam;
     Vector3 _camPos;
@@ -112,6 +113,14 @@ namespace Snow.Game.DevTools
 
       float dt = Time.unscaledDeltaTime;
       Seg seg = Segments[_seg];
+      if (Time.timeScale == 0f || DevPanel.Captures)
+      {
+        // Paused or the dev panel has focus: not a gameplay frame. Wall-clock still advances so the run ends.
+        _skipped++;
+        _segT += dt;
+        if (_segT >= seg.Seconds) EndSegment();
+        return;
+      }
       BenchSegment bs = _report.Segment(seg.Name);
       bs.AddFrame(dt * 1000.0);
       foreach (Rec r in _recs)
@@ -135,6 +144,7 @@ namespace Snow.Game.DevTools
     void Begin()
     {
       _report = new BenchReport();
+      _skipped = 0;
       _seg = -1;
       _running = true;
       StartRecorders();
@@ -279,6 +289,8 @@ namespace Snow.Game.DevTools
       _report.AddHeader("VSync / target fps", QualitySettings.vSyncCount + " / " + Application.targetFrameRate); // loc-ok: dev report
       _report.AddHeader("Unity", Application.unityVersion + (Application.isEditor ? " (Editor Play mode)" : Debug.isDebugBuild ? " (Development Build)" : "")); // loc-ok: dev report
       _report.AddHeader("Game version", Application.version); // loc-ok: dev report
+      _report.AddHeader("Skipped frames", _skipped + " (paused or dev panel open; not sampled)"); // loc-ok: dev report
+      if (_skipped > 0) Debug.Log("[PerfBench] skipped " + _skipped + " frames (paused or dev panel open)");
       if (aborted) _report.AddHeader("Note", "aborted with F8; the last segment is partial"); // loc-ok: dev report
 
       try
