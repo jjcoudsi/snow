@@ -73,13 +73,12 @@ namespace Snow.Game
 
     /// <summary>The M1 district at p (GAME_PLAN 3: saturation zones, tuning.json). Blocks are i (x) 0..3, j (z)
     /// 0..2, +z toward the sea: Depot Flats is the east column, the Boardwalk the south row plus beach and pier,
-    /// Sunrise Row the north-west (motel block and its neighbour), Fountain Square the rest (park, station).</summary>
+    /// Sunrise Row the north-west (motel block and its neighbour), Fountain Square the rest (park, station).
+    /// Wave 6 districts map onto these (TownLayout.ZoneOf): Old Side, Gull Point, Palm Strip.</summary>
     public static string ZoneAt(Vector3 p)
     {
-      if (p.x > Town.RX[3]) return "depot_flats";       // loc-ok: zone id
-      if (p.z > Town.RZ[2]) return "boardwalk";         // loc-ok: zone id
-      if (p.z < Town.RZ[1] && p.x < Town.RX[2]) return "sunrise_row";  // loc-ok: zone id
-      return "fountain_square";                         // loc-ok: zone id
+      // wave 6: the rules live in TownLayout (core unchanged); the new districts sell into a neighbour's zone
+      return TownLayout.ZoneOf(TownLayout.DistrictAt(p.x, p.z));
     }
 
     /// <summary>A ped somewhere near the player on the graph, out of view when respawning.</summary>

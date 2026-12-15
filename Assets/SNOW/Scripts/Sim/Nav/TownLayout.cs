@@ -9,18 +9,49 @@ namespace Snow.Sim.Nav
     /// <summary>Road width (kerb to kerb) and sidewalk width, as Town.ROAD / Town.SIDE.</summary>
     public const float Road = 9f, Side = 3.5f;
 
-    /// <summary>Number of north-south roads (x centres) and east-west roads (z centres).</summary>
-    public const int RoadXCount = 5, RoadZCount = 4;
+    // ---- the grid (wave 6 "bigger Bayview": docs/studio/wave6/BIGGER_TOWN.md) -----------------------
+    // GAME_PLAN 3: "grow the grid later; never rebuild it". The M1 core (roads x 0..184, z 0..120) is unchanged;
+    // the grid grew one column west (Palm Strip, road x -46), two columns east (Gull Point, roads x 230, 276) and
+    // three rows north (Old Side, roads z -40, -80, -120). Indices below are FULL-grid indices: the core's road
+    // i (0..4) is full road i + CoreI0, its road j (0..3) is full road j + CoreJ0. The beach stays at +z.
 
-    /// <summary>Centre x of north-south road i (0..4): 0, 46, 92, 138, 184.</summary>
-    public static float RoadX(int i) => 46f * i;
+    /// <summary>Number of north-south roads (x centres) and east-west roads (z centres) in the full grid.</summary>
+    public const int RoadXCount = 8, RoadZCount = 7;
 
-    /// <summary>Centre z of east-west road j (0..3): 0, 40, 80, 120.</summary>
-    public static float RoadZ(int j) => 40f * j;
+    /// <summary>Full-grid index of the M1 core's first road: core road i is full road i + CoreI0 (x), j + CoreJ0 (z).</summary>
+    public const int CoreI0 = 1, CoreJ0 = 3;
 
-    /// <summary>Fresh copies for Town.RX / Town.RZ (callers may not share a mutable array).</summary>
+    /// <summary>The M1 core grid: 5 north-south and 4 east-west roads (Town.RX / Town.RZ, GAME_PLAN 3's 4 x 3 blocks).</summary>
+    public const int CoreRoadXCount = 5, CoreRoadZCount = 4;
+
+    /// <summary>Block pitch: road centre to road centre.</summary>
+    public const float PitchX = 46f, PitchZ = 40f;
+
+    /// <summary>Centre x of north-south road i (0..7): -46, 0, 46, 92, 138, 184, 230, 276.</summary>
+    public static float RoadX(int i) => PitchX * (i - CoreI0);
+
+    /// <summary>Centre z of east-west road j (0..6): -120, -80, -40, 0, 40, 80, 120.</summary>
+    public static float RoadZ(int j) => PitchZ * (j - CoreJ0);
+
+    /// <summary>Fresh copies of the full grid (Town.GX / Town.GZ).</summary>
     public static float[] RoadXs() { var a = new float[RoadXCount]; for (int i = 0; i < a.Length; i++) a[i] = RoadX(i); return a; }
     public static float[] RoadZs() { var a = new float[RoadZCount]; for (int j = 0; j < a.Length; j++) a[j] = RoadZ(j); return a; }
+
+    /// <summary>Fresh copies of the M1 core grid for Town.RX / Town.RZ: 0, 46, 92, 138, 184 and 0, 40, 80, 120
+    /// (every M1 placement indexes these; callers may not share a mutable array).</summary>
+    public static float[] CoreRoadXs() { var a = new float[CoreRoadXCount]; for (int i = 0; i < a.Length; i++) a[i] = RoadX(i + CoreI0); return a; }
+    public static float[] CoreRoadZs() { var a = new float[CoreRoadZCount]; for (int j = 0; j < a.Length; j++) a[j] = RoadZ(j + CoreJ0); return a; }
+
+    /// <summary>Blocks in the full grid: columns (x) and rows (z).</summary>
+    public const int BlockCols = RoadXCount - 1, BlockRows = RoadZCount - 1;
+
+    /// <summary>The invisible edge walls stand this far outside the outer road centres (as M1: road 0 at 0, wall at -12).</summary>
+    public const float EdgeMargin = 12f;
+
+    /// <summary>Walkable rectangle inside the edge walls (the beach side ends at the sea walls, z = Shore + 2).</summary>
+    public static float MinX => RoadX(0) - EdgeMargin;
+    public static float MaxX => RoadX(RoadXCount - 1) + EdgeMargin;
+    public static float MinZ => RoadZ(0) - EdgeMargin;
 
     /// <summary>The waterline: 16 m south of the last road (Town.Shore).</summary>
     public static float Shore => RoadZ(RoadZCount - 1) + 16f;
@@ -57,14 +88,57 @@ namespace Snow.Sim.Nav
     /// <summary>Spacing target for mid-block nodes (GAME_PLAN: "every ~12 m").</summary>
     public const float MidBlockSpacing = 12f;
 
-    /// <summary>Block (i, j) kerb rectangle, i 0..3, j 0..2: the sidewalk slab Town.BlockRect returns.</summary>
+    /// <summary>Block (i, j) kerb rectangle in FULL-grid indices, i 0..6, j 0..5 (the core's block (ci, cj) is
+    /// (ci + CoreI0, cj + CoreJ0)): the sidewalk slab Town.GBlockRect returns.</summary>
     public static void BlockRect(int i, int j, out float x0, out float z0, out float x1, out float z1)
     {
       x0 = RoadX(i) + Road / 2f; z0 = RoadZ(j) + Road / 2f;
       x1 = RoadX(i + 1) - Road / 2f; z1 = RoadZ(j + 1) - Road / 2f;
     }
 
-    /// <summary>True when block (i, j) has a building (every block but the park, (1, 1)).</summary>
-    public static bool HasBuilding(int i, int j) => !(i == 1 && j == 1);
+    /// <summary>True when block (i, j) (full grid) may hold solids inside its BuildingInset rectangle: every block but
+    /// the two parks (Fountain Square, core (1, 1), and Gull Park in the Old Side). District lots keep every solid
+    /// inside that rectangle, so the walk lines and the sidewalk ring stay clear (Town.Districts).</summary>
+    public static bool HasBuilding(int i, int j) => !IsPark(i, j);
+
+    /// <summary>The park blocks (full grid): Fountain Square and Gull Park.</summary>
+    public static bool IsPark(int i, int j) => (i == CoreI0 + 1 && j == CoreJ0 + 1) || (i == GullParkI && j == GullParkJ);
+
+    /// <summary>Gull Park, the Old Side's green (full-grid block).</summary>
+    public const int GullParkI = 2, GullParkJ = 1;
+
+    // ---- districts ---------------------------------------------------------------------------------
+
+    /// <summary>District ids (GAME_PLAN 3). The four M1 saturation zones plus the wave 6 districts; see ZoneOf.</summary>
+    public const string SunriseRow = "sunrise_row", FountainSquare = "fountain_square", Boardwalk = "boardwalk", DepotFlats = "depot_flats",
+      OldSide = "old_side", GullPoint = "gull_point", PalmStrip = "palm_strip";
+
+    /// <summary>The district at world (x, z). The core keeps M1's rules exactly (StreetController.ZoneAt before wave 6);
+    /// west of road x 0 is Palm Strip, east of road x 184 is Gull Point, north of road z 0 is the Old Side.</summary>
+    public static string DistrictAt(float x, float z)
+    {
+      float cx0 = RoadX(CoreI0), cx1 = RoadX(CoreI0 + CoreRoadXCount - 1), cz0 = RoadZ(CoreJ0);
+      if (x < cx0) return PalmStrip;
+      if (x > cx1) return GullPoint;
+      if (z < cz0) return OldSide;
+      if (x > RoadX(CoreI0 + 3)) return DepotFlats;
+      if (z > RoadZ(CoreJ0 + 2)) return Boardwalk;
+      if (z < RoadZ(CoreJ0 + 1) && x < RoadX(CoreI0 + 2)) return SunriseRow;
+      return FountainSquare;
+    }
+
+    /// <summary>The M1 saturation zone (tuning.json saturation.zones) a district sells into. The wave 6 districts share
+    /// a neighbour's demand until systems-designer gives them their own: Old Side -> Sunrise Row (quiet, residential),
+    /// Gull Point -> Depot Flats (industrial, low police by day), Palm Strip -> Boardwalk (busy, commercial).</summary>
+    public static string ZoneOf(string district)
+    {
+      switch (district)
+      {
+        case OldSide: return SunriseRow;
+        case GullPoint: return DepotFlats;
+        case PalmStrip: return Boardwalk;
+        default: return district;
+      }
+    }
   }
 }

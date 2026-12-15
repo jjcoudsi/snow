@@ -1,0 +1,364 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// Wave 6 "bigger Bayview" (docs/studio/wave6/BIGGER_TOWN.md): the districts around the M1 core, built by Town.Build
+// from the LOTS table below (one row per full-grid block). Palm Strip (west column, road x -46) is a commercial strip
+// reusing the core's building models under new signs; the Old Side (three rows north, roads z -40..-120) is a
+// residential grid of small houses with backyard cut-throughs and Gull Park; Gull Point (two columns east, roads
+// x 230 and 276) is the docks: warehouses, container yards (a maze of LOS blockers) and a quay on two waterfronts.
+// Every solid stays inside its block's BuildingInset rectangle (TownLayout.HasBuilding), so the sidewalk ring, the
+// Sim walk lines and the NavMesh stay clear. Everything here is static and goes into Town's one static batch.
+using System.Collections.Generic;
+using Snow.Sim.Nav;
+using UnityEngine;
+
+namespace Snow
+{
+  public partial class Town
+  {
+    enum Lot { Model, Houses, Warehouse, Yard, Park, Gas }
+
+    /// <summary>One district block: what stands on full-grid block (i, j), which way it faces (+1 south / +z, -1 north),
+    /// and for Model/Warehouse/Gas lots its id, the reused Resources/Art model and its sign (en.json sign.* ids).</summary>
+    sealed class LotDef
+    {
+      public int i, j, face; public Lot kind; public string id, model, signBg, signFg; public string[] sign;
+      public LotDef(int i, int j, Lot kind, int face, string id = null, string model = null, string[] sign = null, string signBg = "#2f7fe0", string signFg = "#ffffff")
+      { this.i = i; this.j = j; this.kind = kind; this.face = face; this.id = id; this.model = model; this.sign = sign; this.signBg = signBg; this.signFg = signFg; }
+    }
+
+    const int S = 1, N = -1;
+
+    // Full-grid indices: columns i 0..6 (x -46..276), rows j 0..5 (z -120..120). The core is i 1..4, j 3..5 (DEFS).
+    static readonly LotDef[] LOTS = {
+      // ---- Palm Strip (west column): the strip, reused core models under new signs ----
+      new LotDef(0, 0, Lot.Model, S, "driftwood", "Bld_motel", new[] { "sign.driftwood.name", "sign.driftwood.tag" }, "#ffdf6b", "#2a6f8f"),
+      new LotDef(0, 1, Lot.Gas, S, "gas", null, new[] { "sign.gas.name", "sign.gas.tag" }, "#e2574c", "#ffffff"),
+      new LotDef(0, 2, Lot.Model, N, "palmplaza", "Bld_shops", new[] { "sign.palmplaza.name", "sign.palmplaza.tag" }, "#3fae8c", "#ffffff"),
+      new LotDef(0, 3, Lot.Model, S, "tacos", "Bld_diner", new[] { "sign.tacos.name", "sign.tacos.tag" }, "#2d9c5a", "#ffe9a8"),
+      new LotDef(0, 4, Lot.Model, N, "pawn", "Bld_laundro", new[] { "sign.pawn.name", "sign.pawn.tag" }, "#1b1036", "#ffd34d"),
+      new LotDef(0, 5, Lot.Model, S, "bowl", "Bld_arcade", new[] { "sign.bowl.name" }, "#e2574c", "#ffffff"),
+      // ---- Old Side (three rows north): houses, Gull Park, a corner store, two apartment blocks, public works ----
+      new LotDef(1, 0, Lot.Houses, S), new LotDef(2, 0, Lot.Houses, S),
+      new LotDef(3, 0, Lot.Model, S, "works", "Bld_garage", new[] { "sign.works.name", "sign.works.tag" }, "#555555", "#ffd34d"),
+      new LotDef(4, 0, Lot.Houses, S),
+      new LotDef(1, 1, Lot.Houses, S), new LotDef(TownLayout.GullParkI, TownLayout.GullParkJ, Lot.Park, S),
+      new LotDef(3, 1, Lot.Model, S, "palmcourt", "Bld_apts", new[] { "sign.palmcourt.name" }, "#a8764e", "#ffffff"),
+      new LotDef(4, 1, Lot.Houses, S),
+      new LotDef(1, 2, Lot.Houses, N),
+      new LotDef(2, 2, Lot.Model, N, "kwik", "Bld_shops", new[] { "sign.kwik.name", "sign.kwik.tag" }, "#e2574c", "#ffffff"),
+      new LotDef(3, 2, Lot.Houses, N),
+      new LotDef(4, 2, Lot.Model, N, "harborview", "Bld_apts2", new[] { "sign.harborview.name" }, "#2f7fe0", "#ffffff"),
+      // ---- Gull Point (two columns east): the docks ----
+      new LotDef(5, 0, Lot.Warehouse, S, "wh1", null, new[] { "sign.wh.name", "sign.wh.bay1" }, "#2d3e6b", "#ffffff"),
+      new LotDef(6, 0, Lot.Yard, S),
+      new LotDef(5, 1, Lot.Yard, N),
+      new LotDef(6, 1, Lot.Warehouse, S, "wh2", null, new[] { "sign.wh.name", "sign.wh.bay2" }, "#2d3e6b", "#ffffff"),
+      new LotDef(5, 2, Lot.Model, N, "harborauto", "Bld_garage", new[] { "sign.harborauto.name", "sign.harborauto.tag" }, "#2f7fe0", "#ffffff"),
+      new LotDef(6, 2, Lot.Warehouse, N, "wh3", null, new[] { "sign.wh.name", "sign.wh.bay3" }, "#2d3e6b", "#ffffff"),
+      new LotDef(5, 3, Lot.Warehouse, S, "wh4", null, new[] { "sign.wh.name", "sign.wh.bay4" }, "#9c4a3a", "#ffffff"),
+      new LotDef(6, 3, Lot.Model, S, "coldstore", "Bld_depot", new[] { "sign.coldstore.name", "sign.coldstore.tag" }, "#2d3e6b", "#eaf7ff"),
+      new LotDef(5, 4, Lot.Yard, N),
+      new LotDef(6, 4, Lot.Warehouse, N, "wh5", null, new[] { "sign.wh.name", "sign.wh.bay5" }, "#9c4a3a", "#ffffff"),
+      new LotDef(5, 5, Lot.Model, S, "crab", "Bld_diner", new[] { "sign.crab.name", "sign.crab.tag" }, "#e2574c", "#ffffff"),
+      new LotDef(6, 5, Lot.Yard, S),
+    };
+
+    /// <summary>Gull Park (the Old Side's green).</summary>
+    public Rect gullPark;
+
+    static readonly string[] HOUSE_WALLS = { "#e8d6b0", "#c9dde0", "#e6c3b4", "#d4e0c0", "#efe6d2", "#d8cbe3", "#f0d9a8" };
+    static readonly string[] HOUSE_ROOFS = { "#9c5a42", "#7d6b5d", "#a8764e", "#6b7684" };
+    static readonly string[] CONTAINERS = { "#9c4a3a", "#3f6c8f", "#4f7d5a", "#c07a35", "#8a8f96", "#7a4f6e" };
+    static readonly string[] CAR_COLS = { "#ff7b54", "#5ec2ff", "#ffd23f", "#9b7bff", "#5ee6a0", "#ff8fc7", "#e9e4d8" };
+
+    void BuildDistricts()
+    {
+      foreach (var l in LOTS)
+      {
+        var b = GBlockRect(l.i, l.j);
+        switch (l.kind)
+        {
+          case Lot.Model: buildings[l.id] = MakeBuilding(Reuse(l)); break;
+          case Lot.Houses: Houses(l, b); break;
+          case Lot.Warehouse: Warehouse(l, b); break;
+          case Lot.Yard: Yard(l, b); break;
+          case Lot.Park: GullPark(b); break;
+          case Lot.Gas: GasStation(l, b); break;
+        }
+        // a parked car on the front kerb of every third lot (same kerb-edge rule as the core's cars)
+        int seed = l.i * 7 + l.j * 3;
+        if (seed % 3 == 0)
+        {
+          if (l.face > 0) Car(new Vector3(b.center.x + 8, 0, b.yMax - 0.7f), 0, CAR_COLS[seed % CAR_COLS.Length]);
+          else Car(new Vector3(b.center.x - 8, 0, b.yMin + 0.7f), 180, CAR_COLS[seed % CAR_COLS.Length]);
+        }
+      }
+      Waterfront();
+      Bluffs();
+      DistrictFurniture();
+    }
+
+    /// <summary>A core model on a district block: the core def's height and colours (collider, primitive fallback),
+    /// a new id and sign, the lot's facing.</summary>
+    static BuildingDef Reuse(LotDef l)
+    {
+      string coreId = l.model.Substring(4);  // "Bld_motel" -> "motel"
+      BuildingDef src = null;
+      foreach (var d in DEFS) if (d.id == coreId) src = d;
+      var def = new BuildingDef(l.id, l.i, l.j, l.sign, src != null ? src.wall : "#e9e4d8", src != null ? src.trim : "#8a8279", src != null ? src.h : 7, l.signBg, l.signFg);
+      def.model = l.model; def.face = l.face; def.full = true;
+      return def;
+    }
+
+    // ---- lot builders -------------------------------------------------------------------------------
+
+    /// <summary>The lot's holder: at the centre of the block's BuildingInset rectangle, turned so local +z faces the
+    /// lot's street (as MakeBuilding). Local half extents of that rectangle: hw across, hd deep.</summary>
+    Transform LotRoot(string name, Rect b, int face, out float hw, out float hd)
+    {
+      float inset = SIDE + 1.2f;
+      hw = (b.width - 2 * inset) / 2; hd = (b.height - 2 * inset) / 2;
+      var g = new GameObject(name).transform; g.SetParent(root, false);
+      g.localPosition = new Vector3(b.center.x, 0, b.center.y);
+      g.localRotation = Quaternion.Euler(0, face > 0 ? 0 : 180, 0);
+      return g;
+    }
+
+    /// <summary>A painted solid: a low-poly rounded box standing on pos (local), with the town material for surface in
+    /// tint (flat colour until baked) and a box collider.</summary>
+    static GameObject Block(Transform g, float w, float h, float d, Vector3 pos, string surface, string tint, bool solid = true)
+    {
+      var go = Shapes.RBox(g, w, h, d, Mathf.Min(0.25f, Mathf.Min(w, d) * 0.2f), tint, pos, 0.3f, 0f, 3);
+      Paint(go, surface, tint);
+      if (solid) Collider(g, pos + new Vector3(0, h / 2, 0), new Vector3(w, h, d));
+      return go;
+    }
+
+    /// <summary>The town material for surface tinted hex on a piece (Ground keeps the surface tint; walls need theirs).</summary>
+    static GameObject Paint(GameObject go, string surface, string hex)
+    {
+      var m = TownMaterials.Get(surface, hex, hex);
+      if (m != null) go.GetComponent<MeshRenderer>().sharedMaterial = m;
+      return go;
+    }
+
+    /// <summary>Old Side houses: three 8 x 9 m houses on the street side with 1.8 m gaps between them (cut-throughs to
+    /// the backyards), and a 1.7 m hedge along the back with a 3 m gap in the middle. The hedge and houses block a
+    /// cop's sight line (1.5 m), so the backyards are hiding spots with three ways out.</summary>
+    void Houses(LotDef l, Rect b)
+    {
+      float hw, hd;
+      var g = LotRoot("Houses " + l.i + "," + l.j, b, l.face, out hw, out hd);
+      int seed = l.i * 31 + l.j * 17;
+      const float W = 8f, D = 9f, Gap = 1.8f;
+      for (int k = 0; k < 3; k++)
+      {
+        int v = seed + k * 5;
+        float x = -hw + W / 2 + k * (W + Gap), z = hd - 3f - D / 2;
+        float h = (v % 3 == 0) ? 6.2f : 4.2f;
+        string wall = HOUSE_WALLS[v % HOUSE_WALLS.Length], roof = HOUSE_ROOFS[v % HOUSE_ROOFS.Length];
+        var house = new GameObject("house").transform; house.SetParent(g, false); house.localPosition = new Vector3(x, 0, z);
+        Block(house, W, h, D, Vector3.zero, "M_WoodSiding_Paint", wall);
+        Block(house, W + 0.3f, 0.6f, D + 0.3f, Vector3.zero, "M_Brick_Beige", Shade(wall, -45), false);
+        // hip roof: a four-sided cone turned 45 degrees, stretched to the house's depth
+        var rh = new GameObject("roof").transform; rh.SetParent(house, false); rh.localPosition = new Vector3(0, h, 0); rh.localScale = new Vector3(1, 1, D / W);
+        var cone = Shapes.Cone(rh, (W / 2 + 0.6f) * 1.4142f, 2.4f, roof, Vector3.zero, 4);
+        cone.transform.localRotation = Quaternion.Euler(0, 45, 0);
+        Paint(cone, "M_Roof_ClayTile", roof);
+        // front: door, step, two windows (upstairs too on the tall ones)
+        Paint(Shapes.RBox(house, 1.2f, 2.2f, 0.2f, 0.06f, "#6b4a33", new Vector3(0, 0, D / 2 + 0.05f), 0.3f, 0f, 2), "M_Wood_Door", "#6b4a33");
+        Shapes.RBox(house, 2.2f, 0.25f, 1.2f, 0.06f, "#cfc8b8", new Vector3(0, 0, D / 2 + 0.6f), 0.3f, 0f, 2);
+        for (int f = 0; f < (h > 5 ? 2 : 1); f++)
+          foreach (float wx in new[] { -2.4f, 2.4f })
+            Paint(Shapes.Box(house, new Vector3(1.4f, 1.2f, 0.08f), "#8fdcff", new Vector3(wx, 1.9f + f * 2.4f, D / 2 + 0.04f)), "M_Glass_Window", "#2b3640");
+        if (v % 2 == 0) Solid(SnowArt.Spawn("Prop_Trash", g, new Vector3(x + W / 2 - 0.6f, 0.25f, hd - 1.2f), 0, 1, false));
+      }
+      // back hedge with a gate gap (inside the inset rectangle)
+      float seg = (2 * hw - 3f) / 2;
+      foreach (int sx in new[] { -1, 1 })
+        Block(g, seg, 1.7f, 0.8f, new Vector3(sx * (1.5f + seg / 2), 0.25f, -hd + 0.4f), "M_Grass_Dry", "#4f7a3f");
+    }
+
+    /// <summary>Gull Point warehouse: a 27.6 x 18.6 x 9 m corrugated shed on the building footprint (as MakeBuilding), two
+    /// roll doors, an office door, a sign and pallet stacks by the doors.</summary>
+    void Warehouse(LotDef l, Rect b)
+    {
+      float hw, hd;
+      var g = LotRoot("Warehouse " + l.id, b, l.face, out hw, out hd);
+      const float W = 27.6f, D = 18.6f, H = 9f;
+      float zc = hd - 3f - D / 2;  // front 3 m in from the inset edge, like the core buildings
+      string[] tints = { "#a9b4bd", "#b98a6a", "#8fa79a", "#b0a48c" };
+      string tint = tints[(l.i + l.j) % tints.Length];
+      Block(g, W, H, D, new Vector3(0, 0, zc), "M_Metal_Corrugated", tint);
+      Block(g, W + 0.3f, 0.9f, D + 0.3f, new Vector3(0, 0, zc), "M_Stucco_Weathered", "#9a958c", false);
+      Block(g, W + 0.6f, 0.5f, D + 0.6f, new Vector3(0, H - 0.2f, zc), "M_Roof_Flat", "#b8b4ac", false);
+      float front = zc + D / 2;
+      foreach (float dx in new[] { -7f, 7f })
+      {
+        Paint(Shapes.Box(g, new Vector3(5f, 4.6f, 0.2f), "#5a6470", new Vector3(dx, 2.3f, front + 0.06f)), "M_Metal_Painted", "#5a6470");
+        Block(g, 1.2f, 1.4f, 1.2f, new Vector3(dx + 3.4f, 0.25f, front + 1.4f), "M_Wood_Boardwalk", "#b08a5a");
+      }
+      Paint(Shapes.RBox(g, 1.3f, 2.4f, 0.2f, 0.06f, "#6b4a33", new Vector3(0, 0, front + 0.05f), 0.3f, 0f, 2), "M_Wood_Door", "#6b4a33");
+      Shapes.Sign(g, SignText(l.sign), l.signBg, l.signFg, 9, 2.2f, new Vector3(0, H - 2f, front + 0.25f));
+      var w = new Vector3(b.center.x, 0, b.center.y + (l.face > 0 ? 1 : -1) * zc);
+      buildings[l.id] = new Building
+      {
+        def = new BuildingDef(l.id, l.i, l.j, l.sign, tint, "#5a6470", H, l.signBg, l.signFg) { face = l.face, full = true },
+        footprint = new Rect(w.x - W / 2, w.z - D / 2, W, D),
+        door = new Vector3(w.x, 0, w.z + l.face * (D / 2 + 2.6f)), outward = l.face, root = g,
+      };
+    }
+
+    /// <summary>Gull Point container yard: an asphalt lot with three rows of shipping containers (one or two high, a slot
+    /// sometimes empty) and 3.5 m aisles between them, plus a guard booth. Every container is taller than a cop's sight
+    /// line, so the yard is a maze to break line of sight in.</summary>
+    void Yard(LotDef l, Rect b)
+    {
+      float hw, hd;
+      var g = LotRoot("Yard " + l.i + "," + l.j, b, l.face, out hw, out hd);
+      Ground(Shapes.Box(g, new Vector3(2 * hw + 4f, 0.02f, 2 * hd + 4f), "#5b5d63", new Vector3(0, 0.26f, 0)), "M_Asphalt_Lot", "#5b5d63");
+      var rng = new System.Random(l.i * 101 + l.j * 13);
+      const float CL = 6.1f, CW = 2.44f, CH = 2.6f;
+      foreach (float z in new[] { -7f, -1f, 5f })
+        foreach (float x in new[] { -9.7f, 0f, 9.7f })
+        {
+          if (rng.NextDouble() < 0.18) continue;  // an empty slot: a way through the row
+          int high = rng.NextDouble() < 0.4 ? 2 : 1;
+          for (int k = 0; k < high; k++)
+          {
+            string c = CONTAINERS[rng.Next(CONTAINERS.Length)];
+            Block(g, CL, CH, CW, new Vector3(x + (k == 1 ? 0.3f : 0), 0.25f + k * CH, z), "M_Metal_Corrugated", c, k == 0);
+          }
+          if (high == 2) Collider(g, new Vector3(x, 0.25f + CH * 1.5f, z), new Vector3(CL, CH, CW));
+        }
+      Block(g, 2.4f, 2.6f, 2.4f, new Vector3(11.5f, 0.25f, 8.6f), "M_Stucco_Weathered", "#d8d2c4");
+      Shapes.RBox(g, 2.8f, 0.25f, 2.8f, 0.08f, "#8a8279", new Vector3(11.5f, 2.85f, 8.6f), 0.3f, 0f, 2);
+    }
+
+    /// <summary>Gull Park: grass, crossing paths, palms, benches and bins (the Old Side's green, a busy selling spot).</summary>
+    void GullPark(Rect b)
+    {
+      gullPark = b;
+      Ground(Shapes.RBox(root, b.width - 2, 0.35f, b.height - 2, 0.2f, "#88d66e", new Vector3(b.center.x, 0, b.center.y), 0.1f), "M_Grass_Dry", "#88d66e");
+      Ground(Shapes.Box(root, new Vector3(b.width - 2, 0.05f, 3), "#ecd9a8", new Vector3(b.center.x, 0.37f, b.center.y)), "M_Sidewalk_Pavers", "#ecd9a8");
+      Ground(Shapes.Box(root, new Vector3(3, 0.05f, b.height - 2), "#ecd9a8", new Vector3(b.center.x, 0.37f, b.center.y)), "M_Sidewalk_Pavers", "#ecd9a8");
+      float[,] pp = { { 7, 7 }, { 29, 6 }, { 6, 23 }, { 31, 24 }, { 12, 15 }, { 25, 11 }, { 23, 22 } };
+      for (int k = 0; k < pp.GetLength(0); k++) Palm(new Vector3(b.xMin + pp[k, 0], 0.35f, b.yMin + pp[k, 1]), (int)(pp[k, 0] * 3 + pp[k, 1]) % 5);
+      float cx = b.center.x, cz = b.center.y, y = 0.35f;
+      if (SnowArt.Has("Prop_Bench"))
+      {
+        Solid(SnowArt.Spawn("Prop_Bench", root, new Vector3(cx + 6, y, cz + 2.4f), 180));
+        Solid(SnowArt.Spawn("Prop_Bench", root, new Vector3(cx - 6, y, cz - 2.4f), 0));
+        Solid(SnowArt.Spawn("Prop_Bench", root, new Vector3(cx + 2.4f, y, cz + 9), 90));
+      }
+      if (SnowArt.Has("Prop_Trash")) Solid(SnowArt.Spawn("Prop_Trash", root, new Vector3(cx + 8.5f, y, cz + 2.4f), 180, 1, false));
+      // a low stone plinth with a gull-grey Snowcap can: the park's landmark, seen down Old Side's main street
+      var g = new GameObject("can monument").transform; g.SetParent(root, false); g.localPosition = new Vector3(cx, y, cz);
+      Block(g, 3.2f, 1f, 3.2f, Vector3.zero, "M_Stucco_Weathered", "#d8d2c4");
+      Shapes.Cyl(g, 0.7f, 2.4f, "#2f7fe0", new Vector3(0, 2.2f, 0));
+      Shapes.Cyl(g, 0.68f, 0.15f, "#cfd8e0", new Vector3(0, 3.45f, 0));
+      Collider(g, new Vector3(0, 2.2f, 0), new Vector3(1.4f, 2.4f, 1.4f));
+    }
+
+    /// <summary>Palm Strip gas station: asphalt lot, a kiosk at the back, a canopy over two pumps at the front.</summary>
+    void GasStation(LotDef l, Rect b)
+    {
+      float hw, hd;
+      var g = LotRoot("Gas " + l.id, b, l.face, out hw, out hd);
+      Ground(Shapes.Box(g, new Vector3(2 * hw + 4f, 0.02f, 2 * hd + 4f), "#5b5d63", new Vector3(0, 0.26f, 0)), "M_Asphalt_Lot", "#5b5d63");
+      const float KW = 12f, KH = 4.2f, KD = 7f;
+      float kz = -hd + KD / 2 + 0.2f;
+      Block(g, KW, KH, KD, new Vector3(-4f, 0.25f, kz), "M_Stucco_Paint", "#e8e2d0");
+      Block(g, KW + 0.5f, 0.4f, KD + 0.5f, new Vector3(-4f, 0.25f + KH - 0.1f, kz), "M_Roof_Flat", "#b8b4ac", false);
+      Paint(Shapes.Box(g, new Vector3(6f, 2.2f, 0.1f), "#8fdcff", new Vector3(-5f, 1.6f, kz + KD / 2 + 0.05f)), "M_Glass_Storefront", "#2b3640");
+      Shapes.Sign(g, SignText(l.sign), l.signBg, l.signFg, 7, 1.8f, new Vector3(-4f, KH + 1.1f, kz + KD / 2 + 0.2f));
+      // canopy (no collider: it is above every head) on four posts, two pumps under it
+      float cz = 4f;
+      var canopy = Shapes.RBox(g, 14f, 0.7f, 8f, 0.15f, "#f4f1ea", new Vector3(3f, 4.6f, cz), 0.3f, 0f, 2);
+      Paint(canopy, "M_Metal_Painted", "#f4f1ea");
+      Paint(Shapes.Box(g, new Vector3(14.1f, 0.35f, 8.1f), l.signBg, new Vector3(3f, 5.0f, cz)), "M_Metal_Painted", l.signBg);
+      foreach (float px in new[] { -3f, 9f }) foreach (float pz in new[] { cz - 3.2f, cz + 3.2f })
+        {
+          Shapes.Cyl(g, 0.22f, 4.6f, "#d8d2c4", new Vector3(px, 2.3f, pz));
+          Collider(g, new Vector3(px, 2.3f, pz), new Vector3(0.45f, 4.6f, 0.45f));
+        }
+      foreach (float px in new[] { 0.5f, 5.5f })
+      {
+        Block(g, 1f, 0.3f, 2.4f, new Vector3(px, 0.25f, cz), "M_Curb", "#cfc8b8");
+        Block(g, 0.8f, 1.7f, 0.6f, new Vector3(px, 0.55f, cz), "M_Metal_Painted", l.signBg);
+      }
+      buildings[l.id] = new Building
+      {
+        def = new BuildingDef(l.id, l.i, l.j, l.sign, "#e8e2d0", l.signBg, KH, l.signBg, l.signFg) { face = l.face, full = true },
+        footprint = new Rect(b.center.x - 4f - KW / 2, b.center.y + l.face * kz - KD / 2, KW, KD),
+        door = new Vector3(b.center.x - 4f, 0, b.center.y + l.face * (kz + KD / 2 + 2.6f)), outward = l.face, root = g,
+      };
+    }
+
+    // ---- edges ----------------------------------------------------------------------------------------
+
+    /// <summary>Gull Point's waterfront: a concrete quay over the beach east of road x 184 and along the east edge, with
+    /// bollards on the water side, a few container stacks clear of the beach walk line, and the sea to the east.</summary>
+    void Waterfront()
+    {
+      float x0 = RX[RX.Length - 1] + ROAD / 2, x1 = TownLayout.MaxX + 2f, zs = Shore + 1f;
+      float zq = RZ[RZ.Length - 1] + ROAD / 2;
+      Ground(Shapes.Box(root, new Vector3(x1 - x0, 0.25f, zs - zq), "#cfcac0", new Vector3((x0 + x1) / 2, 0.125f, (zq + zs) / 2)), "M_Sidewalk_Concrete", "#cfcac0");
+      Collider(root, new Vector3((x0 + x1) / 2, 0.125f, (zq + zs) / 2), new Vector3(x1 - x0, 0.25f, zs - zq));
+      float ex0 = GX[GX.Length - 1] + ROAD / 2, nz = TownLayout.MinZ - 1f;
+      Ground(Shapes.Box(root, new Vector3(x1 - ex0, 0.25f, zq - nz), "#cfcac0", new Vector3((ex0 + x1) / 2, 0.125f, (nz + zq) / 2)), "M_Sidewalk_Concrete", "#cfcac0");
+      Collider(root, new Vector3((ex0 + x1) / 2, 0.125f, (nz + zq) / 2), new Vector3(x1 - ex0, 0.25f, zq - nz));
+      // the east sea (the south sea is Town.water)
+      // stops at the shore so it never overlaps (and z-fights) the south sea
+      var east = Shapes.Box(root, new Vector3(140, 0.2f, Shore - (nz - 40)), "#3cc4d0", new Vector3(x1 + 70, 0.05f, (nz - 40 + Shore) / 2));
+      east.GetComponent<MeshRenderer>().sharedMaterial = Shapes.Mat("#3cc4d0", 0.85f, 0.1f);
+      for (float x = x0 + 4; x < x1 - 2; x += 10) Bollard(new Vector3(x, 0.25f, zs - 1.2f));
+      for (float z = nz + 6; z < zq; z += 12) Bollard(new Vector3(TownLayout.MaxX - 1.2f, 0.25f, z));  // inside the east wall
+      // container stacks on the quay, south of the beach walk line (BeachLineZ + clearance)
+      var rng = new System.Random(77);
+      foreach (float x in new[] { 205f, 228f, 262f })
+      {
+        int high = rng.Next(1, 3);
+        for (int k = 0; k < high; k++)
+        {
+          var c = Shapes.RBox(root, 6.1f, 2.6f, 2.44f, 0.2f, CONTAINERS[rng.Next(CONTAINERS.Length)], new Vector3(x, 0.25f + k * 2.6f, TownLayout.BeachLineZ + 4.5f), 0.3f, 0f, 3);
+          Paint(c, "M_Metal_Corrugated", CONTAINERS[(int)x % CONTAINERS.Length]);
+        }
+        Collider(root, new Vector3(x, 0.25f + high * 1.3f, TownLayout.BeachLineZ + 4.5f), new Vector3(6.1f, high * 2.6f, 2.44f));
+      }
+    }
+
+    void Bollard(Vector3 pos)
+    {
+      Shapes.Cyl(root, 0.3f, 0.8f, "#3a3f47", pos + new Vector3(0, 0.4f, 0));
+      Collider(root, pos + new Vector3(0, 0.4f, 0), new Vector3(0.6f, 0.8f, 0.6f));
+    }
+
+    /// <summary>Dry grassy bluffs past the north and west edge walls, so the town ends in land, not a sand void.
+    /// Outside the walls: no colliders, never walked.</summary>
+    void Bluffs()
+    {
+      var rng = new System.Random(5);
+      float n = TownLayout.MinZ - 8f, w = TownLayout.MinX - 8f;
+      for (float x = w - 20; x < TownLayout.MaxX + 10; x += 34)
+      {
+        float h = 7f + (float)rng.NextDouble() * 9f, d = 30f + (float)rng.NextDouble() * 20f;
+        Ground(Shapes.RBox(root, 40f, h, d, 4f, "#9aa36a", new Vector3(x, -0.5f, n - d / 2), 0.1f, 0f, 3), "M_Grass_Dry", "#9aa36a");
+      }
+      for (float z = n; z < RZ[RZ.Length - 1] + 2; z += 34)
+      {
+        float h = 6f + (float)rng.NextDouble() * 8f, d = 30f + (float)rng.NextDouble() * 16f;
+        Ground(Shapes.RBox(root, d, h, 40f, 4f, "#9aa36a", new Vector3(w - d / 2, -0.5f, z), 0.1f, 0f, 3), "M_Grass_Dry", "#9aa36a");
+      }
+    }
+
+    /// <summary>Hydrants at a few district crossings, (+x, -z) of the crossing like the core's (clear of the lamps).</summary>
+    void DistrictFurniture()
+    {
+      if (!SnowArt.Has("Prop_Hydrant")) return;
+      float c = ROAD / 2 + 0.8f;
+      int[,] at = { { 0, 2 }, { 0, 5 }, { 2, 1 }, { 4, 0 }, { 3, 2 }, { 6, 2 }, { 6, 5 }, { 5, 4 } };
+      for (int k = 0; k < at.GetLength(0); k++)
+        Solid(SnowArt.Spawn("Prop_Hydrant", root, new Vector3(GX[at[k, 0]] + c, 0.25f, GZ[at[k, 1]] - c), 45, 1, false));
+    }
+  }
+}

@@ -1,6 +1,7 @@
 // Snow.Sim nav (M1-11): builds Bayview's SidewalkGraph from TownLayout.
-//   Corners: a 10 x 8 lattice, one walk line WalkOffset either side of every road (the south line is
-//   the beach line), so the 80 corner nodes sit just inside each kerb beside a crossing.
+//   Corners: a lattice of one walk line WalkOffset either side of every road (the south line is the beach
+//   line), so the corner nodes sit just inside each kerb beside a crossing. M1's 4 x 3 grid gave 10 x 8 = 80;
+//   the wave 6 grid (TownLayout: 8 x 7 roads) gives 16 x 14 = 224.
 //   Edges run along the walk lines: corner to corner across a road (a crosswalk), and along a block
 //   through mid-block nodes about every 12 m.
 //   Pier: a foot node on the beach line at the pier lane, then three nodes up the west half of the deck.
@@ -14,13 +15,13 @@ namespace Snow.Sim.Nav
     /// <summary>Corner lattice size.</summary>
     public const int LinesX = TownLayout.RoadXCount * 2, LinesZ = TownLayout.RoadZCount * 2;
 
-    /// <summary>Corner node count (GAME_PLAN: "the 80 corner nodes").</summary>
+    /// <summary>Corner node count (GAME_PLAN 9.6 "the 80 corner nodes" in M1; 224 since the wave 6 grid).</summary>
     public const int CornerCount = LinesX * LinesZ;
 
-    /// <summary>x of walk line ix (0..9), west to east.</summary>
+    /// <summary>x of walk line ix (0..LinesX-1), west to east.</summary>
     public static float LineX(int ix) => TownLayout.RoadX(ix / 2) + (ix % 2 == 0 ? -TownLayout.WalkOffset : TownLayout.WalkOffset);
 
-    /// <summary>z of walk line iz (0..7), north to south; the last is the beach line.</summary>
+    /// <summary>z of walk line iz (0..LinesZ-1), north to south; the last is the beach line.</summary>
     public static float LineZ(int iz) =>
       iz == LinesZ - 1 ? TownLayout.BeachLineZ : TownLayout.RoadZ(iz / 2) + (iz % 2 == 0 ? -TownLayout.WalkOffset : TownLayout.WalkOffset);
 

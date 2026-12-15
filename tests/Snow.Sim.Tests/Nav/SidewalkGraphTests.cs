@@ -17,7 +17,7 @@ namespace Snow.Sim.Tests.Nav
     // ---- shape -----------------------------------------------------------------------------------
 
     [Test]
-    public void Has80CornersAndMidBlockNodes()
+    public void HasCornerLatticeAndMidBlockNodes()
     {
       int corners = 0, mids = 0;
       for (int i = 0; i < G.NodeCount; i++)
@@ -25,9 +25,10 @@ namespace Snow.Sim.Tests.Nav
         if (G.Kind(i) == NavNodeKind.Corner) corners++;
         if (G.Kind(i) == NavNodeKind.MidBlock) mids++;
       }
-      Assert.That(corners, Is.EqualTo(80));
-      Assert.That(TownGraph.CornerCount, Is.EqualTo(80));
-      Assert.That(mids, Is.GreaterThan(80), "mid-block nodes every ~12 m");
+      // M1's 4 x 3 grid had 10 x 8 = 80 corners; the wave 6 grid (8 x 7 roads) has 16 x 14 = 224
+      Assert.That(corners, Is.EqualTo(224));
+      Assert.That(TownGraph.CornerCount, Is.EqualTo(224));
+      Assert.That(mids, Is.GreaterThan(224), "mid-block nodes every ~12 m");
     }
 
     [Test]
@@ -261,9 +262,10 @@ namespace Snow.Sim.Tests.Nav
     static void AssertClear(V2 p, string what)
     {
       float r = TownLayout.AgentRadius;
-      // inside the invisible town walls (Town.Build: x -12..196, z -12..); the sea starts at Shore + 2
-      Assert.That(p.X, Is.InRange(-12f + r, 196f - r), what + " x");
-      Assert.That(p.Z, Is.GreaterThan(-12f + r), what + " z");
+      // inside the invisible town walls (Town.Build: TownLayout.MinX..MaxX, MinZ..; M1 was x -12..196, z -12..);
+      // the sea starts at Shore + 2
+      Assert.That(p.X, Is.InRange(TownLayout.MinX + r, TownLayout.MaxX - r), what + " x");
+      Assert.That(p.Z, Is.GreaterThan(TownLayout.MinZ + r), what + " z");
       bool onPier = Math.Abs(p.X - TownLayout.PierX) < TownLayout.PierWidth / 2f - r;
       if (!onPier) Assert.That(p.Z, Is.LessThan(TownLayout.Shore + 2f - r), what + " in the sea");
       else Assert.That(p.Z, Is.LessThan(TownLayout.PierEndZ - r), what + " off the pier end");

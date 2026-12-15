@@ -2,6 +2,9 @@
 // Bayview, SNOW's beach town, built from code on a metre grid: roads, sidewalks, a park,
 // eleven rounded buildings with signs and awnings, palms, a pier, cars, lamps and Snowcap props.
 // The beach is to +z ("south" on the compass); every building has box colliders.
+// Wave 6 (docs/studio/wave6/BIGGER_TOWN.md): the grid grew around the M1 core (TownDistricts.cs builds the new
+// districts: Palm Strip west, Old Side north, Gull Point east). RX / RZ stay the M1 core roads; GX / GZ are the
+// full grid. Nothing in the core moved.
 using System.Collections.Generic;
 using Snow.Sim.Text;
 using UnityEngine;
@@ -12,6 +15,9 @@ namespace Snow
   {
     public string id; public int i, j; public string[] label;  // label: en.json sign.* ids, one per sign line
     public string wall, trim; public float h; public string signBg, signFg;
+    /// <summary>Wave 6 district reuse: the Resources/Art model (null = "Bld_" + id), which way the front faces (+1 south /
+    /// +z, -1 north / -z, 0 = the M1 rule: the middle core row faces north) and whether i, j are full-grid indices.</summary>
+    public string model; public int face; public bool full;
     public BuildingDef(string id, int i, int j, string[] label, string wall, string trim, float h, string signBg, string signFg)
     { this.id = id; this.i = i; this.j = j; this.label = label; this.wall = wall; this.trim = trim; this.h = h; this.signBg = signBg; this.signFg = signFg; }
   }
@@ -21,11 +27,13 @@ namespace Snow
     public BuildingDef def; public Rect footprint; public Vector3 door; public int outward; public Transform root;
   }
 
-  public class Town
+  public partial class Town
   {
     // the grid lives in Sim/Nav/TownLayout so the Sim SidewalkGraph walks the same streets (M1-11)
-    public static readonly float[] RX = Snow.Sim.Nav.TownLayout.RoadXs();   // north-south road centres
-    public static readonly float[] RZ = Snow.Sim.Nav.TownLayout.RoadZs();   // east-west road centres
+    public static readonly float[] RX = Snow.Sim.Nav.TownLayout.CoreRoadXs();   // M1 core north-south road centres (0..184)
+    public static readonly float[] RZ = Snow.Sim.Nav.TownLayout.CoreRoadZs();   // M1 core east-west road centres (0..120)
+    public static readonly float[] GX = Snow.Sim.Nav.TownLayout.RoadXs();       // full grid (wave 6): -46..276
+    public static readonly float[] GZ = Snow.Sim.Nav.TownLayout.RoadZs();       // full grid (wave 6): -120..120
     public const float ROAD = Snow.Sim.Nav.TownLayout.Road, SIDE = Snow.Sim.Nav.TownLayout.Side;
     public static float Shore { get { return RZ[3] + 16f; } }
 
@@ -57,9 +65,17 @@ namespace Snow
       return lines;
     }
 
+    /// <summary>Kerb rectangle of M1 core block (i 0..3, j 0..2).</summary>
     public static Rect BlockRect(int i, int j)
     {
       float x0 = RX[i] + ROAD / 2, z0 = RZ[j] + ROAD / 2, x1 = RX[i + 1] - ROAD / 2, z1 = RZ[j + 1] - ROAD / 2;
+      return Rect.MinMaxRect(x0, z0, x1, z1);
+    }
+
+    /// <summary>Kerb rectangle of full-grid block (i 0..6, j 0..5); core block (ci, cj) is (ci + CoreI0, cj + CoreJ0).</summary>
+    public static Rect GBlockRect(int i, int j)
+    {
+      float x0 = GX[i] + ROAD / 2, z0 = GZ[j] + ROAD / 2, x1 = GX[i + 1] - ROAD / 2, z1 = GZ[j + 1] - ROAD / 2;
       return Rect.MinMaxRect(x0, z0, x1, z1);
     }
 
@@ -98,31 +114,33 @@ namespace Snow
       sand.AddComponent<BoxCollider>();
       water = Shapes.Box(root, new Vector3(600, 0.2f, 300), "#3cc4d0", new Vector3(92, 0.05f, Shore + 150)).transform;
       water.GetComponent<MeshRenderer>().sharedMaterial = Shapes.Mat("#3cc4d0", 0.85f, 0.1f);
-      // invisible walls: the sea (with a gap for the pier) and the town edges
+      // invisible walls: the sea (with a gap for the pier) and the town edges (wave 6: the edges follow the full grid)
+      float L = Snow.Sim.Nav.TownLayout.MinX, R = Snow.Sim.Nav.TownLayout.MaxX, N = Snow.Sim.Nav.TownLayout.MinZ;
       Collider(root, new Vector3(-42, 3, Shore + 102), new Vector3(316, 6, 200));
       Collider(root, new Vector3(262, 3, Shore + 102), new Vector3(276, 6, 200));
       Collider(root, new Vector3(120, 3, Shore + 114), new Vector3(9, 6, 200));
-      Collider(root, new Vector3(92, 3, -40), new Vector3(600, 6, 56));
-      Collider(root, new Vector3(-40, 3, 60), new Vector3(56, 6, 600));
-      Collider(root, new Vector3(224, 3, 60), new Vector3(56, 6, 600));
+      Collider(root, new Vector3(92, 3, N - 28), new Vector3(600, 6, 56));
+      Collider(root, new Vector3(L - 28, 3, 60), new Vector3(56, 6, 600));
+      Collider(root, new Vector3(R + 28, 3, 60), new Vector3(56, 6, 600));
 
-      // sidewalks, roads, lane dashes
-      for (int i = 0; i < 4; i++)
-        for (int j = 0; j < 3; j++)
+      // sidewalks, roads, lane dashes (the full grid: every block gets its kerb slab)
+      for (int i = 0; i < GX.Length - 1; i++)
+        for (int j = 0; j < GZ.Length - 1; j++)
         {
-          var b = BlockRect(i, j);
+          var b = GBlockRect(i, j);
           Ground(Shapes.RBox(root, b.width, 0.25f, b.height, 0.12f, "#e9e4d8", new Vector3(b.center.x, 0, b.center.y), 0.1f), "M_Sidewalk_Concrete", "#e9e4d8");
           // M1-11: a collider so the NavMesh (and the player) stand on the kerb, not the sand under it
           Collider(root, new Vector3(b.center.x, 0.125f, b.center.y), new Vector3(b.width, 0.25f, b.height));
         }
-      foreach (float z in RZ) Ground(Shapes.Box(root, new Vector3(RX[4] - RX[0] + ROAD, 0.06f, ROAD), "#4a4f5e", new Vector3((RX[0] + RX[4]) / 2, 0.03f, z)), "M_Asphalt_Street", "#4a4f5e");
-      foreach (float x in RX) Ground(Shapes.Box(root, new Vector3(ROAD, 0.065f, RZ[3] - RZ[0] + ROAD), "#4a4f5e", new Vector3(x, 0.032f, (RZ[0] + RZ[3]) / 2)), "M_Asphalt_Street", "#4a4f5e");
-      foreach (float z in RZ)
-        for (float x = RX[0]; x < RX[4]; x += 4)
-          if (!NearAny(x + 1, RX)) Shapes.Box(root, new Vector3(2, 0.02f, 0.25f), "#ffe9a8", new Vector3(x + 1, 0.075f, z));
-      foreach (float x in RX)
-        for (float z = RZ[0]; z < RZ[3]; z += 4)
-          if (!NearAny(z + 1, RZ)) Shapes.Box(root, new Vector3(0.25f, 0.02f, 2), "#ffe9a8", new Vector3(x, 0.077f, z + 1));
+      float gx0 = GX[0], gx1 = GX[GX.Length - 1], gz0 = GZ[0], gz1 = GZ[GZ.Length - 1];
+      foreach (float z in GZ) Ground(Shapes.Box(root, new Vector3(gx1 - gx0 + ROAD, 0.06f, ROAD), "#4a4f5e", new Vector3((gx0 + gx1) / 2, 0.03f, z)), "M_Asphalt_Street", "#4a4f5e");
+      foreach (float x in GX) Ground(Shapes.Box(root, new Vector3(ROAD, 0.065f, gz1 - gz0 + ROAD), "#4a4f5e", new Vector3(x, 0.032f, (gz0 + gz1) / 2)), "M_Asphalt_Street", "#4a4f5e");
+      foreach (float z in GZ)
+        for (float x = gx0; x < gx1; x += 4)
+          if (!NearAny(x + 1, GX)) Shapes.Box(root, new Vector3(2, 0.02f, 0.25f), "#ffe9a8", new Vector3(x + 1, 0.075f, z));
+      foreach (float x in GX)
+        for (float z = gz0; z < gz1; z += 4)
+          if (!NearAny(z + 1, GZ)) Shapes.Box(root, new Vector3(0.25f, 0.02f, 2), "#ffe9a8", new Vector3(x, 0.077f, z + 1));
 
       // park with a fountain topped by a giant Snowcap can
       Ground(Shapes.RBox(root, park.width - 2, 0.35f, park.height - 2, 0.2f, "#88d66e", new Vector3(park.center.x, 0, park.center.y), 0.1f), "M_Grass_Dry", "#88d66e");
@@ -134,6 +152,7 @@ namespace Snow
 
       // beach: palms, huts, pier
       for (float x = 4; x < 190; x += 17) Palm(new Vector3(x, 0, RZ[3] + 9 + (x % 3)), (int)x % 5);
+      for (float x = L + 8; x < -4; x += 17) Palm(new Vector3(x, 0, RZ[3] + 9 + (Mathf.Abs(x) % 3)), (int)Mathf.Abs(x) % 5);  // Palm Strip beach (wave 6)
       foreach (float x in new float[] { 28, 60, 160 }) BeachHut(new Vector3(x, 0, RZ[3] + 11));
       Ground(Shapes.RBox(root, 8, 0.4f, 16, 0.1f, "#b07d4f", new Vector3(120, 0.2f, Shore + 6)), "M_Wood_Boardwalk", "#b07d4f");
       Collider(root, new Vector3(120, 0.3f, Shore + 6), new Vector3(8, 0.2f, 16));
@@ -141,6 +160,7 @@ namespace Snow
         Shapes.Cyl(root, 0.25f, 2, "#8a5d36", new Vector3(120 + off.x, -0.4f, Shore + off.y));
 
       foreach (var d in DEFS) buildings[d.id] = MakeBuilding(d);
+      BuildDistricts();  // wave 6: Palm Strip, Old Side, Gull Point (TownDistricts.cs)
 
       Billboard(new Vector3(RX[2] + 12, 0, RZ[3] + 6.5f));
       Billboard(new Vector3(RX[0] + 22, 0, RZ[1] + 5.5f));
@@ -151,11 +171,11 @@ namespace Snow
       Car(new Vector3(RX[4] - 5.2f, 0, RZ[2] - 14), 90, carCols[3]);
       Car(new Vector3(RX[1] - 5.2f, 0, RZ[1] + 12), -90, carCols[4]);
       Car(new Vector3(RX[3] + 25, 0, RZ[3] - 5.2f), 180, carCols[5]);
-      foreach (float x in RX) foreach (float z in RZ) Lamp(new Vector3(x + ROAD / 2 + 0.8f, 0, z + ROAD / 2 + 0.8f));
+      foreach (float x in GX) foreach (float z in GZ) Lamp(new Vector3(x + ROAD / 2 + 0.8f, 0, z + ROAD / 2 + 0.8f));
       StreetFurniture();
 
-      // sidewalk corners the police walk between
-      foreach (float x in RX) foreach (float z in RZ)
+      // sidewalk corners the police walk between (the full grid, so patrols cover the new districts)
+      foreach (float x in GX) foreach (float z in GZ)
           for (int ox = -1; ox <= 1; ox += 2) for (int oz = -1; oz <= 1; oz += 2)
               nodes.Add(new Vector3(x + ox * (ROAD / 2 + 1.6f), 0, z + oz * (ROAD / 2 + 1.6f)));
 
@@ -178,8 +198,8 @@ namespace Snow
     Building MakeBuilding(BuildingDef d)
     {
       // built facing +z, then turned to face its street (the middle row faces -z)
-      bool south = d.j != 1;
-      var b = BlockRect(d.i, d.j);
+      bool south = d.face != 0 ? d.face > 0 : d.j != 1;
+      var b = d.full ? GBlockRect(d.i, d.j) : BlockRect(d.i, d.j);
       float inset = SIDE + 1.2f;
       float x0 = b.xMin + inset, x1 = b.xMax - inset, z0 = b.yMin + inset + (south ? 0 : 3), z1 = b.yMax - inset - (south ? 3 : 0);
       float w = x1 - x0, dep = z1 - z0, hz = dep / 2;
@@ -190,7 +210,7 @@ namespace Snow
       float doorZ = south ? z1 + 2.6f : z0 - 2.6f;
       var built = new Building { def = d, footprint = Rect.MinMaxRect(x0, z0, x1, z1), door = new Vector3((x0 + x1) / 2, 0, doorZ), outward = south ? 1 : -1, root = g };
       // Blender model (27.6 x 18.6 m, front +Z = g's front); the primitive version below is the fallback
-      var art = SnowArt.Spawn("Bld_" + d.id, g, Vector3.zero);
+      var art = SnowArt.Spawn(d.model ?? "Bld_" + d.id, g, Vector3.zero);
       if (art != null)
       {
         Vector3 signPos = new Vector3(0, d.h - 1.3f, hz + 0.25f);
