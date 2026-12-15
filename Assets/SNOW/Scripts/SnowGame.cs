@@ -117,6 +117,7 @@ namespace Snow
       _x.Interact.ResetRun();
       _x.Street.ResetRun();
       _x.Hud.ResetRun();
+      if (loaded?.Data?.ReadIds != null) _x.Hud.Reads.ReadIds.AddRange(loaded.Data.ReadIds);  // M1-16 F5: sorted, unique from SaveCodec
       _x.Ui.ResetRun(loaded == null);
       _x.Save.ResetRun();
       _x.Combat.Reset();

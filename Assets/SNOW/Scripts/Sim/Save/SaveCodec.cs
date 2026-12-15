@@ -1,10 +1,11 @@
 // Snow.Sim save: SaveData <-> file text (W2-11, ARCHITECTURE §6).
-// Layout: {schemaVersion, gameVersion, savedUtc?, playSeconds, label?, rng, clock, state, crc32}.
+// Layout: {schemaVersion, gameVersion, savedUtc?, playSeconds, label?, readIds?, rng, clock, state, crc32}.
 // rng = SimRandom.ToJson (seed + every stream), clock = GameClock.ToJson, state = every other public
 // GameState field via StateJson (police, customers, raids, dealer, story, saturation, ...).
 // crc32 covers the compact JSON of everything else, so a hand-edited or damaged file is caught.
 // Deterministic: Save(Load(Save(s))) is byte-identical to Save(s). Load never throws.
 using System;
+using System.Collections.Generic;
 using System.Text;
 
 namespace Snow.Sim.Save
@@ -15,14 +16,30 @@ namespace Snow.Sim.Save
 
     // ---- save -------------------------------------------------------------------------------------
 
-    /// <summary>Wraps the game in an envelope (PlaySeconds from the state).</summary>
-    public static SaveData Capture(GameState s, string savedUtc = null, string label = null) => new SaveData
+    /// <summary>Wraps the game in an envelope (PlaySeconds from the state).
+    /// <paramref name="readIds"/> are the phone's read marks (UiRouter.Reads.ReadIds); copied sorted and unique.</summary>
+    public static SaveData Capture(GameState s, string savedUtc = null, string label = null, IReadOnlyList<int> readIds = null) => new SaveData
     {
       State = s,
       SavedUtc = savedUtc,
       Label = label,
       PlaySeconds = s == null || double.IsNaN(s.PlaySeconds) || s.PlaySeconds < 0 ? 0 : (long)Math.Floor(s.PlaySeconds),
+      ReadIds = SortedUnique(readIds),
     };
+
+    /// <summary>Sorted, de-duplicated copy, capped at <see cref="SaveData.MaxReadIds"/> (highest ids kept).</summary>
+    static List<int> SortedUnique(IEnumerable<int> ids)
+    {
+      var l = new List<int>();
+      if (ids == null) return l;
+      l.AddRange(ids);
+      l.Sort();
+      int w = 0;
+      for (int i = 0; i < l.Count; i++) if (w == 0 || l[i] != l[w - 1]) l[w++] = l[i];
+      l.RemoveRange(w, l.Count - w);
+      if (l.Count > SaveData.MaxReadIds) l.RemoveRange(0, l.Count - SaveData.MaxReadIds);
+      return l;
+    }
 
     /// <summary>The file text. Returns null with <paramref name="error"/> if the state cannot be written.</summary>
     public static string Write(SaveData d, out string error, bool pretty = true)
@@ -57,6 +74,13 @@ namespace Snow.Sim.Save
       if (d.SavedUtc != null) root.Set("savedUtc", d.SavedUtc);
       root.Set("playSeconds", d.PlaySeconds);
       if (d.Label != null) root.Set("label", d.Label);
+      // Written only when non-empty, so a save with nothing read is byte-identical to the pre-F5 layout.
+      if (d.ReadIds != null && d.ReadIds.Count > 0)
+      {
+        var ids = JsonNode.NewArray();
+        foreach (int id in SortedUnique(d.ReadIds)) ids.Add(JsonNode.From(id));
+        root.Set("readIds", ids);
+      }
       root.Set("rng", s.Rng.ToJson());
       root.Set("clock", s.Clock.ToJson());
       root.Set("state", state);
@@ -120,8 +144,19 @@ namespace Snow.Sim.Save
         PlaySeconds = body["playSeconds"].AsLong(),
         Label = body["label"].AsString(),
         State = s,
+        ReadIds = ReadIdsFrom(body["readIds"]),
       };
       return new LoadResult { Ok = true, Data = d, Migrated = migrated, Repaired = repaired };
+    }
+
+    /// <summary>Read marks from the file: missing (older saves) or malformed gives none; non-integer items are skipped.</summary>
+    static List<int> ReadIdsFrom(JsonNode n)
+    {
+      if (!n.IsArray) return new List<int>();
+      var raw = new List<int>(Math.Min(n.Count, SaveData.MaxReadIds * 2));
+      for (int i = 0; i < n.Count && raw.Count < SaveData.MaxReadIds * 4; i++)
+        if (n[i].IsInteger && n[i].TryGetInt(out int id)) raw.Add(id);
+      return SortedUnique(raw);
     }
 
     /// <summary>Structural checks the game cannot run without. Value clamping/repair is SaveValidator.Repair, run after.</summary>
