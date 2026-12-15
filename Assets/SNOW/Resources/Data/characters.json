@@ -46,7 +46,8 @@
       "shirt": "#8f80c9",
       "top": "#8f80c9",
       "pants": "#2e2e33",
-      "bottom": "#2e2e33"
+      "bottom": "#2e2e33",
+      "sweater": "#8f80c9"
     },
     "brenda": {
       "shirt": "#d9776a",
@@ -64,7 +65,8 @@
       "shirt": "#bfb39a",
       "top": "#bfb39a",
       "pants": "#6b5a45",
-      "bottom": "#6b5a45"
+      "bottom": "#6b5a45",
+      "hoodie": "#bfb39a"
     },
     "lefty": {
       "shirt": "#f2f0ea",
@@ -76,7 +78,9 @@
       "shirt": "#d9955a",
       "top": "#d9955a",
       "pants": "#c2ae88",
-      "bottom": "#c2ae88"
+      "bottom": "#c2ae88",
+      "suit": "#6b5a45",
+      "tie": "#6b5a45"
     }
   },
   "player": "player",
@@ -134,5 +138,55 @@
     "holdUpConeDeg": 9,
     "holdUpLingerSec": 1.5,
     "copAimHoldSec": 0.8
+  },
+  "garmentMeans": {
+    "ch01_pants": "#3c4c60",
+    "ch01_shirt": "#b4b4b4",
+    "ch01_sneakers": "#7e7778",
+    "ch07_heels": "#0c0303",
+    "ch07_pants": "#0b2549",
+    "ch07_shirt": "#b9b9b9",
+    "ch07_suit": "#0b2447",
+    "ch08_hoodie": "#946c58",
+    "ch08_pants": "#7d604f",
+    "ch08_sneakers": "#7a5b4e",
+    "ch13_pants": "#26262f",
+    "ch13_shirt": "#d7d7d7",
+    "ch13_shoe": "#171310",
+    "ch21_pants": "#825a3c",
+    "ch21_shirt": "#2a3a4b",
+    "ch21_shoes": "#533f2b",
+    "ch22_pants": "#1d2b4e",
+    "ch22_shirt": "#c2c8cc",
+    "ch22_sneakers": "#837c78",
+    "ch23_belt": "#101013",
+    "ch23_pants": "#49505f",
+    "ch23_shirt": "#495a82",
+    "ch23_shoes": "#28282b",
+    "ch23_suit": "#222227",
+    "ch26__pants": "#3f5369",
+    "ch26_heels": "#a73d4c",
+    "ch26_shirt": "#9fb5b1",
+    "ch31_collar": "#6e7681",
+    "ch31_pants": "#0f1217",
+    "ch31_shoes": "#313033",
+    "ch31_sweater": "#1a1e28",
+    "ch33_belt": "#1c130e",
+    "ch33_pants": "#2d3241",
+    "ch33_shirt": "#9c9fa0",
+    "ch33_shoes": "#22130d",
+    "ch33_suit": "#151b30",
+    "ch33_tie": "#262e40",
+    "ch37_pants": "#1c1e23",
+    "ch37_shirt": "#b98da9",
+    "ch37_sneakers": "#a7a7a9",
+    "ch37_zipper": "#c4c4c4",
+    "ch38_shirt": "#bbb8b8",
+    "ch38_shoes": "#4f4f4e",
+    "ch38_shorts": "#b0adad",
+    "ch38_socks": "#d0cdcd",
+    "ch42_shirt": "#a91d1e",
+    "ch42_shorts": "#6c8495",
+    "ch42_sneakers": "#a4a4a5"
   }
 }

@@ -762,6 +762,8 @@ GAS_CANOPY = (3.0, 4.0, 14.0, 8.0, 4.6)         # x, z, w, d, underside
 GAS_POSTS = [(-3.0, 0.8), (-3.0, 7.2), (9.0, 0.8), (9.0, 7.2)]
 GAS_PUMPS_X = (0.5, 5.5)
 GAS_PYLON = (12.0, 8.6)
+GAS_CAGE = (-10.47, -9.55, 0.85, 1.75, 1.6)     # x, z, w (x), h, d (z): propane cage against the kiosk's west wall
+GAS_ICE = (-10.45, -7.45, 0.8, 0.95, 1.5)       # x, z, w, h, d: ice chest beside it
 
 
 def build_gas(off=(0, 0)):
@@ -801,6 +803,69 @@ def build_gas(off=(0, 0)):
     ub((1.0, 2.1, 0.08), (kx + 3.0, 1.5, kz - kd / 2 - 0.02), "dark", bevel=0.015)
     ub((2.0, 1.1, 1.4), (kx - 2.0, top + 0.6, kz - 1.0), "white", bevel=0.05)
     K.cy(0.25, 1.2, U(kx + 3.0, top + 0.6, kz), "dark")
+    # ---- back wall (it faces the north street: the Driftwood side) and the west wall: windows, a framed service
+    # door, brand band and panels, meter boxes, a downspout; a propane cage and an ice chest against the west wall
+    # (TownDistricts.GasStation: GAS_CAGE / GAS_ICE colliders). Lot z of the back wall face: kz - kd / 2.
+    back = kz - kd / 2; west = kx - kw / 2
+    ub((kw + 0.3, 0.42, 0.1), (kx, 3.55, back - 0.05), "brand", bevel=0.02)                      # brand band
+    ub((kw + 0.3, 0.06, 0.12), (kx, 3.3, back - 0.06), "white", bevel=0.01)
+    for wx in (-8.3, -6.0):                                                                     # office windows
+        ub((1.4, 0.95, 0.05), (wx, 2.25, back - 0.02), "glass", bevel=0.01)
+        for sx in (-1, 1): ub((0.08, 1.11, 0.1), (wx + sx * 0.74, 2.25, back - 0.05), "white", bevel=0.01)
+        ub((1.56, 0.08, 0.1), (wx, 2.77, back - 0.05), "white", bevel=0.01)
+        ub((1.66, 0.07, 0.18), (wx, 1.74, back - 0.09), "white", bevel=0.01)                     # sill
+        for bx_ in (-0.45, -0.15, 0.15, 0.45): ub((0.035, 0.95, 0.035), (wx + bx_, 2.25, back - 0.11), "dark", bevel=0)  # bars
+        ub((1.4, 0.035, 0.035), (wx, 2.25, back - 0.11), "dark", bevel=0)
+    # a white panel with a brand border (the store's "ICE / COLD DRINKS" board, text-free)
+    ub((1.9, 1.25, 0.06), (-3.45, 2.25, back - 0.03), "brand", bevel=0.01)
+    ub((1.7, 1.05, 0.04), (-3.45, 2.25, back - 0.07), "white", bevel=0.01)
+    for k in range(3): ub((1.2 - k * 0.25, 0.12, 0.03), (-3.45, 2.55 - k * 0.3, back - 0.1), "dark", bevel=0)
+    # service door (the 1.0 x 2.1 leaf above): jambs, head, a brand hood, a lamp and a step
+    dx = kx + 3.0
+    for sx in (-1, 1): ub((0.12, 2.3, 0.12), (dx + sx * 0.56, 1.5, back - 0.05), "white", bevel=0.01)
+    ub((1.36, 0.14, 0.12), (dx, 2.62, back - 0.05), "white", bevel=0.01)
+    ub((1.5, 0.1, 0.7), (dx, 2.95, back - 0.35), "brand", bevel=0.02)
+    for sx in (-1, 1): ub((0.04, 0.35, 0.04), (dx + sx * 0.6, 2.8, back - 0.55), "dark", bevel=0)
+    ub((0.22, 0.14, 0.12), (dx, 3.2, back - 0.07), "light", bevel=0.01)
+    ub((1.4, 0.15, 0.35), (dx, 0.33, back - 0.175), "curb", bevel=0.02)
+    ub((0.06, 0.05, 0.03), (dx + 0.35, 1.35, back - 0.08), "white", bevel=0)                     # handle
+    # meter boxes, conduit, downspout at the east corner
+    ub((0.45, 0.6, 0.18), (0.55, 1.6, back - 0.09), "dark", bevel=0.015)
+    ub((0.35, 0.45, 0.16), (1.1, 1.55, back - 0.08), "white", bevel=0.015)
+    K.cy(0.03, 2.4, U(0.55, 3.1, back - 0.05), "dark", verts=6, bevel=0)
+    K.cy(0.06, top + 0.5, U(1.88, (top + 0.5) / 2, back - 0.08), "white", verts=8, bevel=0)
+    # west wall: brand band, a tall panel, the propane cage and the ice chest
+    ub((0.1, 0.42, kd + 0.3), (west - 0.05, 3.55, kz), "brand", bevel=0.02)
+    ub((0.06, 1.3, 2.4), (west - 0.03, 2.55, kz + 1.3), "brand", bevel=0.01)
+    ub((0.04, 1.1, 2.2), (west - 0.07, 2.55, kz + 1.3), "white", bevel=0.01)
+    cx_, cz_ = GAS_CAGE[:2]; cw_, ch_, cd_ = GAS_CAGE[2:]
+    ub((cw_, 0.06, cd_), (cx_, 0.28, cz_), "dark", bevel=0)                                      # base
+    ub((cw_, 0.05, cd_), (cx_, 0.25 + ch_ - 0.03, cz_), "dark", bevel=0)                         # top
+    ub((cw_ - 0.04, 0.03, cd_ - 0.04), (cx_, 0.25 + ch_ * 0.52, cz_), "dark", bevel=0)           # shelf
+    for sx in (-1, 1):
+        for sz in (-1, 1): ub((0.05, ch_, 0.05), (cx_ + sx * (cw_ / 2 - 0.025), 0.25 + ch_ / 2, cz_ + sz * (cd_ / 2 - 0.025)), "dark", bevel=0)
+    nb = 11
+    for k in range(1, nb):                                                                       # mesh: bars on the open faces
+        z_ = cz_ - cd_ / 2 + k * cd_ / nb
+        ub((0.02, ch_ - 0.08, 0.02), (cx_ - cw_ / 2, 0.25 + ch_ / 2, z_), "dark", bevel=0)
+    for k in range(1, 5):
+        x_ = cx_ - cw_ / 2 + k * cw_ / 5
+        for sz in (-1, 1): ub((0.02, ch_ - 0.08, 0.02), (x_, 0.25 + ch_ / 2, cz_ + sz * cd_ / 2), "dark", bevel=0)
+    for y_ in (0.25 + ch_ * 0.27, 0.25 + ch_ * 0.75):
+        ub((0.02, 0.02, cd_), (cx_ - cw_ / 2, y_, cz_), "dark", bevel=0)
+    ub((0.04, 0.32, 1.1), (cx_ - cw_ / 2 - 0.03, 0.25 + ch_ - 0.3, cz_), "brand", bevel=0.01)    # PROPANE plate
+    for lvl, y0 in enumerate((0.31, 0.25 + ch_ * 0.52 + 0.02)):
+        for k in range(3):
+            tz = cz_ - cd_ / 2 + (k + 0.5) * cd_ / 3
+            K.cy(0.15, 0.48, U(cx_, y0 + 0.24, tz), "white", verts=12, bevel=0.03)
+            K.cy(0.06, 0.08, U(cx_, y0 + 0.52, tz), "dark", verts=8, bevel=0)
+    ix_, iz_ = GAS_ICE[:2]; iw_, ih_, id_ = GAS_ICE[2:]
+    ub((iw_, ih_ - 0.12, id_), (ix_, 0.25 + 0.06 + (ih_ - 0.12) / 2, iz_), "white", bevel=0.04)   # merchandiser
+    ub((iw_ + 0.04, 0.1, id_ + 0.04), (ix_, 0.25 + ih_ - 0.05, iz_), "dark", bevel=0.02)         # lid
+    ub((iw_ - 0.2, 0.06, id_ - 0.2), (ix_, 0.25 + 0.03, iz_), "dark", bevel=0)                    # kick
+    ub((0.04, 0.5, id_ - 0.2), (ix_ - iw_ / 2 - 0.01, 0.25 + ih_ * 0.55, iz_), "brand", bevel=0.01)  # ICE panel
+    ub((0.03, 0.08, id_ - 0.5), (ix_ - iw_ / 2 - 0.035, 0.25 + ih_ * 0.55, iz_), "white", bevel=0)
+    for sz in (-1, 1): ub((0.06, 0.05, 0.25), (ix_ - iw_ / 2 - 0.02, 0.25 + ih_ - 0.2, iz_ + sz * 0.4), "dark", bevel=0)
     # sign board on two legs over the parapet (TownDistricts puts the 7 x 1.8 text sign in front of it)
     for sx in (-1, 1): ub((0.16, 0.9, 0.16), (kx + sx * 2.8, top + 0.85, front - 0.15), "dark", bevel=0.01)
     sb = box("SignBoard", S(7.3, 2.0, 0.14), U(kx, top + 0.6 + 1.25, front - 0.08), mat("#e2574c", smooth=0.3), bevel=0.03, segs=1)
@@ -1414,7 +1479,8 @@ def render_variants(prev):
          [((14, -48, 14), (-6, 0, 4), 28), ((-14, -24, 3.0), (-24, -14, 1.6), 30)]),
         ("dist_strip", [("Bld_strip_a", (0, 0)), ("Bld_strip_b", (-32, 0))],
          [((8, -62, 14), (-16, 0, 4), 26), ((-24, -26, 3), (-32, -9, 4), 28)]),
-        ("dist_gas", [("Bld_gas", (0, 0))], [((-24, -26, 9), (-2, 2, 2.5), 26), ((6, -16, 2.0), (-1, -4, 2.2), 28)]),
+        ("dist_gas", [("Bld_gas", (0, 0))], [((-24, -26, 9), (-2, 2, 2.5), 26), ((6, -16, 2.0), (-1, -4, 2.2), 28),
+                                              ((4, 34, 2.4), (4, 10, 2.4), 30), ((19, 22, 3.0), (9, 9, 1.6), 30)]),
         ("dist_motel_b", [("Bld_motel_b", (0, 0))],
          [((26, -36, 13), (0, -1, 3.5), 30), ((9, -19, 3.2), (-3, 0, 3.0), 24), ((-30, 32, 16), (0, 0, 3), 30)]),
     ]

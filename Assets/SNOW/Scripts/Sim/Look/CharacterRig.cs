@@ -191,6 +191,11 @@ namespace Snow.Sim
     /// Assets/SNOW/ThirdParty/Mixamo/Characters/ (MIXAMO_DOWNLOADS.md). The Editor menu SNOW/Build Characters turns each
     /// into Resources/Characters/&lt;id&gt;.prefab inside that (git-ignored) folder. Keys lower case.</summary>
     public readonly Dictionary<string, string> Sources = new Dictionary<string, string>();
+    /// <summary>Renderer name (lower case, e.g. "ch33_suit") to the garment's mean albedo (sRGB hex), measured by
+    /// Tools/Art/garment_means.py. A tinted renderer listed here gets <see cref="MatchedTint"/> instead of a plain multiply.</summary>
+    public readonly Dictionary<string, string> GarmentMeans = new Dictionary<string, string>();
+    /// <summary>Per-channel cap on the matched-tint gain (a near-black garment would otherwise blow up compression noise).</summary>
+    public const float MaxTintGain = 8f;
 
     // ---- first-person arms (WeaponFeel, Game/Characters/FirstPersonArms.cs) ----
     /// <summary>Model id of the player's body for the first-person arms ("" = no rigged arms).</summary>
@@ -257,6 +262,12 @@ namespace Snow.Sim
         string v = src.ValueAt(i).AsString();
         if (!string.IsNullOrEmpty(v) && src.KeyAt(i) != null) c.Sources[src.KeyAt(i).ToLowerInvariant()] = v;
       }
+      var gm = root["garmentMeans"];
+      for (int i = 0; i < gm.Count; i++)
+      {
+        string v = gm.ValueAt(i).AsString();
+        if (gm.KeyAt(i) != null && IsHex(v)) c.GarmentMeans[gm.KeyAt(i).ToLowerInvariant()] = v;
+      }
       c.Player = root["player"].AsString(c.Player) ?? "";
       c.FpController = root["fpController"].AsString(c.FpController);
       var fp = root["firstPerson"];
@@ -316,6 +327,42 @@ namespace Snow.Sim
     {
       if (s == null || (s.Length != 7 && s.Length != 9) || s[0] != '#') return false;
       for (int i = 1; i < s.Length; i++) { char ch = char.ToLowerInvariant(s[i]); if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'))) return false; }
+      return true;
+    }
+
+    /// <summary>Base colour that moves a garment's mean albedo onto the tint: per channel tint / mean, capped at maxGain,
+    /// so folds and print keep their relative contrast and a dark garment (navy suit, black sweater) still reaches a light
+    /// tint, which a plain multiply can't. linear: the project renders in linear colour space, so the ratio is taken on
+    /// linear values and the result is returned in sRGB (what Material.SetColor expects); gamma: the ratio of the sRGB
+    /// values. Components can exceed 1 (URP Lit does not clamp _BaseColor). False when either hex is invalid.</summary>
+    public static bool MatchedTint(string tintHex, string meanHex, bool linear, float maxGain, out float r, out float g, out float b)
+    {
+      r = g = b = 1f;
+      float tr, tg, tb, mr, mg, mb;
+      if (!ParseRgb(tintHex, out tr, out tg, out tb) || !ParseRgb(meanHex, out mr, out mg, out mb)) return false;
+      r = Gain(tr, mr, linear, maxGain); g = Gain(tg, mg, linear, maxGain); b = Gain(tb, mb, linear, maxGain);
+      return true;
+    }
+
+    static float Gain(float t, float m, bool linear, float maxGain)
+    {
+      if (linear) { t = SrgbToLinear(t); m = SrgbToLinear(m); }
+      float cap = maxGain > 0f ? maxGain : 1f;
+      float k = m <= 1e-4f ? cap : t / m;
+      if (k > cap) k = cap;
+      return linear ? LinearToSrgb(k) : k;
+    }
+
+    static float SrgbToLinear(float c) => c <= 0.04045f ? c / 12.92f : (float)Math.Pow((c + 0.055f) / 1.055f, 2.4f);
+    static float LinearToSrgb(float c) => c <= 0.0031308f ? c * 12.92f : 1.055f * (float)Math.Pow(c, 1f / 2.4f) - 0.055f;
+
+    static bool ParseRgb(string hex, out float r, out float g, out float b)
+    {
+      r = g = b = 0f;
+      if (!IsHex(hex)) return false;
+      r = Convert.ToInt32(hex.Substring(1, 2), 16) / 255f;
+      g = Convert.ToInt32(hex.Substring(3, 2), 16) / 255f;
+      b = Convert.ToInt32(hex.Substring(5, 2), 16) / 255f;
       return true;
     }
 

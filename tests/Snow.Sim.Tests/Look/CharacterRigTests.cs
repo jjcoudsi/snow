@@ -130,6 +130,32 @@ namespace Snow.Sim.Tests
     }
 
     [Test]
+    public void GarmentMeansParseLowerCaseAndDropBadHex()
+    {
+      var c = CharacterCatalog.Parse(@"{ ""civilians"": [""a""], ""garmentMeans"": { ""Ch33_Suit"": ""#151b30"", ""ch01_shirt"": ""grey"" } }");
+      Assert.That(c.GarmentMeans["ch33_suit"], Is.EqualTo("#151b30"));
+      Assert.That(c.GarmentMeans.ContainsKey("ch01_shirt"), Is.False);
+    }
+
+    [Test]
+    public void MatchedTintLandsTheMeanOnTheTint()
+    {
+      // gamma space: plain ratio of sRGB values; mean * result == tint
+      Assert.That(CharacterCatalog.MatchedTint("#808080", "#404040", false, 8f, out var r, out var g, out var b), Is.True);
+      Assert.That(r, Is.EqualTo(2f).Within(1e-4f)); Assert.That(g, Is.EqualTo(2f).Within(1e-4f)); Assert.That(b, Is.EqualTo(2f).Within(1e-4f));
+      // same colour: identity in both spaces
+      CharacterCatalog.MatchedTint("#6b5a45", "#6b5a45", true, 8f, out r, out g, out b);
+      Assert.That(r, Is.EqualTo(1f).Within(1e-3f)); Assert.That(b, Is.EqualTo(1f).Within(1e-3f));
+      // a near-black garment is capped, never infinite
+      CharacterCatalog.MatchedTint("#ffffff", "#000000", false, 8f, out r, out g, out b);
+      Assert.That(r, Is.EqualTo(8f));
+      // Joe's navy suit to Marco's brown: red gains far more than blue
+      CharacterCatalog.MatchedTint("#6b5a45", "#151b30", false, 8f, out r, out g, out b);
+      Assert.That(r, Is.GreaterThan(b * 2f));
+      Assert.That(CharacterCatalog.MatchedTint("brown", "#151b30", false, 8f, out r, out g, out b), Is.False);
+    }
+
+    [Test]
     public void MissingOrBrokenCatalogIsEmpty()
     {
       Assert.That(CharacterCatalog.Parse(null).Empty, Is.True);

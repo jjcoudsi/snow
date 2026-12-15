@@ -109,6 +109,25 @@ namespace Snow
       return false;
     }
 
+    /// <summary>QA (Editor menu SNOW/Dev/Capture Character Shots): builds model id under parent exactly as TryBuild would
+    /// (same prefab, controller, renderer setup and tint set for tintName / police), without a Person. The Animator is
+    /// set to AlwaysAnimate so a caller can pose it with Animator.Update before rendering. Null when rigged characters
+    /// are off or the model is missing or not Humanoid. The caller destroys the result.</summary>
+    public static GameObject BuildPreview(string id, string tintName, bool police, Transform parent)
+    {
+      if (!Enabled || string.IsNullOrEmpty(id)) return null;
+      var src = Model(id);
+      if (src == null) return null;
+      var inst = Object.Instantiate(src, parent, false);
+      inst.name = "preview " + id;
+      inst.transform.localPosition = Vector3.zero; inst.transform.localRotation = Quaternion.identity;
+      var anim = inst.GetComponentInChildren<Animator>(true);
+      if (anim == null || anim.avatar == null || !anim.avatar.isHuman || !anim.avatar.isValid) { Object.Destroy(inst); return null; }
+      Setup(inst, anim, _catalog.TintFor(tintName, police));
+      anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+      return inst;
+    }
+
     static void Setup(GameObject inst, Animator anim, Dictionary<string, string> tint)
     {
       anim.runtimeAnimatorController = _controller;
@@ -171,40 +190,50 @@ namespace Snow
     /// Spawn time only; shared copies, no MaterialPropertyBlock (that would break SRP Batcher batching).
     /// Mixamo bodies share one atlas material ("Ch22_body") between skin and clothes but split each garment into its own
     /// renderer ("Ch22_Shirt", "Ch22_Pants"), so a renderer whose name holds a key gets all its slots tinted too, except
-    /// hair / lash slots. Only that renderer gets the copy, so skin on the same atlas stays untinted.</summary>
+    /// hair / lash slots. Only that renderer gets the copy, so skin on the same atlas stays untinted.
+    /// When characters.json "garmentMeans" lists the renderer (Tools/Art/garment_means.py), its colour is
+    /// CharacterCatalog.MatchedTint (tint / garment mean per channel) instead of the plain tint, so dark garments
+    /// (Joe's navy suit, Alex's black sweater) reach the tint instead of multiplying to near-black.</summary>
     public static void Tint(Renderer r, Dictionary<string, string> tint)
     {
       var sm = r.sharedMaterials; bool hit = false;
-      string rendererHex = null;
+      string rendererHex = null, rendererMean = null;
       string rn = r.name.ToLowerInvariant();
       foreach (var kv in tint)
         if (rn.IndexOf(kv.Key, System.StringComparison.Ordinal) >= 0) { rendererHex = kv.Value; break; }
+      if (rendererHex != null) Catalog.GarmentMeans.TryGetValue(rn, out rendererMean);
       for (int i = 0; i < sm.Length; i++)
       {
         if (sm[i] == null) continue;
         string n = sm[i].name.ToLowerInvariant();
-        string hex = null;
+        string hex = null, mean = null;
         foreach (var kv in tint)
           if (n.IndexOf(kv.Key, System.StringComparison.Ordinal) >= 0) { hex = kv.Value; break; }
-        if (hex == null && rendererHex != null && n.IndexOf("hair", System.StringComparison.Ordinal) < 0 && n.IndexOf("lash", System.StringComparison.Ordinal) < 0) hex = rendererHex;
+        if (hex == null && rendererHex != null && n.IndexOf("hair", System.StringComparison.Ordinal) < 0 && n.IndexOf("lash", System.StringComparison.Ordinal) < 0) { hex = rendererHex; mean = rendererMean; }
         if (hex == null) continue;
-        sm[i] = TintedCopy(sm[i], hex); hit = true;
+        sm[i] = TintedCopy(sm[i], hex, mean); hit = true;
       }
       if (hit) r.sharedMaterials = sm;
     }
 
-    static Material TintedCopy(Material src, string hex)
+    /// <summary>Shared tinted copy of src per (hex, mean). mean null: _BaseColor = hex (plain multiply). Otherwise the
+    /// matched colour that lands the garment mean on hex (may exceed 1; URP Lit doesn't clamp _BaseColor).</summary>
+    static Material TintedCopy(Material src, string hex, string mean)
     {
       Dictionary<string, Material> byHex;
       if (!Tinted.TryGetValue(src, out byHex)) { byHex = new Dictionary<string, Material>(); Tinted[src] = byHex; }
+      string key = mean == null ? hex : hex + "@" + mean;
       Material m;
-      if (byHex.TryGetValue(hex, out m)) return m;
+      if (byHex.TryGetValue(key, out m)) return m;
       Color c;
       if (!ColorUtility.TryParseHtmlString(hex, out c)) return src;
-      m = new Material(src) { name = src.name + " " + hex };
+      float mr, mg, mb;
+      if (mean != null && CharacterCatalog.MatchedTint(hex, mean, QualitySettings.activeColorSpace == ColorSpace.Linear, CharacterCatalog.MaxTintGain, out mr, out mg, out mb))
+        c = new Color(mr, mg, mb, 1f);
+      m = new Material(src) { name = src.name + " " + key };
       if (m.HasProperty(BaseColorId)) m.SetColor(BaseColorId, c);
       if (m.HasProperty(ColorId)) m.SetColor(ColorId, c);
-      byHex[hex] = m;
+      byHex[key] = m;
       return m;
     }
 

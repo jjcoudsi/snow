@@ -4,14 +4,17 @@
 //  * Textures (<Name>/Textures/, extracted by CharacterAnimatorBuilder.ExtractBodyTextures):
 //      *_Normal*                      -> Normal map (BC5)
 //      *_Gloss* / *_Specular* / *_Opacity* / *_Emissive* -> linear, 512 (not used by the URP Lit materials below)
-//      *_Diffuse*                     -> sRGB albedo (BC7); hair atlases keep alpha for clipping
+//      *_Diffuse*                     -> sRGB albedo (BC7), alpha kept (hair cut-out; lash cut-out on body atlases).
+//                                        Remy-style separate *_Opacity maps: packed into the diffuse alpha beforehand by
+//                                        Tools/Art/pack_mixamo_opacity.py (outside Unity; originals backed up)
 //    Max size (bible 3.2): 2048 for bodies worn by a cop, named cast or the player (characters.json "sources"),
 //    1024 for crowd-only bodies and for every hair atlas. Re-import <Name>/Textures after changing the cast list.
 //  * Materials (embedded in the FBX, rewritten on import): URP Lit, metallic workflow, metallic 0, constant smoothness
 //    (the Mixamo gloss maps read as wet plastic under our sun), albedo + normal from <Name>/Textures, white base colour
 //    (RiggedCharacters.Tint multiplies _BaseColor later). Hair / eyelash materials: alpha clip, two-sided, never blended.
 //    Texture lookup per material: the material's own albedo if it already points into <Name>/Textures, else by name:
-//    "<..>_body" -> 1st *_Diffuse, "<..>_body1" -> 2nd, "<..>_hair" -> last; Remy-style "Topmat" -> "*_Top_Diffuse".
+//    "<..>_body" -> 1st *_Diffuse, "<..>_body1" -> 2nd, "<..>_hair" -> last; Remy-style "Topmat" -> "*_Top_Diffuse",
+//    "Eyelashmat" -> "*_Body_Diffuse" (as in the original FBX).
 using System.Collections.Generic;
 using System.IO;
 using Snow.Sim;
@@ -74,7 +77,10 @@ namespace Snow.EditorTools
       {
         ti.textureType = TextureImporterType.Default;
         ti.sRGBTexture = true;
-        ti.alphaSource = hair ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
+        // Alpha kept on every albedo: body atlases carry the eyelash cut-out in it (Brian's Ch01_hair lash material samples
+        // Ch01_1001; Remy's Eyelashmat samples Remy_Body, alpha packed from Remy_Body_Opacity by
+        // Tools/Art/pack_mixamo_opacity.py). Opaque body materials ignore it; BC7 costs the same with or without alpha.
+        ti.alphaSource = TextureImporterAlphaSource.FromInput;
         ti.alphaIsTransparency = hair;   // dilates colour under the clipped texels: no dark fringe on hair cards
         ti.maxTextureSize = size;
       }
@@ -262,6 +268,8 @@ namespace Snow.EditorTools
       foreach (var k in keys)                                                                     // named sets: "Remy_Top"
         if (k.ToLowerInvariant().EndsWith("_" + part, System.StringComparison.Ordinal)) return FindMap(body, k, "_Diffuse");
       string key;
+      if (part.Contains("lash"))                                                                  // Remy: Eyelashmat uses Remy_Body
+        foreach (var k in keys) if (k.ToLowerInvariant().EndsWith("_body", System.StringComparison.Ordinal)) return FindMap(body, k, "_Diffuse");
       if (IsHairName(part))
       {
         key = keys[keys.Count - 1];                                                               // ChNN_1002 / 1003
