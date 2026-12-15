@@ -168,19 +168,27 @@ namespace Snow
 
     /// <summary>Colour-swap hook (cops vs civilians vs cast): every material whose name contains a tint key
     /// (case-insensitive) is swapped for a cached copy with _BaseColor (URP) / _Color set to the tint.
-    /// Spawn time only; shared copies, no MaterialPropertyBlock (that would break SRP Batcher batching).</summary>
+    /// Spawn time only; shared copies, no MaterialPropertyBlock (that would break SRP Batcher batching).
+    /// Mixamo bodies share one atlas material ("Ch22_body") between skin and clothes but split each garment into its own
+    /// renderer ("Ch22_Shirt", "Ch22_Pants"), so a renderer whose name holds a key gets all its slots tinted too, except
+    /// hair / lash slots. Only that renderer gets the copy, so skin on the same atlas stays untinted.</summary>
     public static void Tint(Renderer r, Dictionary<string, string> tint)
     {
       var sm = r.sharedMaterials; bool hit = false;
+      string rendererHex = null;
+      string rn = r.name.ToLowerInvariant();
+      foreach (var kv in tint)
+        if (rn.IndexOf(kv.Key, System.StringComparison.Ordinal) >= 0) { rendererHex = kv.Value; break; }
       for (int i = 0; i < sm.Length; i++)
       {
         if (sm[i] == null) continue;
         string n = sm[i].name.ToLowerInvariant();
+        string hex = null;
         foreach (var kv in tint)
-        {
-          if (n.IndexOf(kv.Key, System.StringComparison.Ordinal) < 0) continue;
-          sm[i] = TintedCopy(sm[i], kv.Value); hit = true; break;
-        }
+          if (n.IndexOf(kv.Key, System.StringComparison.Ordinal) >= 0) { hex = kv.Value; break; }
+        if (hex == null && rendererHex != null && n.IndexOf("hair", System.StringComparison.Ordinal) < 0 && n.IndexOf("lash", System.StringComparison.Ordinal) < 0) hex = rendererHex;
+        if (hex == null) continue;
+        sm[i] = TintedCopy(sm[i], hex); hit = true;
       }
       if (hit) r.sharedMaterials = sm;
     }

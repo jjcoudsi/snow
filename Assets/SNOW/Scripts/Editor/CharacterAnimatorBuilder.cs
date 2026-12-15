@@ -46,7 +46,17 @@ namespace Snow.EditorTools
       mi.importAnimation = clip;
       mi.importCameras = false; mi.importLights = false; mi.importBlendShapes = false;
       mi.addCollider = false; mi.isReadable = false;     // skinned meshes need no CPU copy
-      if (body) mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+      if (!body) return;
+      mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;   // MixamoLookImport rewrites them as URP Lit
+      // Cost (docs/studio/wave5/npc-budget.md, wave7/CHARACTER_LOOK_PERF.md): Mixamo bodies are 35-59k tris.
+      // Unity 6 Mesh LOD (ART_BIBLE_C 3.3): LOD levels in the index buffer, picked by screen size per renderer. Cuts
+      // raster and shadow tris at range; skinning still deforms LOD0 vertices, so GPU skinning is the CPU lever.
+      mi.generateMeshLods = true;
+      mi.maximumMeshLod = -1;   // every level the generator makes (about half the tris per level)
+      mi.skinWeights = ModelImporterSkinWeights.Standard;   // 4 bones per vertex (the FBX has up to 8)
+      mi.optimizeMeshPolygons = true; mi.optimizeMeshVertices = true;
+      mi.meshCompression = ModelImporterMeshCompression.Off;   // disk-only saving; it quantises skinned verts
+      // optimizeGameObjects stays off: FirstPersonArms scales leg bones and reads hand/head via GetBoneTransform.
     }
 
     void OnPreprocessAnimation()
@@ -86,6 +96,30 @@ namespace Snow.EditorTools
     /// <summary>Output folder: the git-ignored Mixamo Resources folder when the Mixamo download is present, else
     /// Assets/SNOW/Resources/Characters/ (files you made yourself, safe to commit).</summary>
     static string OutDir => AssetDatabase.IsValidFolder(CharacterImport.Mixamo.TrimEnd('/')) ? CharacterImport.MixamoOut : CharacterImport.Bodies;
+
+    /// <summary>Reimports every Mixamo body: its extracted textures first (normal maps, sizes), then the FBX (materials
+    /// look those textures up, Mesh LOD), then rebuilds the animator and prefabs. Use after changing the import rules.</summary>
+    [MenuItem("SNOW/Art/Reimport Mixamo Characters")]
+    public static void ReimportCharacters()
+    {
+      string root = CharacterImport.MixamoBodies.TrimEnd('/');
+      if (!AssetDatabase.IsValidFolder(root)) { Debug.LogWarning("SNOW: no " + root); return; }  // loc-ok: log text
+      try
+      {
+        AssetDatabase.StartAssetEditing();
+        foreach (var g in AssetDatabase.FindAssets("t:Texture2D", new[] { root }))
+          AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(g), ImportAssetOptions.ForceUpdate);
+      }
+      finally { AssetDatabase.StopAssetEditing(); }
+      try
+      {
+        AssetDatabase.StartAssetEditing();
+        foreach (var g in AssetDatabase.FindAssets("t:Model", new[] { root }))
+          AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(g), ImportAssetOptions.ForceUpdate);
+      }
+      finally { AssetDatabase.StopAssetEditing(); }
+      Build();
+    }
 
     [MenuItem("SNOW/Build Character Animator")]
     public static void Build()
