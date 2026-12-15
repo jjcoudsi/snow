@@ -347,8 +347,8 @@ namespace Snow
         for (int i = 0; i < n; i++)
           if (hits[i] != r.doorCollider)
             return hits[i].name + " under " + (hits[i].transform.parent != null ? hits[i].transform.parent.name : "-") + " at room z " + z.ToString("F1")
-              + " (bounds " + hits[i].bounds.min.ToString("F2") + ".." + hits[i].bounds.max.ToString("F2") + ", local rot " + hits[i].transform.localEulerAngles.ToString("F0")
-              + ", local scale " + hits[i].transform.localScale.ToString("F2") + ", spawn " + r.spawn.position.ToString("F2") + ")";
+              + " (bounds " + hits[i].bounds.min.ToString("F2") + ".." + hits[i].bounds.max.ToString("F2") + ", local rot " + hits[i].transform.localEulerAngles.ToString("F0")  // loc-ok: log text
+              + ", local scale " + hits[i].transform.localScale.ToString("F2") + ", spawn " + r.spawn.position.ToString("F2") + ")";  // loc-ok: log text
       }
       return null;
     }

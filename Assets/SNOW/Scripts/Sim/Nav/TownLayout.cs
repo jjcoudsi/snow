@@ -140,5 +140,39 @@ namespace Snow.Sim.Nav
         default: return district;
       }
     }
+
+    // ---- footstep surfaces ---------------------------------------------------------------------------
+
+    /// <summary>Footstep surface ids (Sfx.PlayFootstep).</summary>
+    public const string SurfPier = "pier", SurfRoad = "road", SurfGrass = "grass", SurfSidewalk = "sidewalk", SurfSand = "sand";
+
+    /// <summary>The ground under world (x, z) as Town.cs and TownDistricts build it, over the FULL grid: the pier deck,
+    /// a road (any of the 8 x 7), park grass (Fountain Square and Gull Park, 1 m inside the kerb), a kerb slab,
+    /// Gull Point's concrete quay (sidewalk) or sand (the beach and the strips inside the edge walls). Allocation-free.</summary>
+    public static string SurfaceAt(float x, float z)
+    {
+      const float half = Road / 2f;
+      if (z > Shore && System.Math.Abs(x - PierX) < PierWidth / 2f + 0.5f) return SurfPier;
+      float gx0 = RoadX(0) - half, gx1 = RoadX(RoadXCount - 1) + half, gz0 = RoadZ(0) - half, gz1 = RoadZ(RoadZCount - 1) + half;
+      if (x >= gx0 && x <= gx1 && z >= gz0 && z <= gz1)
+      {
+        for (int i = 0; i < RoadXCount; i++) if (System.Math.Abs(x - RoadX(i)) < half) return SurfRoad;
+        for (int j = 0; j < RoadZCount; j++) if (System.Math.Abs(z - RoadZ(j)) < half) return SurfRoad;
+        int bi = (int)System.Math.Floor((x - RoadX(0)) / PitchX), bj = (int)System.Math.Floor((z - RoadZ(0)) / PitchZ);
+        if (bi >= 0 && bi < BlockCols && bj >= 0 && bj < BlockRows && IsPark(bi, bj))
+        {
+          BlockRect(bi, bj, out float x0, out float z0, out float x1, out float z1);
+          if (x > x0 + 1f && x < x1 - 1f && z > z0 + 1f && z < z1 - 1f) return SurfGrass;
+        }
+        return SurfSidewalk;
+      }
+      // Gull Point's quay (TownDistricts.Waterfront): south of the beach road east of core road x 184, and the east
+      // strip outside the last road, both out to MaxX + 2
+      float qx1 = MaxX + 2f, qz1 = Shore + 1f;
+      float coreX1 = RoadX(CoreI0 + CoreRoadXCount - 1) + half;
+      if (x > coreX1 && x <= qx1 && z > gz1 && z <= qz1) return SurfSidewalk;
+      if (x > gx1 && x <= qx1 && z >= MinZ - 1f && z <= gz1) return SurfSidewalk;
+      return SurfSand;
+    }
   }
 }

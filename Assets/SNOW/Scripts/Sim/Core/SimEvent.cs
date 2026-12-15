@@ -6,7 +6,7 @@ namespace Snow.Sim
   /// <summary>What happened. Append new kinds at the end (values may be logged).</summary>
   public enum SimEventKind
   {
-    Note,           // short HUD note: Text = string id
+    Note,           // short HUD note: Text = string id; its {args} come from From/Cue/Value/Count (UI.NoteArgs)
     Text,           // phone text: From = sender id, Text = string id
     Sound,          // audio cue: Cue = cue id, Pos = where
     StarsChanged,   // Value = new stars
@@ -34,10 +34,13 @@ namespace Snow.Sim
     public readonly string Cue;
     public readonly int Value;
     public readonly V2 Pos;
+    /// <summary>A second number for notes that need two (note.dex.front: packs fronted; Value = amount owed).</summary>
+    public readonly int Count;
 
     public SimEvent(SimEventKind kind, int player = -1, string from = null, string text = null,
-                    string cue = null, int value = 0, V2 pos = default)
+                    string cue = null, int value = 0, V2 pos = default, int count = 0)
     {
+      Count = count;
       Kind = kind;
       Player = player;
       From = from;
@@ -54,7 +57,7 @@ namespace Snow.Sim
 
     public override string ToString() =>
       Kind + "(p" + Player + (From != null ? " from=" + From : "") + (Text != null ? " text=" + Text : "")
-      + (Cue != null ? " cue=" + Cue : "") + " v=" + Value + ")";
+      + (Cue != null ? " cue=" + Cue : "") + " v=" + Value + (Count != 0 ? " n=" + Count : "") + ")";
   }
 
   /// <summary>

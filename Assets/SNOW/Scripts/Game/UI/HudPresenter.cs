@@ -88,14 +88,18 @@ namespace Snow.Game
           Note(Loc.Format("ui.legacy.note.text", _args.Clear().Set("name", FromName(e.From))), Shapes.Hex("#ffe36e"));
           Feed.Push(e.Text, NoteKind.Gold, e.From);
           break;
-        case SimEventKind.Note: OnNote(e.Text); break;
+        case SimEventKind.Note: OnNote(e); break;
         case SimEventKind.OrderAdded: _x.View.OnOrderAdded(e.Value); break;
         case SimEventKind.OrderClosed: _x.View.OnOrderClosed(e.Value); break;
       }
     }
 
-    void OnNote(string id)
+    /// <summary>A Sim note: its text formatted with the args its event carries (NoteArgs), on both the IMGUI note and
+    /// the UI Toolkit toast (the feed keeps the event).</summary>
+    void OnNote(in SimEvent e)
     {
+      string id = e.Text;
+      if (string.IsNullOrEmpty(id)) return;
       Color c = Color.white;
       switch (id)
       {
@@ -105,7 +109,8 @@ namespace Snow.Game
         case PoliceText.Stop:
         case PoliceText.BackupClosing: case PoliceText.OfficerDown: case RaidText.SquadMoving: c = Palette.Alert; break;
       }
-      NoteId(id, c);
+      Note(Loc.Format(id, NoteArgs.Fill(e, _args)), c);
+      Feed.Push(e, KindOf(c));
     }
 
     // ---- text helpers ---------------------------------------------------------------------------

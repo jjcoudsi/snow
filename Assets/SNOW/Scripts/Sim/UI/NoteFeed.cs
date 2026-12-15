@@ -17,6 +17,9 @@ namespace Snow.Sim.UI
     public int Count;
     public float Age;
     public float Life;
+    /// <summary>The Note SimEvent this came from, when <see cref="HasSrc"/>: its args (NoteArgs.Fill) format the text.</summary>
+    public SimEvent Src;
+    public bool HasSrc;
   }
 
   public sealed class NoteFeed
@@ -31,13 +34,20 @@ namespace Snow.Sim.UI
 
     public IReadOnlyList<NoteView> Notes => _notes;
 
-    public void Push(string id, NoteKind kind = NoteKind.Info, string from = null)
+    public void Push(string id, NoteKind kind = NoteKind.Info, string from = null) => Push(id, kind, from, default, false);
+
+    /// <summary>A Note SimEvent (Text = id): the toast keeps the event so it can fill the note's {args}. Only notes
+    /// with the same args merge.</summary>
+    public void Push(in SimEvent e, NoteKind kind = NoteKind.Info) => Push(e.Text, kind, null, e, true);
+
+    void Push(string id, NoteKind kind, string from, in SimEvent src, bool hasSrc)
     {
       if (string.IsNullOrEmpty(id)) return;
       for (int i = 0; i < _notes.Count; i++)
       {
         var n = _notes[i];
-        if (n.Id == id && n.From == from && n.Age <= MergeSec)
+        if (n.Id == id && n.From == from && n.Age <= MergeSec && n.HasSrc == hasSrc
+            && (!hasSrc || (n.Src.Value == src.Value && n.Src.Count == src.Count && n.Src.From == src.From && n.Src.Cue == src.Cue)))
         {
           n.Count++; n.Age = 0;
           _notes.RemoveAt(i);
@@ -45,7 +55,7 @@ namespace Snow.Sim.UI
           return;
         }
       }
-      _notes.Insert(0, new NoteView { Id = id, Kind = kind, From = from, Count = 1, Life = kind == NoteKind.Alert ? AlertLifeSec : LifeSec });
+      _notes.Insert(0, new NoteView { Id = id, Kind = kind, From = from, Count = 1, Life = kind == NoteKind.Alert ? AlertLifeSec : LifeSec, Src = src, HasSrc = hasSrc });
       while (_notes.Count > Max) DropOne();
     }
 

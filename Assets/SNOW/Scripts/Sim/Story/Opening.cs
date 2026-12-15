@@ -220,7 +220,7 @@ namespace Snow.Sim.Story
       {
         Fire(Beat.SleepHint, events);
         Text("dex", "dex.sleep.01", clock, events);
-        events?.Push(new SimEvent(SimEventKind.Note, _player, FromHint, "hint.sleep", value: Rules.SleepHintMinute));
+        events?.Push(new SimEvent(SimEventKind.Note, _player, FromHint, "hint.sleep", value: Rules.SleepHintMinute, count: Rules.SleepTo));
       }
 
       // Beat 14: Vince's diner cameo (world; the Runtime places him on BeatFired 14).

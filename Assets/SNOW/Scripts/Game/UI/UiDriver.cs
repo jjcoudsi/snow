@@ -5,7 +5,7 @@
 // pick, save to a slot, new game, quit). With the views off (F9) everything falls back to the legacy IMGUI
 // paths in SnowGame/HudPresenter. HudOwner.RouterDriven follows ViewsOn.
 //
-// Keys: Esc/P pause or close; Tab (or 6 in gameplay) phone. Above gameplay only: E/Enter select, Q back,
+// Keys: Esc/P pause or close; Tab (or 6 in gameplay) phone (Tab through PressGate: one toggle per real tap). Above gameplay only: E/Enter select, Q back,
 // arrows/WASD move, wheel up/down. In gameplay those keys stay with movement and interaction.
 using UnityEngine;
 
@@ -51,21 +51,37 @@ namespace Snow.Game
 
     /// <summary>This frame's phone key (Tab), read once at the top of <see cref="Frame"/>. UiDriver is the only
     /// reader of Tab: the router uses it when <see cref="Driving"/>, otherwise HudPresenter's IMGUI phone does.
-    /// A press only counts after a frame with the key up, so one held press can never toggle twice.</summary>
+    /// <see cref="PressGate"/> decides it: one hold never toggles twice, and a press only counts after the key
+    /// was up long enough that it can't be an OS key-repeat or keyboard-resync blip (playtest 2026-12-15).</summary>
     public bool PhoneKey { get; private set; }
-    bool _phoneKeyHeld;
+    readonly PressGate _tabGate = new PressGate();
+    // what produced the last phone command, for the open/close log lines (strings are constants: no allocation)
+    string _phoneSrc = "";
+    float _phoneSrcGap = float.PositiveInfinity;
 
     void ReadPhoneKey()
     {
-      bool held = SnowInput.Held(K.Tab);
-      PhoneKey = SnowInput.Pressed(K.Tab) && !_phoneKeyHeld;
-      _phoneKeyHeld = held;
+      bool pressed = SnowInput.Pressed(K.Tab);
+      PhoneKey = _tabGate.Step(pressed, SnowInput.Held(K.Tab), Time.unscaledTime);
+      if (PhoneKey) { _phoneSrc = "Tab"; _phoneSrcGap = _tabGate.LastUpGap; }
+      else if (_tabGate.RejectedThisFrame)
+        Debug.Log("SNOW phone: ignored a Tab re-press " + FormatGap(_tabGate.LastUpGap) + " (key repeat or keyboard resync, not a new tap; frame " + Time.frameCount + ")");
+    }
+
+    static string FormatGap(float gap) => float.IsInfinity(gap) ? "after no earlier release"  // loc-ok: log text
+      : "after the key was up " + (gap * 1000f).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " ms";  // loc-ok: log text
+
+    // " via Tab key, after the key was up 212 ms)" / " via 6 key"; only built on an open or close
+    string Via(string reason)
+    {
+      if (reason != "tab" && reason != null) return "";
+      return _phoneSrc == "Tab" ? " via Tab key, " + FormatGap(_phoneSrcGap) : _phoneSrc.Length > 0 ? " via " + _phoneSrc : "";  // loc-ok: log text
     }
 
     System.Action<string> _logClose;
     System.Action _logOpen;
-    static void LogPhoneClosed(string reason) => PhoneLog.Closed(reason, "");
-    static void LogPhoneOpened() => PhoneLog.Opened("");
+    void LogPhoneClosed(string reason) => PhoneLog.Closed(reason + Via(reason), "");
+    void LogPhoneOpened() => PhoneLog.Opened(Via(null));
 
     public Act Frame(SnowGame.Scene scene)
     {
@@ -87,6 +103,7 @@ namespace Snow.Game
       if (o.HandleSettingsInput()) return Act.None;  // SettingsView owns its keys (Bindings capture, sliders) first
       var cmd = Read(top, PhoneKey);
       if (cmd == UiCommand.None) return Act.None;
+      if (cmd == UiCommand.Phone && !PhoneKey) { _phoneSrc = "6 key"; _phoneSrcGap = float.PositiveInfinity; }
       var snap = hud.Snapshot;
       var gate = snap == null || snap.SaveBlockedId == null ? SaveGateResult.Calm : SaveGateResult.No(snap.SaveBlockedId);
       int jobs = hud.Jobs != null ? hud.Jobs.Count : 0;
@@ -129,7 +146,7 @@ namespace Snow.Game
     {
       if (SnowInput.Pressed(K.Escape) || SnowInput.Pressed(K.P)) return UiCommand.Escape;
       if (phoneKey) return UiCommand.Phone;
-      if (top == UiLayer.Gameplay) return SnowInput.Pressed(K.D6) ? UiCommand.Phone : UiCommand.None;
+      if (top == UiLayer.Gameplay) return SnowInput.Pressed(K.D6) ? UiCommand.Phone : UiCommand.None;  // Frame tags it "6 key"
       if (SnowInput.Pressed(K.E) || SnowInput.Pressed(K.Enter)) return UiCommand.Select;
       if (SnowInput.Pressed(K.Q)) return UiCommand.Back;
       if (SnowInput.Pressed(K.Up) || SnowInput.Pressed(K.W)) return UiCommand.Up;

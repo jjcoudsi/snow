@@ -326,7 +326,7 @@ namespace Snow.Sim.Story
       State.FrontAt = now;
       State.DueAt = GameClock.AbsoluteSeconds(Math.Max(Rules.DueDay, clock.Day + 1), Rules.DueMinute);
       State.Remind50Sent = State.Remind90Sent = false;
-      events?.Push(new SimEvent(SimEventKind.Note, _player, "dex", "note.dex.front", value: ToInt(State.Owed)));
+      events?.Push(new SimEvent(SimEventKind.Note, _player, "dex", "note.dex.front", value: ToInt(State.Owed), count: Rules.FrontPacks));
       return DexResult.Ok;
     }
 

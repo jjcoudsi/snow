@@ -496,11 +496,16 @@ namespace Snow.Game
         // a phone text's toast needs the message's args ({amount} on vince.open.01): its inbox message, if any
         var msg = n.Kind == NoteKind.Gold && n.From != null ? Inbox.Newest(_x.Sim.Story.Inbox, n.From, n.Id) : null;
         int key;
-        unchecked { key = (n.Id != null ? n.Id.GetHashCode() : 1) * 31 + (n.From != null ? n.From.GetHashCode() : 0) * 7 + n.Count * 131 + (msg != null ? msg.Id * 524287 : 0) + (int)n.Kind + 1; }
+        unchecked
+        {
+          key = (n.Id != null ? n.Id.GetHashCode() : 1) * 31 + (n.From != null ? n.From.GetHashCode() : 0) * 7 + n.Count * 131 + (msg != null ? msg.Id * 524287 : 0) + (int)n.Kind + 1;
+          if (n.HasSrc) key = key * 397 + n.Src.Value * 8191 + n.Src.Count * 127 + (n.Src.From != null ? n.Src.From.GetHashCode() : 0) + (n.Src.Cue != null ? n.Src.Cue.GetHashCode() * 3 : 0);
+        }
         if (key != _noteKey[i])
         {
           _noteKey[i] = key;
-          string body = msg != null ? MessageText(_x, msg, _args) : _ids.Get(n.Id);  // formatted like the phone does
+          // formatted like the phone does; a Sim note fills its {args} from its event (NoteArgs, as HudPresenter)
+          string body = msg != null ? MessageText(_x, msg, _args) : n.HasSrc ? Loc.Format(n.Id, NoteArgs.Fill(n.Src, _args)) : _ids.Get(n.Id);
           // "Dex: ..." and "... (2)" as HudPresenter writes them (requested: note-from / note-count ids)
           if (n.From != null) body = HudPresenter.FromName(n.From) + ": " + body;
           if (n.Count > 1) body = body + " (" + Loc.Int(n.Count) + ")";

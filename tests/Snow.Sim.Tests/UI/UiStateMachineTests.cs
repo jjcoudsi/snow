@@ -136,6 +136,85 @@ namespace Snow.Sim.Tests.UI
       Assert.That(reasons.Count, Is.EqualTo(5), "closing a closed phone reports nothing");
     }
 
+    // Playtest 2026-12-15: "phone opened (frame 4638)" then "phone closed: tab (frame 4783, open 145 frames,
+    // 0.48 s)" at ~300 fps with Tab held. UiDriver feeds Tab through a PressGate and sends UiCommand.Phone only
+    // when it says so. Drives the router the way UiDriver.Frame does, one Tab sample per frame.
+    static int RunTab(UiRouter ui, PressGate gate, IReadOnlyList<InboxMessage> inbox, ref float t, float dt, bool pressed, bool down)
+    {
+      ui.BeginFrame(); ui.Sync();
+      bool key = gate.Step(pressed, down, t);
+      t += dt;
+      if (!key) { ui.Handle(UiCommand.None, inbox, 0, 0, Calm); return 0; }
+      ui.Handle(UiCommand.Phone, inbox, 0, 0, Calm);
+      return 1;
+    }
+
+    [Test]
+    public void HeldTabOverManyFramesTogglesThePhoneOnce()
+    {
+      var ui = new UiRouter(); var gate = new PressGate(); var inbox = StoryWith("dex").Inbox;
+      float t = 10f, dt = 1f / 300f;
+      int toggles = RunTab(ui, gate, inbox, ref t, dt, pressed: true, down: true);
+      for (int f = 0; f < 900; f++) toggles += RunTab(ui, gate, inbox, ref t, dt, pressed: false, down: true);  // 3 s held
+      Assert.That(toggles, Is.EqualTo(1));
+      Assert.That(ui.Phone.IsOpen, Is.True, "one hold opens the phone and it stays open");
+    }
+
+    [Test]
+    public void KeyRepeatBlipWhileTabIsHeldDoesNotCloseThePhone()
+    {
+      var ui = new UiRouter(); var gate = new PressGate(); var inbox = StoryWith("dex").Inbox;
+      var reasons = new List<string>(); ui.PhoneClosed = reasons.Add;
+      float t = 10f, dt = 1f / 300f;
+      RunTab(ui, gate, inbox, ref t, dt, true, true);
+      for (int f = 1; f < 600; f++)
+      {
+        // from ~0.48 s on, the held key flickers up for one frame then reads "pressed" again, every ~33 ms
+        bool blipUp = f >= 145 && f % 10 == 0, repress = f >= 145 && f % 10 == 1;
+        RunTab(ui, gate, inbox, ref t, dt, pressed: repress, down: !blipUp);
+      }
+      Assert.That(ui.Phone.IsOpen, Is.True, "repeat/resync blips are not taps");
+      Assert.That(reasons, Is.Empty);
+      Assert.That(gate.Rejected, Is.GreaterThan(0));
+      Assert.That(gate.LastUpGap, Is.LessThan(PressGate.DefaultMinUpSec));
+    }
+
+    [Test]
+    public void TwoRealTapsOpenThenCloseAndAFastTapInsideOneFrameCounts()
+    {
+      var ui = new UiRouter(); var gate = new PressGate(); var inbox = StoryWith("dex").Inbox;
+      var reasons = new List<string>(); ui.PhoneClosed = reasons.Add;
+      float t = 10f, dt = 1f / 60f;
+      void Hold(int frames, bool down) { for (int i = 0; i < frames; i++) RunTab(ui, gate, inbox, ref t, dt, false, down); }
+
+      RunTab(ui, gate, inbox, ref t, dt, true, true); Hold(5, true); Hold(12, false);  // tap, ~200 ms up
+      Assert.That(ui.Phone.IsOpen, Is.True, "one tap opens");
+      Hold(120, false);
+      Assert.That(ui.Phone.IsOpen, Is.True, "and it stays open with no key");
+      RunTab(ui, gate, inbox, ref t, dt, true, true); Hold(5, true); Hold(10, false);
+      Assert.That(ui.Phone.IsOpen, Is.False, "the next tap closes it");
+      Assert.That(reasons, Is.EqualTo(new[] { "tab" }));
+
+      RunTab(ui, gate, inbox, ref t, dt, pressed: true, down: false);  // down and up inside one frame
+      Assert.That(ui.Phone.IsOpen, Is.True, "a very fast tap still counts");
+      Assert.That(gate.Rejected, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void PressGateRefusesAReleaseShorterThanTheMinimum()
+    {
+      var g = new PressGate(0.06f);
+      Assert.That(g.Step(true, true, 0f), Is.True, "first press counts");
+      Assert.That(g.Step(false, false, 0.10f), Is.False);
+      Assert.That(g.Step(true, true, 0.12f), Is.False, "up 20 ms: a blip");
+      Assert.That(g.RejectedThisFrame, Is.True);
+      Assert.That(g.Step(false, false, 0.20f), Is.False);
+      Assert.That(g.Step(true, true, 0.30f), Is.True, "up 100 ms: a tap");
+      Assert.That(g.Step(true, true, 0.31f), Is.False, "pressed again while still down (up+down in one update): ignored");
+      g.Reset();
+      Assert.That(g.Step(false, true, 0.32f), Is.True, "after Reset a held key reads as a new press");
+    }
+
     [Test]
     public void TransitionConsumesTheFrame()
     {

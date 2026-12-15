@@ -275,7 +275,7 @@ namespace Snow.Sim.Story
       // 6. bench
       if (input.PackHeld) r.Pack = Bench.Tick(TickDt, true, Player, Bag, Wallet, Motel, input.PackProduct ?? Player.PackProduct);
       else Bench.Cancel();
-      if (r.Pack.Outcome == PackOutcome.Packed) q.Push(new SimEvent(SimEventKind.Note, _player, null, "note.packed", value: r.Pack.Mix));
+      if (r.Pack.Outcome == PackOutcome.Packed) q.Push(new SimEvent(SimEventKind.Note, _player, null, "note.packed", cue: input.PackProduct ?? Player.PackProduct, value: r.Pack.Mix));
 
       // 7. Dex + orders (wiring: Dex.IsSelling feeds Regulars.SupplyAvailable)
       Dex.Tick(Clock, q);
@@ -686,7 +686,7 @@ namespace Snow.Sim.Story
       long now = Clock.TotalSeconds;
       bool seen = Street.Settle(d, Wallet, Saturation, Game.Street, now, Police, Game.Police, pin, events, Dex, Game.World);
       events?.Push(new SimEvent(SimEventKind.Note, _player, null, d.DexShare > 0 ? "note.sale.dexCut" : "note.sale",
-        cue: d.ProductId, value: (int)Math.Min(int.MaxValue, d.Price - d.DexShare)));
+        cue: d.ProductId, value: (int)Math.Min(int.MaxValue, d.Price - d.DexShare), count: (int)Math.Min(int.MaxValue, d.DexShare)));
       Opening.OnSale(Clock, events);
       Director.NoteBeat(Game.Customers.Events, Game.PlaySeconds); // wiring: street sales are beats
       Opening.OnRegularUnlocked(Regulars.OnStreetSale(d.ZoneId, Game.PlaySeconds, now), Clock, events);

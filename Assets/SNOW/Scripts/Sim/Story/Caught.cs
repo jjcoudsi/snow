@@ -132,7 +132,7 @@ namespace Snow.Sim.Story
       long lost = wallet != null ? wallet.LoseDirtyShare(Rules.BustedDirtyLossBp, Rules.BustedCashFloor) : 0;
       TimeSkip skip = _day.SkipFor(clock, (long)Rules.BustedHours * GameClock.SecondsPerHour, SkipCause.Busted, listeners, events);
       events?.Push(new SimEvent(SimEventKind.CaughtOutcome, player, cue: CueBusted, value: ToInt(lost)));
-      events?.Push(new SimEvent(SimEventKind.Note, player, text: "note.busted.search", value: packs));
+      events?.Push(new SimEvent(SimEventKind.Note, player, text: "note.busted.search", value: ToInt(lost), count: packs));
       return new CaughtResult(CaughtKind.Busted, packs, cans, lost, skip, null, -1, Math.Max(known, Rules.BustedKnownFloor));
     }
 

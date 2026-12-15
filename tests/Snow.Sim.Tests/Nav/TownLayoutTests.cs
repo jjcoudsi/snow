@@ -60,5 +60,29 @@ namespace Snow.Sim.Tests.Nav
       Assert.That(TownLayout.HasBuilding(TownLayout.GullParkI, TownLayout.GullParkJ), Is.False, "Gull Park");
       Assert.That(TownLayout.HasBuilding(TownLayout.CoreI0, TownLayout.CoreJ0), Is.True, "motel block");
     }
+
+    [Test]
+    public void FootstepSurfacesCoverTheFullGrid()
+    {
+      // M1 core, as PlayerMotor.SurfaceAt had it
+      Assert.That(TownLayout.SurfaceAt(46f, 20f), Is.EqualTo("road"), "core road x 46");
+      Assert.That(TownLayout.SurfaceAt(20f, 20f), Is.EqualTo("sidewalk"), "motel block");
+      Assert.That(TownLayout.SurfaceAt(69f, 60f), Is.EqualTo("grass"), "Fountain Square");
+      Assert.That(TownLayout.SurfaceAt(120f, TownLayout.Shore + 5f), Is.EqualTo("pier"));
+      Assert.That(TownLayout.SurfaceAt(60f, 130f), Is.EqualTo("sand"), "the beach");
+      // wave 6 districts: roads and kerbs, not sand
+      Assert.That(TownLayout.SurfaceAt(-46f, 20f), Is.EqualTo("road"), "Palm Strip road x -46");
+      Assert.That(TownLayout.SurfaceAt(-23f, 20f), Is.EqualTo("sidewalk"), "Palm Strip block");
+      Assert.That(TownLayout.SurfaceAt(100f, -80f), Is.EqualTo("road"), "Old Side road z -80");
+      Assert.That(TownLayout.SurfaceAt(276f, 60f), Is.EqualTo("road"), "Gull Point road x 276");
+      Assert.That(TownLayout.SurfaceAt(250f, 60f), Is.EqualTo("sidewalk"), "Gull Point block");
+      TownLayout.BlockRect(TownLayout.GullParkI, TownLayout.GullParkJ, out float x0, out float z0, out float x1, out float z1);
+      Assert.That(TownLayout.SurfaceAt((x0 + x1) / 2f + 5f, (z0 + z1) / 2f + 5f), Is.EqualTo("grass"), "Gull Park");
+      Assert.That(TownLayout.SurfaceAt(x0 + 0.5f, (z0 + z1) / 2f), Is.EqualTo("sidewalk"), "Gull Park's kerb ring");
+      // edges: Gull Point's quay is concrete, the strip inside the west wall is sand
+      Assert.That(TownLayout.SurfaceAt(220f, 130f), Is.EqualTo("sidewalk"), "Gull Point quay");
+      Assert.That(TownLayout.SurfaceAt(285f, 0f), Is.EqualTo("sidewalk"), "east quay strip");
+      Assert.That(TownLayout.SurfaceAt(-55f, 0f), Is.EqualTo("sand"), "inside the west wall");
+    }
   }
 }
