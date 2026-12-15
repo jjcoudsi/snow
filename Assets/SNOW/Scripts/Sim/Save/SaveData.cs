@@ -8,7 +8,7 @@ namespace Snow.Sim.Save
     /// <summary>Schema of the file layout; bump with a migration step and a fixture.</summary>
     public const int CurrentSchema = 1;
     /// <summary>Build that wrote the save (ProjectSettings bundleVersion).</summary>
-    public const string CurrentGameVersion = "0.1.0-dev";
+    public const string CurrentGameVersion = Snow.Sim.GameVersion.Full;
     /// <summary>Files larger than this are refused before parsing.</summary>
     public const int MaxBytes = 2 * 1024 * 1024;
 
