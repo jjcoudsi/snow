@@ -9,6 +9,7 @@ using System.Globalization;
 using System.Text;
 using Snow.Sim.Combat;
 using Snow.Sim.Customers;
+using Snow.Sim.Nav;
 using Snow.Sim.Police;
 using Snow.Sim.Story;
 
@@ -94,7 +95,42 @@ namespace Snow.Sim.Dev
     public static readonly IReadOnlyList<string> KeySpots = new[]
     {
       "motel", "dex", "diner", "arcade", "park", "beach", "laundro", "police", "pike", "garage", "depot", "shops",
+      "palmstrip", "gas", "driftwood", "oldside", "gullpark", "gullpoint", "quay", "yards",
     };
+
+    /// <summary>The wave 6 district spots (BIGGER_TOWN.md), resolved here from TownLayout rather than from a Runtime
+    /// spot or building, so a plain C# test can check them. Each is on a sidewalk walk line in front of its lot (clear
+    /// of buildings, cars and furniture by construction) or on the beach walk line over Gull Point's quay.</summary>
+    public static readonly IReadOnlyList<string> DistrictSpots = new[] { "palmstrip", "gas", "driftwood", "oldside", "gullpark", "gullpoint", "quay", "yards" };
+
+    /// <summary>World x/z of a district spot (see <see cref="DistrictSpots"/>); false for any other id.</summary>
+    public static bool TryDistrictSpot(string id, out float x, out float z)
+    {
+      switch (id)
+      {
+        case "palmstrip": return FrontWalk(0, 3, 1, out x, out z);   // Taco Loco on road z 40 (route R8 start)
+        case "gas": return FrontWalk(0, 1, 1, out x, out z);         // Gas-N-Go forecourt
+        case "driftwood": return FrontWalk(0, 0, 1, out x, out z);   // Driftwood Inn
+        case "oldside": return FrontWalk(1, 1, 1, out x, out z);     // houses on road z -40, the Old Side's main street
+        case "gullpark": return FrontWalk(TownLayout.GullParkI, TownLayout.GullParkJ, 1, out x, out z);
+        case "gullpoint": return FrontWalk(6, 3, 1, out x, out z);   // Gull Point Cold Storage
+        case "yards": return FrontWalk(5, 4, -1, out x, out z);      // container yard (5,4): the R6 maze
+        case "quay":                                                // beach walk line over the quay, between two container stacks
+          x = (TownLayout.RoadX(TownLayout.RoadXCount - 2) + TownLayout.RoadX(TownLayout.RoadXCount - 1)) / 2f;
+          z = TownLayout.BeachLineZ;
+          return true;
+      }
+      x = z = 0f;
+      return false;
+    }
+
+    /// <summary>The walk line in front of full-grid block (i, j), at the block's centre x; face +1 = its south street.</summary>
+    static bool FrontWalk(int i, int j, int face, out float x, out float z)
+    {
+      x = (TownLayout.RoadX(i) + TownLayout.RoadX(i + 1)) / 2f;
+      z = face > 0 ? TownLayout.RoadZ(j + 1) - TownLayout.WalkOffset : TownLayout.RoadZ(j) + TownLayout.WalkOffset;
+      return true;
+    }
 
     public static readonly IReadOnlyList<string> Help = new[]
     {

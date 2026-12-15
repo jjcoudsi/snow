@@ -78,9 +78,13 @@ namespace Snow
         switch (l.kind)
         {
           case Lot.Model: buildings[l.id] = MakeBuilding(Reuse(l)); break;
-          case Lot.Houses: Houses(l, b); break;
+          case Lot.Houses:
+            if (TownLayout.HouseLotFace(l.i, l.j) != l.face) Debug.LogWarning("[Town] house lot " + l.i + "," + l.j + " is not in TownLayout's hiding table"); // loc-ok: log text
+            Houses(l, b); break;
           case Lot.Warehouse: Warehouse(l, b); break;
-          case Lot.Yard: Yard(l, b); break;
+          case Lot.Yard:
+            if (!TownLayout.IsYardLot(l.i, l.j)) Debug.LogWarning("[Town] yard lot " + l.i + "," + l.j + " is not in TownLayout's hiding table"); // loc-ok: log text
+            Yard(l, b); break;
           case Lot.Park: GullPark(b); break;
           case Lot.Gas: GasStation(l, b); break;
         }
@@ -149,11 +153,11 @@ namespace Snow
       float hw, hd;
       var g = LotRoot("Houses " + l.i + "," + l.j, b, l.face, out hw, out hd);
       int seed = l.i * 31 + l.j * 17;
-      const float W = 8f, D = 9f, Gap = 1.8f;
+      const float W = TownLayout.HouseWidth, D = TownLayout.HouseDepth, Gap = TownLayout.HouseGap;
       for (int k = 0; k < 3; k++)
       {
         int v = seed + k * 5;
-        float x = -hw + W / 2 + k * (W + Gap), z = hd - 3f - D / 2;
+        float x = -hw + W / 2 + k * (W + Gap), z = hd - TownLayout.HouseSetback - D / 2;
         float h = (v % 3 == 0) ? 6.2f : 4.2f;
         string wall = HOUSE_WALLS[v % HOUSE_WALLS.Length], roof = HOUSE_ROOFS[v % HOUSE_ROOFS.Length];
         var house = new GameObject("house").transform; house.SetParent(g, false); house.localPosition = new Vector3(x, 0, z);
@@ -175,7 +179,7 @@ namespace Snow
       // back hedge with a gate gap (inside the inset rectangle)
       float seg = (2 * hw - 3f) / 2;
       foreach (int sx in new[] { -1, 1 })
-        Block(g, seg, 1.7f, 0.8f, new Vector3(sx * (1.5f + seg / 2), 0.25f, -hd + 0.4f), "M_Grass_Dry", "#4f7a3f");
+        Block(g, seg, 1.7f, TownLayout.HedgeDepth, new Vector3(sx * (1.5f + seg / 2), 0.25f, -hd + TownLayout.HedgeDepth / 2), "M_Grass_Dry", "#4f7a3f");
     }
 
     /// <summary>Gull Point warehouse: a 27.6 x 18.6 x 9 m corrugated shed on the building footprint (as MakeBuilding), two

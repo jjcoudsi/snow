@@ -239,6 +239,8 @@ namespace Snow.Game
         Aiming = slot == 0 && SnowInput.AimHeld(),
         AimDir = new V2(_x.Look.Forward.x, _x.Look.Forward.z),
         Still = _x.Motor.Speed < 0.1f,
+        // wave 6: the Old Side backyards and Gull Point's container yards are the town's alley volumes (BIGGER_TOWN 3.5)
+        InAlley = Snow.Sim.Nav.TownLayout.InHidingArea(_x.Motor.Pos.x, _x.Motor.Pos.z),
       };
     }
 

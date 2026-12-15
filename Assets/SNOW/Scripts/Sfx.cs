@@ -10,6 +10,7 @@
 // touches gameplay randomness.
 using System;
 using System.Collections.Generic;
+using Snow.Sim.Nav;
 using UnityEngine;
 using static Snow.AudioDsp;
 
@@ -556,16 +557,26 @@ namespace Snow
       music.SetNight(night);
     }
 
+    /// <summary>Peak surf weight on Gull Point's east quay: a harbour lap, quieter than the open beach.</summary>
+    const float HarbourMix = 0.7f;
+
     /// <summary>
     /// Ambience from the listener position and the hour (0-24), using the Town grid: beach blend
-    /// smoothstep(RZ[3]-10, Shore, z); centre near the park; north strip for the first block row and as the
-    /// general town bed; night 20:30-05:00 (1 h fades) swaps birds for crickets. Call every frame or so in play.
+    /// smoothstep(RZ[3]-10, Shore, z), or the same surf bed as a harbour wash along Gull Point's east quay;
+    /// centre near the nearer park (Fountain Square or the Old Side's Gull Park); north strip for the first block
+    /// row and as the general town bed; night 20:30-05:00 (1 h fades) swaps birds for crickets. Call every frame or so in play.
     /// </summary>
     public void SetAmbienceAt(Vector3 pos, float hour)
     {
       float beach = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Town.RZ[3] - 10f, Town.Shore, pos.z));
+      // wave 6: Gull Point's east quay is on the water too: fade the surf in from the docks spine to the quay edge
+      float eastRoad = TownLayout.RoadX(TownLayout.RoadXCount - 1);
+      beach = Mathf.Max(beach, HarbourMix * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(eastRoad - 16f, TownLayout.MaxX, pos.x)));
+      var here = new Vector2(pos.x, pos.z);
       var park = new Vector2((Town.RX[1] + Town.RX[2]) * 0.5f, (Town.RZ[1] + Town.RZ[2]) * 0.5f);
-      float dPark = Vector2.Distance(new Vector2(pos.x, pos.z), park);
+      var gull = new Vector2((TownLayout.RoadX(TownLayout.GullParkI) + TownLayout.RoadX(TownLayout.GullParkI + 1)) * 0.5f,
+                             (TownLayout.RoadZ(TownLayout.GullParkJ) + TownLayout.RoadZ(TownLayout.GullParkJ + 1)) * 0.5f);
+      float dPark = Mathf.Min(Vector2.Distance(here, park), Vector2.Distance(here, gull));
       float centre = (1f - beach) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(25f, 60f, dPark)));
       float north = (1f - beach) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Town.RZ[1], Town.RZ[2], pos.z)));
       north = Mathf.Max(north, (1f - beach) * (1f - centre) * 0.5f);

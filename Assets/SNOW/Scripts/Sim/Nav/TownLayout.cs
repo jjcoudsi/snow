@@ -141,6 +141,69 @@ namespace Snow.Sim.Nav
       }
     }
 
+    // ---- hiding areas (BIGGER_TOWN 3.5): the Old Side backyards and Gull Point's container yards -----------
+    // TownDistricts.LOTS builds these lots; it warns at build time if its Houses/Yard lots and these tables disagree.
+
+    /// <summary>Old Side house geometry (TownDistricts.Houses): three W x D houses set back from the inset rectangle's
+    /// street edge, with a hedge of HedgeDepth along the back.</summary>
+    public const float HouseWidth = 8f, HouseDepth = 9f, HouseSetback = 3f, HouseGap = 1.8f, HedgeDepth = 0.8f;
+
+    /// <summary>House lots as (i, j, face) triples, full grid; face +1 = the houses face south (+z), -1 north.</summary>
+    static readonly int[] HouseLots = { 1, 0, 1, 2, 0, 1, 4, 0, 1, 1, 1, 1, 4, 1, 1, 1, 2, -1, 3, 2, -1 };
+
+    /// <summary>Container yard lots as (i, j) pairs, full grid.</summary>
+    static readonly int[] YardLots = { 6, 0, 5, 1, 5, 4, 6, 5 };
+
+    public static int HouseLotCount => HouseLots.Length / 3;
+    public static int YardLotCount => YardLots.Length / 2;
+
+    /// <summary>Facing of the house lot on block (i, j): +1 / -1, or 0 when it is not a house lot.</summary>
+    public static int HouseLotFace(int i, int j)
+    {
+      for (int k = 0; k < HouseLots.Length; k += 3) if (HouseLots[k] == i && HouseLots[k + 1] == j) return HouseLots[k + 2];
+      return 0;
+    }
+
+    /// <summary>True when block (i, j) is a container yard.</summary>
+    public static bool IsYardLot(int i, int j)
+    {
+      for (int k = 0; k < YardLots.Length; k += 2) if (YardLots[k] == i && YardLots[k + 1] == j) return true;
+      return false;
+    }
+
+    public static void HouseLot(int k, out int i, out int j, out int face) { i = HouseLots[3 * k]; j = HouseLots[3 * k + 1]; face = HouseLots[3 * k + 2]; }
+    public static void YardLot(int k, out int i, out int j) { i = YardLots[2 * k]; j = YardLots[2 * k + 1]; }
+
+    /// <summary>A house lot's backyard: the block's BuildingInset rectangle from the back edge (hedge included) up to
+    /// the house fronts, so the 1.8 m cut-throughs between the houses count too (the houses themselves are solid).</summary>
+    public static void BackyardRect(int i, int j, int face, out float x0, out float z0, out float x1, out float z1)
+    {
+      BlockRect(i, j, out x0, out z0, out x1, out z1);
+      x0 += BuildingInset; x1 -= BuildingInset; z0 += BuildingInset; z1 -= BuildingInset;
+      if (face > 0) z1 -= HouseSetback; else z0 += HouseSetback;
+    }
+
+    /// <summary>A container yard: the whole BuildingInset rectangle (rows of stacks with aisles and empty slots).</summary>
+    public static void YardRect(int i, int j, out float x0, out float z0, out float x1, out float z1)
+    {
+      BlockRect(i, j, out x0, out z0, out x1, out z1);
+      x0 += BuildingInset; x1 -= BuildingInset; z0 += BuildingInset; z1 -= BuildingInset;
+    }
+
+    /// <summary>True inside a hiding area (a backyard or a container yard): the escape rules' alley volume
+    /// (PolicePlayerInput.InAlley, perception tuning in_alley). Allocation-free.</summary>
+    public static bool InHidingArea(float x, float z)
+    {
+      int bi = (int)System.Math.Floor((x - RoadX(0)) / PitchX), bj = (int)System.Math.Floor((z - RoadZ(0)) / PitchZ);
+      if (bi < 0 || bi >= BlockCols || bj < 0 || bj >= BlockRows) return false;
+      float x0, z0, x1, z1;
+      int face = HouseLotFace(bi, bj);
+      if (face != 0) BackyardRect(bi, bj, face, out x0, out z0, out x1, out z1);
+      else if (IsYardLot(bi, bj)) YardRect(bi, bj, out x0, out z0, out x1, out z1);
+      else return false;
+      return x >= x0 && x <= x1 && z >= z0 && z <= z1;
+    }
+
     // ---- footstep surfaces ---------------------------------------------------------------------------
 
     /// <summary>Footstep surface ids (Sfx.PlayFootstep).</summary>

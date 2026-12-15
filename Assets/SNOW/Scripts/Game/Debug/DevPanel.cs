@@ -117,6 +117,12 @@ namespace Snow.Game.DevTools
       if (spot != null) return Clear(spot.pos, out p);
       var drop = _x.View.DropById(id);
       if (drop != null) return Clear(drop.pos, out p);
+      if (DevCommands.TryDistrictSpot(id, out float dx, out float dz))
+      {
+        // a walk-line point (tested clear): land on it exactly unless something dynamic stands there
+        p = new Vector3(dx, 0f, dz);
+        return !_x.Blocked(p, 0.4f) || Clear(p, out p);
+      }
       if (_x.Town != null && _x.Town.buildings.TryGetValue(id, out var b)) return Clear(b.door, out p);
       return false;
     }
