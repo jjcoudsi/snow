@@ -9,9 +9,12 @@
     "civ_m1",
     "civ_m2",
     "civ_m3",
+    "civ_m4",
     "civ_f1",
     "civ_f2",
-    "civ_f3"
+    "civ_f3",
+    "civ_f4",
+    "civ_f5"
   ],
   "cops": [
     "cop_m",
@@ -81,22 +84,25 @@
   "eyeHeight": 1.65,
   "crouchEyeHeight": 1.05,
   "sources": {
-    "civ_m1": "Bryce",
+    "civ_m1": "Joe",
     "civ_m2": "Remy",
-    "civ_m3": "AJ",
-    "civ_f1": "Kaya",
+    "civ_m3": "Josh",
+    "civ_m4": "Leonard",
+    "civ_f1": "Shannon",
     "civ_f2": "Megan",
-    "civ_f3": "Shae",
+    "civ_f3": "Kate",
+    "civ_f4": "Roth",
+    "civ_f5": "Louise",
     "cop_m": "Brian",
-    "cop_f": "Michelle",
-    "dex": "Bryce",
-    "brenda": "Shae",
+    "cop_f": "Kate",
+    "dex": "Alex",
+    "brenda": "Elizabeth",
     "skater_jo": "Jody",
     "old_walt": "Leonard",
-    "pike": "BigVegas",
-    "lefty": "Lefty",
-    "marco": "Marco",
-    "player": "Ty"
+    "pike": "Brian",
+    "lefty": "Adam",
+    "marco": "Joe",
+    "player": "Bryce"
   },
   "firstPerson": {
     "eye": [
