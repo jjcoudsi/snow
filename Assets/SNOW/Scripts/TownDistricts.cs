@@ -6,6 +6,10 @@
 // x 230 and 276) is the docks: warehouses, container yards (a maze of LOS blockers) and a quay on two waterfronts.
 // Every solid stays inside its block's BuildingInset rectangle (TownLayout.HasBuilding), so the sidewalk ring, the
 // Sim walk lines and the NavMesh stay clear. Everything here is static and goes into Town's one static batch.
+// Wave 6 art pass: houses, warehouses, containers, the gas station and the Palm Strip strip malls are Blender models
+// (Tools/Blender/buildings.py VARIANTS: Bld_house_a/b/c, Bld_warehouse, Bld_container, Bld_gas, Bld_strip_a/b). Each
+// builder keeps its primitive version as the fallback when the model is missing (SnowArt.Has), and the colliders are
+// the same boxes either way (plus porches, docks, the pylon and bollards that only the models have).
 using System.Collections.Generic;
 using Snow.Sim.Nav;
 using UnityEngine;
@@ -17,24 +21,25 @@ namespace Snow
     enum Lot { Model, Houses, Warehouse, Yard, Park, Gas }
 
     /// <summary>One district block: what stands on full-grid block (i, j), which way it faces (+1 south / +z, -1 north),
-    /// and for Model/Warehouse/Gas lots its id, the reused Resources/Art model and its sign (en.json sign.* ids).</summary>
+    /// and for Model/Warehouse/Gas lots its id, the Resources/Art model and its sign (en.json sign.* ids). alt: the core
+    /// model to reuse when model (a wave 6 variant) is not in Resources/Art.</summary>
     sealed class LotDef
     {
-      public int i, j, face; public Lot kind; public string id, model, signBg, signFg; public string[] sign;
-      public LotDef(int i, int j, Lot kind, int face, string id = null, string model = null, string[] sign = null, string signBg = "#2f7fe0", string signFg = "#ffffff")
-      { this.i = i; this.j = j; this.kind = kind; this.face = face; this.id = id; this.model = model; this.sign = sign; this.signBg = signBg; this.signFg = signFg; }
+      public int i, j, face; public Lot kind; public string id, model, signBg, signFg, alt; public string[] sign;
+      public LotDef(int i, int j, Lot kind, int face, string id = null, string model = null, string[] sign = null, string signBg = "#2f7fe0", string signFg = "#ffffff", string alt = null)
+      { this.i = i; this.j = j; this.kind = kind; this.face = face; this.id = id; this.model = model; this.sign = sign; this.signBg = signBg; this.signFg = signFg; this.alt = alt; }
     }
 
     const int S = 1, N = -1;
 
     // Full-grid indices: columns i 0..6 (x -46..276), rows j 0..5 (z -120..120). The core is i 1..4, j 3..5 (DEFS).
     static readonly LotDef[] LOTS = {
-      // ---- Palm Strip (west column): the strip, reused core models under new signs ----
+      // ---- Palm Strip (west column): the strip (two strip malls) and reused core models under new signs ----
       new LotDef(0, 0, Lot.Model, S, "driftwood", "Bld_motel", new[] { "sign.driftwood.name", "sign.driftwood.tag" }, "#ffdf6b", "#2a6f8f"),
       new LotDef(0, 1, Lot.Gas, S, "gas", null, new[] { "sign.gas.name", "sign.gas.tag" }, "#e2574c", "#ffffff"),
-      new LotDef(0, 2, Lot.Model, N, "palmplaza", "Bld_shops", new[] { "sign.palmplaza.name", "sign.palmplaza.tag" }, "#3fae8c", "#ffffff"),
+      new LotDef(0, 2, Lot.Model, N, "palmplaza", "Bld_strip_a", new[] { "sign.palmplaza.name", "sign.palmplaza.tag" }, "#3fae8c", "#ffffff", alt: "Bld_shops"),
       new LotDef(0, 3, Lot.Model, S, "tacos", "Bld_diner", new[] { "sign.tacos.name", "sign.tacos.tag" }, "#2d9c5a", "#ffe9a8"),
-      new LotDef(0, 4, Lot.Model, N, "pawn", "Bld_laundro", new[] { "sign.pawn.name", "sign.pawn.tag" }, "#1b1036", "#ffd34d"),
+      new LotDef(0, 4, Lot.Model, N, "pawn", "Bld_strip_b", new[] { "sign.pawn.name", "sign.pawn.tag" }, "#1b1036", "#ffd34d", alt: "Bld_laundro"),
       new LotDef(0, 5, Lot.Model, S, "bowl", "Bld_arcade", new[] { "sign.bowl.name" }, "#e2574c", "#ffffff"),
       // ---- Old Side (three rows north): houses, Gull Park, a corner store, two apartment blocks, public works ----
       new LotDef(1, 0, Lot.Houses, S), new LotDef(2, 0, Lot.Houses, S),
@@ -44,7 +49,7 @@ namespace Snow
       new LotDef(3, 1, Lot.Model, S, "palmcourt", "Bld_apts", new[] { "sign.palmcourt.name" }, "#a8764e", "#ffffff"),
       new LotDef(4, 1, Lot.Houses, S),
       new LotDef(1, 2, Lot.Houses, N),
-      new LotDef(2, 2, Lot.Model, N, "kwik", "Bld_shops", new[] { "sign.kwik.name", "sign.kwik.tag" }, "#e2574c", "#ffffff"),
+      new LotDef(2, 2, Lot.Model, N, "kwik", "Bld_strip_b", new[] { "sign.kwik.name", "sign.kwik.tag" }, "#e2574c", "#ffffff", alt: "Bld_shops"),
       new LotDef(3, 2, Lot.Houses, N),
       new LotDef(4, 2, Lot.Model, N, "harborview", "Bld_apts2", new[] { "sign.harborview.name" }, "#2f7fe0", "#ffffff"),
       // ---- Gull Point (two columns east): the docks ----
@@ -101,16 +106,63 @@ namespace Snow
       DistrictFurniture();
     }
 
-    /// <summary>A core model on a district block: the core def's height and colours (collider, primitive fallback),
-    /// a new id and sign, the lot's facing.</summary>
+    // wave 6 strip malls (buildings.py STRIP_H / build_strip): wall, trim, height (the collider and the primitive fallback)
+    static readonly string[] STRIP_LOOK = { "Bld_strip_a", "#e6dcc6", "#2f8f83", "6", "Bld_strip_b", "#ecd6c0", "#8a5a44", "7" };
+
+    /// <summary>A model on a district block: a core model's def height and colours (collider, primitive fallback), or a
+    /// strip mall's, a new id and sign, the lot's facing. A variant missing from Resources/Art falls back to l.alt.</summary>
     static BuildingDef Reuse(LotDef l)
     {
-      string coreId = l.model.Substring(4);  // "Bld_motel" -> "motel"
-      BuildingDef src = null;
-      foreach (var d in DEFS) if (d.id == coreId) src = d;
-      var def = new BuildingDef(l.id, l.i, l.j, l.sign, src != null ? src.wall : "#e9e4d8", src != null ? src.trim : "#8a8279", src != null ? src.h : 7, l.signBg, l.signFg);
-      def.model = l.model; def.face = l.face; def.full = true;
+      string model = l.alt != null && !SnowArt.Has(l.model) ? l.alt : l.model;
+      string wall = "#e9e4d8", trim = "#8a8279"; float h = 7;
+      string coreId = model.Substring(4);  // "Bld_motel" -> "motel"
+      foreach (var d in DEFS) if (d.id == coreId) { wall = d.wall; trim = d.trim; h = d.h; }
+      for (int k = 0; k + 3 < STRIP_LOOK.Length; k += 4)
+        if (STRIP_LOOK[k] == model) { wall = STRIP_LOOK[k + 1]; trim = STRIP_LOOK[k + 2]; h = float.Parse(STRIP_LOOK[k + 3], System.Globalization.CultureInfo.InvariantCulture); }
+      var def = new BuildingDef(l.id, l.i, l.j, l.sign, wall, trim, h, l.signBg, l.signFg);
+      def.model = model; def.face = l.face; def.full = true;
       return def;
+    }
+
+    /// <summary>Swaps the SNX_&lt;role&gt; slot of a spawned variant (SnowArt.Spawn painted it flat in hex) for the town
+    /// surface in that tint, once the surface is baked (TownMaterials.Get is null until then: the flat colour stays).</summary>
+    static void Retint(Transform art, string role, string surface, string hex)
+    {
+      if (art == null) return;
+      var m = TownMaterials.Get(surface, hex, hex);
+      if (m == null) return;
+      string key = "SNX_" + role + "#";
+      foreach (var r in art.GetComponentsInChildren<Renderer>(true))
+      {
+        var sm = r.sharedMaterials; bool hit = false;
+        for (int i = 0; i < sm.Length; i++)
+          if (sm[i] != null && sm[i].name.StartsWith(key, System.StringComparison.Ordinal)) { sm[i] = m; hit = true; }
+        if (hit) r.sharedMaterials = sm;
+      }
+    }
+
+    /// <summary>A variant model with its SNX_ slots coloured and retinted: slots = (role, town surface, hex) triples.</summary>
+    static Transform SpawnVariant(string name, Transform parent, Vector3 pos, float yaw, params string[] slots)
+    {
+      var colors = new Dictionary<string, string>();
+      for (int k = 0; k + 2 < slots.Length; k += 3) colors[slots[k]] = slots[k + 2];
+      var art = SnowArt.Spawn(name, parent, pos, yaw, 1, true, colors);
+      for (int k = 0; k + 2 < slots.Length; k += 3) Retint(art, slots[k], slots[k + 1], slots[k + 2]);
+      return art;
+    }
+
+    /// <summary>The text sign in front of a model's SignBoard (as MakeBuilding), else at fallback (g local).</summary>
+    static void SignOn(Transform g, Transform art, string[] lines, string bg, string fg, float w, float h, Vector3 fallback)
+    {
+      var board = SnowArt.Find(art, "SignBoard");
+      var br = board != null ? board.GetComponent<Renderer>() : null;
+      Vector3 pos = fallback;
+      if (br != null)
+      {
+        Vector3 c = g.InverseTransformPoint(br.bounds.center);
+        pos = new Vector3(c.x, c.y, c.z + br.bounds.extents.z + 0.12f);
+      }
+      Shapes.Sign(g, lines, bg, fg, w, h, pos);
     }
 
     // ---- lot builders -------------------------------------------------------------------------------
@@ -145,6 +197,11 @@ namespace Snow
       return go;
     }
 
+    // Bld_house_c / _a / _b by v % 3 (0 = the two-storey house, as the primitive version), and their wall tops
+    // (buildings.py HOUSE_EAVE): the house collider's height.
+    static readonly string[] HOUSE_MODELS = { "Bld_house_c", "Bld_house_a", "Bld_house_b" };
+    static readonly float[] HOUSE_H = { 6.3f, 3.5f, 3.5f };
+
     /// <summary>Old Side houses: three 8 x 9 m houses on the street side with 1.8 m gaps between them (cut-throughs to
     /// the backyards), and a 1.7 m hedge along the back with a 3 m gap in the middle. The hedge and houses block a
     /// cop's sight line (1.5 m), so the backyards are hiding spots with three ways out.</summary>
@@ -153,37 +210,60 @@ namespace Snow
       float hw, hd;
       var g = LotRoot("Houses " + l.i + "," + l.j, b, l.face, out hw, out hd);
       int seed = l.i * 31 + l.j * 17;
-      const float W = TownLayout.HouseWidth, D = TownLayout.HouseDepth, Gap = TownLayout.HouseGap;
+      const float W = 8f, D = 9f, Gap = 1.8f;
       for (int k = 0; k < 3; k++)
       {
-        int v = seed + k * 5;
-        float x = -hw + W / 2 + k * (W + Gap), z = hd - TownLayout.HouseSetback - D / 2;
-        float h = (v % 3 == 0) ? 6.2f : 4.2f;
+        int v = seed + k * 5, kind = v % 3;
+        float x = -hw + W / 2 + k * (W + Gap), z = hd - 3f - D / 2;
         string wall = HOUSE_WALLS[v % HOUSE_WALLS.Length], roof = HOUSE_ROOFS[v % HOUSE_ROOFS.Length];
         var house = new GameObject("house").transform; house.SetParent(g, false); house.localPosition = new Vector3(x, 0, z);
-        Block(house, W, h, D, Vector3.zero, "M_WoodSiding_Paint", wall);
-        Block(house, W + 0.3f, 0.6f, D + 0.3f, Vector3.zero, "M_Brick_Beige", Shade(wall, -45), false);
-        // hip roof: a four-sided cone turned 45 degrees, stretched to the house's depth
-        var rh = new GameObject("roof").transform; rh.SetParent(house, false); rh.localPosition = new Vector3(0, h, 0); rh.localScale = new Vector3(1, 1, D / W);
-        var cone = Shapes.Cone(rh, (W / 2 + 0.6f) * 1.4142f, 2.4f, roof, Vector3.zero, 4);
-        cone.transform.localRotation = Quaternion.Euler(0, 45, 0);
-        Paint(cone, "M_Roof_ClayTile", roof);
-        // front: door, step, two windows (upstairs too on the tall ones)
-        Paint(Shapes.RBox(house, 1.2f, 2.2f, 0.2f, 0.06f, "#6b4a33", new Vector3(0, 0, D / 2 + 0.05f), 0.3f, 0f, 2), "M_Wood_Door", "#6b4a33");
-        Shapes.RBox(house, 2.2f, 0.25f, 1.2f, 0.06f, "#cfc8b8", new Vector3(0, 0, D / 2 + 0.6f), 0.3f, 0f, 2);
-        for (int f = 0; f < (h > 5 ? 2 : 1); f++)
-          foreach (float wx in new[] { -2.4f, 2.4f })
-            Paint(Shapes.Box(house, new Vector3(1.4f, 1.2f, 0.08f), "#8fdcff", new Vector3(wx, 1.9f + f * 2.4f, D / 2 + 0.04f)), "M_Glass_Window", "#2b3640");
-        if (v % 2 == 0) Solid(SnowArt.Spawn("Prop_Trash", g, new Vector3(x + W / 2 - 0.6f, 0.25f, hd - 1.2f), 0, 1, false));
+        bool porch = false;
+        if (SnowArt.Has(HOUSE_MODELS[kind]))
+        {
+          SpawnVariant(HOUSE_MODELS[kind], house, Vector3.zero, 0, "wall", "M_WoodSiding_Paint", wall, "roof", "M_Roof_ClayTile", roof);
+          float h = HOUSE_H[kind];
+          Collider(house, new Vector3(0, h / 2, 0), new Vector3(W, h, D));
+          // front (+z) porches: a's stoop, b's full-width railed porch (chest-high cover), c's entry slab and columns
+          if (kind == 1) Collider(house, new Vector3(0, 0.25f, D / 2 + 0.7f), new Vector3(2.2f, 0.5f, 1.4f));
+          else if (kind == 2) { Collider(house, new Vector3(0, 0.7f, D / 2 + 1f), new Vector3(8.2f, 1.4f, 2f)); porch = true; }
+          else
+          {
+            Collider(house, new Vector3(-1.8f, 0.25f, D / 2 + 0.9f), new Vector3(2.8f, 0.5f, 1.8f));
+            foreach (float cx in new[] { -3f, -0.6f }) Collider(house, new Vector3(cx, 1.5f, D / 2 + 1.6f), new Vector3(0.3f, 3f, 0.3f));
+          }
+        }
+        else HouseBoxes(house, v % 3 == 0 ? 6.2f : 4.2f, wall, roof);
+        // a bin in the front yard's corner (not where b's porch is)
+        if (v % 2 == 0 && !porch) Solid(SnowArt.Spawn("Prop_Trash", g, new Vector3(x + W / 2 - 0.6f, 0.25f, hd - 1.2f), 0, 1, false));
       }
       // back hedge with a gate gap (inside the inset rectangle)
       float seg = (2 * hw - 3f) / 2;
       foreach (int sx in new[] { -1, 1 })
-        Block(g, seg, 1.7f, TownLayout.HedgeDepth, new Vector3(sx * (1.5f + seg / 2), 0.25f, -hd + TownLayout.HedgeDepth / 2), "M_Grass_Dry", "#4f7a3f");
+        Block(g, seg, 1.7f, 0.8f, new Vector3(sx * (1.5f + seg / 2), 0.25f, -hd + 0.4f), "M_Grass_Dry", "#4f7a3f");
+    }
+
+    /// <summary>Primitive house (fallback when the Bld_house_* models are missing): siding box, plinth, hip roof cone,
+    /// door, step and windows, with the house collider.</summary>
+    static void HouseBoxes(Transform house, float h, string wall, string roof)
+    {
+      const float W = 8f, D = 9f;
+      Block(house, W, h, D, Vector3.zero, "M_WoodSiding_Paint", wall);
+      Block(house, W + 0.3f, 0.6f, D + 0.3f, Vector3.zero, "M_Brick_Beige", Shade(wall, -45), false);
+      // hip roof: a four-sided cone turned 45 degrees, stretched to the house's depth
+      var rh = new GameObject("roof").transform; rh.SetParent(house, false); rh.localPosition = new Vector3(0, h, 0); rh.localScale = new Vector3(1, 1, D / W);
+      var cone = Shapes.Cone(rh, (W / 2 + 0.6f) * 1.4142f, 2.4f, roof, Vector3.zero, 4);
+      cone.transform.localRotation = Quaternion.Euler(0, 45, 0);
+      Paint(cone, "M_Roof_ClayTile", roof);
+      // front: door, step, two windows (upstairs too on the tall ones)
+      Paint(Shapes.RBox(house, 1.2f, 2.2f, 0.2f, 0.06f, "#6b4a33", new Vector3(0, 0, D / 2 + 0.05f), 0.3f, 0f, 2), "M_Wood_Door", "#6b4a33");
+      Shapes.RBox(house, 2.2f, 0.25f, 1.2f, 0.06f, "#cfc8b8", new Vector3(0, 0, D / 2 + 0.6f), 0.3f, 0f, 2);
+      for (int f = 0; f < (h > 5 ? 2 : 1); f++)
+        foreach (float wx in new[] { -2.4f, 2.4f })
+          Paint(Shapes.Box(house, new Vector3(1.4f, 1.2f, 0.08f), "#8fdcff", new Vector3(wx, 1.9f + f * 2.4f, D / 2 + 0.04f)), "M_Glass_Window", "#2b3640");
     }
 
     /// <summary>Gull Point warehouse: a 27.6 x 18.6 x 9 m corrugated shed on the building footprint (as MakeBuilding), two
-    /// roll doors, an office door, a sign and pallet stacks by the doors.</summary>
+    /// roll doors (over loading docks on the Bld_warehouse model), an office door, a sign and pallet stacks.</summary>
     void Warehouse(LotDef l, Rect b)
     {
       float hw, hd;
@@ -192,17 +272,33 @@ namespace Snow
       float zc = hd - 3f - D / 2;  // front 3 m in from the inset edge, like the core buildings
       string[] tints = { "#a9b4bd", "#b98a6a", "#8fa79a", "#b0a48c" };
       string tint = tints[(l.i + l.j) % tints.Length];
-      Block(g, W, H, D, new Vector3(0, 0, zc), "M_Metal_Corrugated", tint);
-      Block(g, W + 0.3f, 0.9f, D + 0.3f, new Vector3(0, 0, zc), "M_Stucco_Weathered", "#9a958c", false);
-      Block(g, W + 0.6f, 0.5f, D + 0.6f, new Vector3(0, H - 0.2f, zc), "M_Roof_Flat", "#b8b4ac", false);
       float front = zc + D / 2;
-      foreach (float dx in new[] { -7f, 7f })
+      var art = SnowArt.Has("Bld_warehouse") ? SpawnVariant("Bld_warehouse", g, new Vector3(0, 0, zc), 0, "wall", "M_Metal_Corrugated", tint) : null;
+      if (art != null)
       {
-        Paint(Shapes.Box(g, new Vector3(5f, 4.6f, 0.2f), "#5a6470", new Vector3(dx, 2.3f, front + 0.06f)), "M_Metal_Painted", "#5a6470");
-        Block(g, 1.2f, 1.4f, 1.2f, new Vector3(dx + 3.4f, 0.25f, front + 1.4f), "M_Wood_Boardwalk", "#b08a5a");
+        // the shed (walls to the 8.4 m eave, roof to 9.6 m: the 9 m collider as before), two loading docks (1.2 m
+        // cover) in front of the roll doors (buildings.py WH_DOCK / WH_DOOR_X), pallet stacks beside the docks
+        Collider(g, new Vector3(0, H / 2, zc), new Vector3(W, H, D));
+        foreach (float dx in new[] { -6.9f, 6.9f })
+        {
+          Collider(g, new Vector3(dx, 0.6f, front + 1.2f), new Vector3(5.6f, 1.2f, 2.4f));
+          Block(g, 1.2f, 1.4f, 1.2f, new Vector3(dx + Mathf.Sign(dx) * 4.1f, 0.25f, front + 1.4f), "M_Wood_Boardwalk", "#b08a5a");
+        }
+        SignOn(g, art, SignText(l.sign), l.signBg, l.signFg, 9, 2.2f, new Vector3(0, H - 2f, front + 0.25f));
       }
-      Paint(Shapes.RBox(g, 1.3f, 2.4f, 0.2f, 0.06f, "#6b4a33", new Vector3(0, 0, front + 0.05f), 0.3f, 0f, 2), "M_Wood_Door", "#6b4a33");
-      Shapes.Sign(g, SignText(l.sign), l.signBg, l.signFg, 9, 2.2f, new Vector3(0, H - 2f, front + 0.25f));
+      else
+      {
+        Block(g, W, H, D, new Vector3(0, 0, zc), "M_Metal_Corrugated", tint);
+        Block(g, W + 0.3f, 0.9f, D + 0.3f, new Vector3(0, 0, zc), "M_Stucco_Weathered", "#9a958c", false);
+        Block(g, W + 0.6f, 0.5f, D + 0.6f, new Vector3(0, H - 0.2f, zc), "M_Roof_Flat", "#b8b4ac", false);
+        foreach (float dx in new[] { -7f, 7f })
+        {
+          Paint(Shapes.Box(g, new Vector3(5f, 4.6f, 0.2f), "#5a6470", new Vector3(dx, 2.3f, front + 0.06f)), "M_Metal_Painted", "#5a6470");
+          Block(g, 1.2f, 1.4f, 1.2f, new Vector3(dx + 3.4f, 0.25f, front + 1.4f), "M_Wood_Boardwalk", "#b08a5a");
+        }
+        Paint(Shapes.RBox(g, 1.3f, 2.4f, 0.2f, 0.06f, "#6b4a33", new Vector3(0, 0, front + 0.05f), 0.3f, 0f, 2), "M_Wood_Door", "#6b4a33");
+        Shapes.Sign(g, SignText(l.sign), l.signBg, l.signFg, 9, 2.2f, new Vector3(0, H - 2f, front + 0.25f));
+      }
       var w = new Vector3(b.center.x, 0, b.center.y + (l.face > 0 ? 1 : -1) * zc);
       buildings[l.id] = new Building
       {
@@ -230,12 +326,26 @@ namespace Snow
           for (int k = 0; k < high; k++)
           {
             string c = CONTAINERS[rng.Next(CONTAINERS.Length)];
-            Block(g, CL, CH, CW, new Vector3(x + (k == 1 ? 0.3f : 0), 0.25f + k * CH, z), "M_Metal_Corrugated", c, k == 0);
+            Container(g, new Vector3(x + (k == 1 ? 0.3f : 0), 0.25f + k * CH, z), c, k == 0);
           }
           if (high == 2) Collider(g, new Vector3(x, 0.25f + CH * 1.5f, z), new Vector3(CL, CH, CW));
         }
       Block(g, 2.4f, 2.6f, 2.4f, new Vector3(11.5f, 0.25f, 8.6f), "M_Stucco_Weathered", "#d8d2c4");
       Shapes.RBox(g, 2.8f, 0.25f, 2.8f, 0.08f, "#8a8279", new Vector3(11.5f, 2.85f, 8.6f), 0.3f, 0f, 2);
+    }
+
+    /// <summary>One shipping container standing on pos (g local, long axis x): Bld_container painted c (doors to +x or -x
+    /// by position, no extra random draw), else a corrugated box; with its collider when solid.</summary>
+    static void Container(Transform g, Vector3 pos, string c, bool solid)
+    {
+      const float CL = 6.1f, CW = 2.44f, CH = 2.6f;
+      if (SnowArt.Has("Bld_container"))
+      {
+        float yaw = (Mathf.RoundToInt(pos.x * 3 + pos.z * 7) & 1) == 0 ? 0 : 180;
+        SpawnVariant("Bld_container", g, pos, yaw, "paint", "M_Metal_Corrugated", c);
+        if (solid) Collider(g, pos + new Vector3(0, CH / 2, 0), new Vector3(CL, CH, CW));
+      }
+      else Block(g, CL, CH, CW, pos, "M_Metal_Corrugated", c, solid);
     }
 
     /// <summary>Gull Park: grass, crossing paths, palms, benches and bins (the Old Side's green, a busy selling spot).</summary>
@@ -263,7 +373,8 @@ namespace Snow
       Collider(g, new Vector3(0, 2.2f, 0), new Vector3(1.4f, 2.4f, 1.4f));
     }
 
-    /// <summary>Palm Strip gas station: asphalt lot, a kiosk at the back, a canopy over two pumps at the front.</summary>
+    /// <summary>Palm Strip gas station: asphalt lot, a kiosk at the back, a canopy over two pumps at the front (one
+    /// Bld_gas model with a price pylon, or primitives).</summary>
     void GasStation(LotDef l, Rect b)
     {
       float hw, hd;
@@ -271,24 +382,42 @@ namespace Snow
       Ground(Shapes.Box(g, new Vector3(2 * hw + 4f, 0.02f, 2 * hd + 4f), "#5b5d63", new Vector3(0, 0.26f, 0)), "M_Asphalt_Lot", "#5b5d63");
       const float KW = 12f, KH = 4.2f, KD = 7f;
       float kz = -hd + KD / 2 + 0.2f;
-      Block(g, KW, KH, KD, new Vector3(-4f, 0.25f, kz), "M_Stucco_Paint", "#e8e2d0");
-      Block(g, KW + 0.5f, 0.4f, KD + 0.5f, new Vector3(-4f, 0.25f + KH - 0.1f, kz), "M_Roof_Flat", "#b8b4ac", false);
-      Paint(Shapes.Box(g, new Vector3(6f, 2.2f, 0.1f), "#8fdcff", new Vector3(-5f, 1.6f, kz + KD / 2 + 0.05f)), "M_Glass_Storefront", "#2b3640");
-      Shapes.Sign(g, SignText(l.sign), l.signBg, l.signFg, 7, 1.8f, new Vector3(-4f, KH + 1.1f, kz + KD / 2 + 0.2f));
-      // canopy (no collider: it is above every head) on four posts, two pumps under it
       float cz = 4f;
-      var canopy = Shapes.RBox(g, 14f, 0.7f, 8f, 0.15f, "#f4f1ea", new Vector3(3f, 4.6f, cz), 0.3f, 0f, 2);
-      Paint(canopy, "M_Metal_Painted", "#f4f1ea");
-      Paint(Shapes.Box(g, new Vector3(14.1f, 0.35f, 8.1f), l.signBg, new Vector3(3f, 5.0f, cz)), "M_Metal_Painted", l.signBg);
+      // Bld_gas is laid out in this lot space (buildings.py GAS_KIOSK / GAS_CANOPY / GAS_POSTS / GAS_PUMPS_X / GAS_PYLON)
+      var art = SnowArt.Has("Bld_gas") ? SpawnVariant("Bld_gas", g, Vector3.zero, 0, "brand", "M_Metal_Painted", l.signBg) : null;
+      if (art != null)
+      {
+        Collider(g, new Vector3(-4f, 0.25f + KH / 2, kz), new Vector3(KW, KH, KD));
+        SignOn(g, art, SignText(l.sign), l.signBg, l.signFg, 7, 1.8f, new Vector3(-4f, KH + 1.1f, kz + KD / 2 + 0.2f));
+        Collider(g, new Vector3(12f, 3f, 8.6f), new Vector3(1.4f, 6f, 0.7f));   // price pylon
+      }
+      else
+      {
+        Block(g, KW, KH, KD, new Vector3(-4f, 0.25f, kz), "M_Stucco_Paint", "#e8e2d0");
+        Block(g, KW + 0.5f, 0.4f, KD + 0.5f, new Vector3(-4f, 0.25f + KH - 0.1f, kz), "M_Roof_Flat", "#b8b4ac", false);
+        Paint(Shapes.Box(g, new Vector3(6f, 2.2f, 0.1f), "#8fdcff", new Vector3(-5f, 1.6f, kz + KD / 2 + 0.05f)), "M_Glass_Storefront", "#2b3640");
+        Shapes.Sign(g, SignText(l.sign), l.signBg, l.signFg, 7, 1.8f, new Vector3(-4f, KH + 1.1f, kz + KD / 2 + 0.2f));
+        // canopy (no collider: it is above every head) on four posts, two pumps under it
+        var canopy = Shapes.RBox(g, 14f, 0.7f, 8f, 0.15f, "#f4f1ea", new Vector3(3f, 4.6f, cz), 0.3f, 0f, 2);
+        Paint(canopy, "M_Metal_Painted", "#f4f1ea");
+        Paint(Shapes.Box(g, new Vector3(14.1f, 0.35f, 8.1f), l.signBg, new Vector3(3f, 5.0f, cz)), "M_Metal_Painted", l.signBg);
+        foreach (float px in new[] { -3f, 9f }) foreach (float pz in new[] { cz - 3.2f, cz + 3.2f }) Shapes.Cyl(g, 0.22f, 4.6f, "#d8d2c4", new Vector3(px, 2.3f, pz));
+      }
       foreach (float px in new[] { -3f, 9f }) foreach (float pz in new[] { cz - 3.2f, cz + 3.2f })
-        {
-          Shapes.Cyl(g, 0.22f, 4.6f, "#d8d2c4", new Vector3(px, 2.3f, pz));
           Collider(g, new Vector3(px, 2.3f, pz), new Vector3(0.45f, 4.6f, 0.45f));
-        }
       foreach (float px in new[] { 0.5f, 5.5f })
       {
-        Block(g, 1f, 0.3f, 2.4f, new Vector3(px, 0.25f, cz), "M_Curb", "#cfc8b8");
-        Block(g, 0.8f, 1.7f, 0.6f, new Vector3(px, 0.55f, cz), "M_Metal_Painted", l.signBg);
+        if (art != null)
+        {
+          Collider(g, new Vector3(px, 0.4f, cz), new Vector3(1f, 0.3f, 2.4f));        // island
+          Collider(g, new Vector3(px, 1.4f, cz), new Vector3(0.8f, 1.7f, 0.6f));      // pump
+          foreach (float bz in new[] { cz - 1.4f, cz + 1.4f }) Collider(g, new Vector3(px, 0.5f, bz), new Vector3(0.25f, 1f, 0.25f));   // bollards
+        }
+        else
+        {
+          Block(g, 1f, 0.3f, 2.4f, new Vector3(px, 0.25f, cz), "M_Curb", "#cfc8b8");
+          Block(g, 0.8f, 1.7f, 0.6f, new Vector3(px, 0.55f, cz), "M_Metal_Painted", l.signBg);
+        }
       }
       buildings[l.id] = new Building
       {
@@ -324,8 +453,8 @@ namespace Snow
         int high = rng.Next(1, 3);
         for (int k = 0; k < high; k++)
         {
-          var c = Shapes.RBox(root, 6.1f, 2.6f, 2.44f, 0.2f, CONTAINERS[rng.Next(CONTAINERS.Length)], new Vector3(x, 0.25f + k * 2.6f, TownLayout.BeachLineZ + 4.5f), 0.3f, 0f, 3);
-          Paint(c, "M_Metal_Corrugated", CONTAINERS[(int)x % CONTAINERS.Length]);
+          string c = CONTAINERS[rng.Next(CONTAINERS.Length)];
+          Container(root, new Vector3(x, 0.25f + k * 2.6f, TownLayout.BeachLineZ + 4.5f), c, false);
         }
         Collider(root, new Vector3(x, 0.25f + high * 1.3f, TownLayout.BeachLineZ + 4.5f), new Vector3(6.1f, high * 2.6f, 2.44f));
       }

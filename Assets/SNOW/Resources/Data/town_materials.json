@@ -943,6 +943,298 @@
           "tint": ""
         }
       ]
+    },
+    {
+      "model": "Bld_house_a",
+      "gate": "M_WoodSiding_Paint",
+      "_note": "SNX_wall / SNX_roof are per house (TownDistricts.Houses: M_WoodSiding_Paint / M_Roof_ClayTile in the house's tint)",
+      "slots": [
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "efeae0",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#e6e1d6"
+        },
+        {
+          "slot": "foundation",
+          "part": "",
+          "v1": "a9a59c",
+          "surface": "M_Curb",
+          "tint": ""
+        },
+        {
+          "slot": "deck",
+          "part": "",
+          "v1": "8a6a4a",
+          "surface": "M_Wood_Boardwalk",
+          "tint": ""
+        }
+      ]
+    },
+    {
+      "model": "Bld_house_b",
+      "gate": "M_WoodSiding_Paint",
+      "_note": "SNX_wall / SNX_roof are per house (TownDistricts.Houses: M_WoodSiding_Paint / M_Roof_ClayTile in the house's tint)",
+      "slots": [
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "efeae0",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#e6e1d6"
+        },
+        {
+          "slot": "foundation",
+          "part": "",
+          "v1": "a9a59c",
+          "surface": "M_Curb",
+          "tint": ""
+        },
+        {
+          "slot": "deck",
+          "part": "",
+          "v1": "8a6a4a",
+          "surface": "M_Wood_Boardwalk",
+          "tint": ""
+        }
+      ]
+    },
+    {
+      "model": "Bld_house_c",
+      "gate": "M_WoodSiding_Paint",
+      "_note": "SNX_wall / SNX_roof are per house (TownDistricts.Houses: M_WoodSiding_Paint / M_Roof_ClayTile in the house's tint)",
+      "slots": [
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "efeae0",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#e6e1d6"
+        },
+        {
+          "slot": "foundation",
+          "part": "",
+          "v1": "a9a59c",
+          "surface": "M_Curb",
+          "tint": ""
+        },
+        {
+          "slot": "deck",
+          "part": "",
+          "v1": "8a6a4a",
+          "surface": "M_Wood_Boardwalk",
+          "tint": ""
+        }
+      ]
+    },
+    {
+      "model": "Bld_warehouse",
+      "gate": "M_Metal_Corrugated",
+      "_note": "SNX_wall is per lot (TownDistricts.Warehouse: M_Metal_Corrugated in the lot's tint)",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "roof",
+          "part": "Roof",
+          "v1": "",
+          "surface": "M_Metal_Corrugated",
+          "tint": "#a3a7aa"
+        },
+        {
+          "slot": "rolldoor",
+          "part": "RollDoor",
+          "v1": "",
+          "surface": "M_Metal_Corrugated",
+          "tint": ""
+        },
+        {
+          "slot": "concrete",
+          "part": "",
+          "v1": "b5b0a6",
+          "surface": "M_Curb",
+          "tint": ""
+        },
+        {
+          "slot": "steel",
+          "part": "",
+          "v1": "4f5862",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        }
+      ]
+    },
+    {
+      "model": "Bld_container",
+      "gate": "M_Metal_Corrugated",
+      "_note": "SNX_paint is per box (TownDistricts container colours: M_Metal_Corrugated in that colour)",
+      "slots": [
+        {
+          "slot": "castings",
+          "part": "",
+          "v1": "33363b",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "plate",
+          "part": "",
+          "v1": "d8d6cf",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        }
+      ]
+    },
+    {
+      "model": "Bld_gas",
+      "gate": "M_Stucco_Paint",
+      "_note": "SNX_brand (fascia, pumps, pylon) takes the lot's sign colour (TownDistricts.GasStation: M_Metal_Painted); the canopy light panels stay flat emissive",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "e8e2d0",
+          "surface": "M_Stucco_Paint",
+          "tint": "#e8e2d0"
+        },
+        {
+          "slot": "curb",
+          "part": "",
+          "v1": "cfc8b8",
+          "surface": "M_Curb",
+          "tint": ""
+        },
+        {
+          "slot": "canopy",
+          "part": "",
+          "v1": "f4f1ea",
+          "surface": "M_Metal_Painted",
+          "tint": "#ebe8e0"
+        },
+        {
+          "slot": "dark",
+          "part": "",
+          "v1": "3a3d42",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        }
+      ]
+    },
+    {
+      "model": "Bld_strip_a",
+      "gate": "M_Stucco_Paint",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "e6dcc6",
+          "surface": "M_Stucco_Paint",
+          "tint": "#e6dcc6"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "b8ab92",
+          "surface": "M_Brick_Beige",
+          "tint": ""
+        },
+        {
+          "slot": "frame",
+          "part": "",
+          "v1": "3d4148",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "2f8f83",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#3f8a7a"
+        },
+        {
+          "slot": "roof",
+          "part": "",
+          "v1": "b8b4ac",
+          "surface": "M_Roof_Flat",
+          "tint": ""
+        }
+      ]
+    },
+    {
+      "model": "Bld_strip_b",
+      "gate": "M_Stucco_Paint",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "roof",
+          "part": "Roof",
+          "v1": "",
+          "surface": "M_Roof_ClayTile",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "ecd6c0",
+          "surface": "M_Stucco_Paint",
+          "tint": "#e6cdb8"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "a0675a",
+          "surface": "M_Brick_Red",
+          "tint": ""
+        },
+        {
+          "slot": "frame",
+          "part": "",
+          "v1": "3d4148",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "8a5a44",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#7d5643"
+        },
+        {
+          "slot": "tile",
+          "part": "",
+          "v1": "a65a3e",
+          "surface": "M_Roof_ClayTile",
+          "tint": ""
+        }
+      ]
     }
   ]
 }

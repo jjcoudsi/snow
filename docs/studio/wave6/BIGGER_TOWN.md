@@ -152,6 +152,8 @@ Untouched: motel and Room 7 (its exit self-check sees only the motel and its own
 7. Facade variants of the existing 11 (different sign boards, awning, roof props) through a `variant` seed in `build()`. That is the cheapest way to break repetition.
 Each new model also needs a `models` entry in `town_materials.json` (gate surface plus slots), or it keeps its flat v1 colours.
 
+**Done (2026-12-15, environment-artist):** items 1-5 are in `buildings.py` (`VARIANTS`, grounded art-C style, previews `Tools/Blender/previews/dist_*.png`) with `town_materials.json` entries, and `TownDistricts.cs` uses them: houses pick `Bld_house_a/b/c` by seed (wall and roof colours per house through `SNX_wall` / `SNX_roof`), warehouses `Bld_warehouse` (tint per lot, loading docks with colliders), every container (yards and quay) `Bld_container` (`SNX_paint`), the gas station `Bld_gas` (`SNX_brand` = sign colour, price pylon), Palm Plaza `Bld_strip_a`, Lucky Pawn and Kwik Stop `Bld_strip_b`. Each falls back to the old primitives (or the old core model, `LotDef.alt`) when the model is missing. Still open: `Bld_container_open`, `Bld_motel_b`, facade variants (item 7).
+
 ## 7. First pass: what is in code
 
 - `Sim/Nav/TownLayout.cs`: the full grid (8 x 7 roads), core offsets (`CoreI0 = 1`, `CoreJ0 = 3`), core road arrays for `Town.RX/RZ` (unchanged values), walkable bounds, parks, district ids, `DistrictAt` and `ZoneOf`.
