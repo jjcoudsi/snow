@@ -42,7 +42,9 @@ namespace Snow.Sim.Police
         var cop = s.Cop(s.StopCopId);
         if (cop == null || cop.Mode == CopMode.Down) { s.StopCopId = -1; s.StopT = 0f; return false; }
         if (Fleeing(s, p) && cop.Sees) { Flee(s, p, events); return false; }
+        float before = _t.SearchSec - s.StopT;
         s.StopT -= dt;
+        Pats(before, _t.SearchSec - s.StopT, p, events);
         return s.StopT <= 0f;
       }
       if (s.StarLevel > 0) return false;
@@ -90,6 +92,20 @@ namespace Snow.Sim.Police
         }
       }
       return false;
+    }
+
+    // pat-down marks as fractions of the search timer (sound-designer spec: 0.3, 0.8, 1.2 s of 1.6 s)
+    static readonly float[] PatAt = { 0.1875f, 0.5f, 0.75f };
+
+    /// <summary>One searchPat cue per mark crossed between the two elapsed times (M1-19 cuts).</summary>
+    void Pats(float before, float after, in PolicePlayerInput p, EventQueue events)
+    {
+      if (events == null || !(_t.SearchSec > 0f)) return;
+      for (int i = 0; i < PatAt.Length; i++)
+      {
+        float at = PatAt[i] * _t.SearchSec;
+        if (before < at && after >= at) events.Push(new SimEvent(SimEventKind.Sound, _player, cue: PoliceText.CueSearchPat, value: i + 1));
+      }
     }
 
     /// <summary>Walked more than fleeDistanceM from the "Hold it" spot, or sprinting once the reaction grace is over (F2).</summary>

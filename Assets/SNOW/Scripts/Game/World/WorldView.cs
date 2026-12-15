@@ -221,6 +221,7 @@ namespace Snow.Game
     public void Tick(Job active, bool play)
     {
       if (LeftyDoor != null && LeftyDoor.Open != _x.Sim.LeftyOpen) LeftyDoor.SetOpen(_x.Sim.LeftyOpen);
+      if (play) TickShopDoor();
       float t = _x.T; var town = _x.Town;
       Vector3 tp = Vector3.zero; float ty = 0;
       bool show = play && TargetPos(active, out tp, out ty);
@@ -234,6 +235,29 @@ namespace Snow.Game
       _sun.transform.rotation = Quaternion.Euler(Mathf.Lerp(55, 20, Mathf.Clamp01((hour - 8) / 14f)), -30 + (hour - 8) * 6, 0);
       int key = BenchKey();
       if (key != _benchKey) { _benchKey = key; UpdateBenches(); }
+    }
+
+    // M1-19 cuts: Lefty's shop door. Stepping into the open doorway rings the bell, stepping back out shuts it
+    // (hysteresis so standing on the line doesn't chatter). Only in play; a closed shop is silent.
+    const float ShopDoorInM = 2.5f, ShopDoorOutM = 3.5f;
+    bool _atShop;
+
+    void TickShopDoor()
+    {
+      var d = LeftyDoor;
+      bool near = false;
+      if (d != null && d.Open && d.root != null && _x.Motor != null)
+      {
+        Vector3 dp = d.root.position - _x.Motor.Pos; dp.y = 0f;
+        float r = _atShop ? ShopDoorOutM : ShopDoorInM;
+        near = dp.sqrMagnitude < r * r;
+      }
+      if (near == _atShop) return;
+      _atShop = near;
+      if (d == null || d.root == null) return;
+      Vector3 at = d.buzzer != null ? d.buzzer.position : d.root.position + Vector3.up * 2.2f;
+      if (near) { _x.Sfx.PlayAt("shopDoorBell", at); _x.Sfx.Captions.PushAt("cap.shopDoor", at); }
+      else _x.Sfx.PlayAt("shopDoorShut", d.root.position + Vector3.up * 1.2f);
     }
 
     /// <summary>World darkness for this frame. Music, siren and ambience belong to SfxBridge (M1-19 part 2).</summary>

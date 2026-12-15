@@ -190,10 +190,21 @@ namespace Snow.Game
         return;
       }
       int ped = _x.Street.PunchTest(Rules, sp, sf, pos);  // H18
-      if (ped < 0) return;
+      if (ped < 0) { PunchWall(); return; }
       double st; int d = Fighter.FistLanded(out st);
       _x.Street.Hurt(ped, d, st, pos + f * 0.8f + Vector3.up * 1.5f, false);
       _x.Sfx.Play("punchHit");
+    }
+
+    const float PunchWallM = 1.2f;  // sound-designer spec: a swing that meets world geometry this close
+
+    /// <summary>A swing with no one in the cone: knuckles on the wall if one is within reach (M1-19 cuts).</summary>
+    void PunchWall()
+    {
+      var cam = _x.Cam; if (cam == null) return;
+      RaycastHit hit;
+      if (Physics.Raycast(cam.transform.position, cam.transform.forward, out hit, PunchWallM, _x.WorldMask, QueryTriggerInteraction.Ignore))
+        _x.Sfx.PlayAt("punchWall", hit.point);
     }
 
     /// <summary>Lands a hit through the registry, reports the crime (the victim witnesses it) and downs the cop

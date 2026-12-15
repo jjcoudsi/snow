@@ -70,6 +70,7 @@ namespace Snow.Sim.Police
         s.Searching = true; s.ResightT = 0f;
         events?.Push(new SimEvent(SimEventKind.SearchArea, _player, value: (int)_t.SearchRadius(s.StarLevel), pos: s.Lkp.XZ));
         events?.Push(SimEvent.Note(_player, PoliceText.LostSight));
+        events?.Push(new SimEvent(SimEventKind.Sound, _player, cue: PoliceText.CueHideEnter));
         return;
       }
 
@@ -82,13 +83,22 @@ namespace Snow.Sim.Police
           s.Searching = false; s.EscapeUnseenT = 0f; s.ResightT = 0f; s.Lkp = p.Pos;
           events?.Push(SimEvent.Note(_player, PoliceText.Resighted));
           events?.Push(SimEvent.Sound(PoliceText.CueBad, p.Pos.XZ));
+          events?.Push(new SimEvent(SimEventKind.Sound, _player, cue: PoliceText.CueHideBroken));
         }
         return; // no progress while a cop has eyes on you
       }
       s.ResightT = 0f;
 
+      float was = s.HideE;
       s.HideE += dt * Multiplier(s, p);
       float target = _t.HideSecFor(s.StarLevel);
+      if (target > 0f && events != null)
+      {
+        // the ring's quarter ticks (M1-19 cuts): one cue per quarter crossed this frame, Value = quarters filled
+        int q0 = (int)(4f * was / target), q1 = (int)(4f * s.HideE / target);
+        if (q1 > 4) q1 = 4;
+        for (int q = q0 + 1; q <= q1; q++) events.Push(new SimEvent(SimEventKind.Sound, _player, cue: PoliceText.CueHideTick, value: q));
+      }
       if (target > 0f && s.HideE < target) return;
 
       s.HideE = 0f;

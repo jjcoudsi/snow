@@ -10,6 +10,10 @@ namespace Snow.Sim.UI
 {
   public enum UiCommand { None, Escape, Phone, Back, Select, Up, Down, Left, Right }
 
+  /// <summary>The sound the frame's command earned (M1-19). The game maps it to an Sfx id; phone open/close
+  /// stays on <see cref="UiResult.PhoneToggled"/>. Open/Close: a menu (pause) appeared or went away.</summary>
+  public enum UiCue { None, Nav, Select, Back, Deny, Open, Close, SaleOffer, HaggleUp, HaggleDown }
+
   /// <summary>What the frame's command produced for the game.</summary>
   public struct UiResult
   {
@@ -18,6 +22,10 @@ namespace Snow.Sim.UI
     /// <summary>The phone opened or closed this frame (sound cue).</summary>
     public bool PhoneToggled;
     public bool Paused;
+    /// <summary>The UI sound for this command (None when silent or when PhoneToggled covers it).</summary>
+    public UiCue Cue;
+    /// <summary>HaggleUp/HaggleDown: signed ask steps from the opening ask (pitch +4% a step).</summary>
+    public int CueSteps;
   }
 
   public sealed class UiRouter
@@ -111,10 +119,10 @@ namespace Snow.Sim.UI
       {
         switch (top)
         {
-          case UiLayer.Menu: r.Menu = Menus.Back(); Sync(); return r;
+          case UiLayer.Menu: r.Menu = Menus.Back(); r.Cue = Menus.IsOpen ? UiCue.Back : UiCue.Close; Sync(); return r;
           case UiLayer.Phone: ClosePhone("esc"); r.PhoneToggled = true; return r;
           case UiLayer.Screen: return r;
-          default: Pause(gate); r.Paused = true; return r; // gameplay, sale, talk, search: pause anywhere
+          default: Pause(gate); r.Paused = true; r.Cue = UiCue.Open; return r; // gameplay, sale, talk, search: pause anywhere
         }
       }
 
@@ -128,30 +136,34 @@ namespace Snow.Sim.UI
           switch (cmd)
           {
             case UiCommand.Phone: ClosePhone("tab"); r.PhoneToggled = true; break;
-            case UiCommand.Back: if (Phone.Back()) { Focus.Remove(UiLayer.Phone); r.PhoneToggled = true; NotePhoneClosed("back"); } break;
+            case UiCommand.Back:
+              if (Phone.Back()) { Focus.Remove(UiLayer.Phone); r.PhoneToggled = true; NotePhoneClosed("back"); }
+              else r.Cue = UiCue.Back;
+              break;
             case UiCommand.Select:
+              r.Cue = UiCue.Select;
               r.Phone = Phone.Select(inbox, jobCount, contactCount, gate);
               if (r.Phone.Kind != PhoneIntentKind.None && r.Phone.Kind != PhoneIntentKind.SetWaypoint) RefreshGate(gate);
               if (r.Phone.Kind == PhoneIntentKind.OpenSave) { Menus.OpenSlots(SlotMode.Save); Focus.Push(UiLayer.Menu); }
               else if (r.Phone.Kind == PhoneIntentKind.OpenLoad) { Menus.OpenSlots(SlotMode.Load); Focus.Push(UiLayer.Menu); }
               else if (r.Phone.Kind == PhoneIntentKind.OpenSettings) { Menus.OpenSettings(); Focus.Push(UiLayer.Menu); }
               break;
-            case UiCommand.Up: Phone.Move(0, -1, ListCount(inbox, jobCount, contactCount)); break;
-            case UiCommand.Down: Phone.Move(0, 1, ListCount(inbox, jobCount, contactCount)); break;
-            case UiCommand.Left: Phone.Move(-1, 0, 0); break;
-            case UiCommand.Right: Phone.Move(1, 0, 0); break;
+            case UiCommand.Up: Phone.Move(0, -1, ListCount(inbox, jobCount, contactCount)); r.Cue = UiCue.Nav; break;
+            case UiCommand.Down: Phone.Move(0, 1, ListCount(inbox, jobCount, contactCount)); r.Cue = UiCue.Nav; break;
+            case UiCommand.Left: Phone.Move(-1, 0, 0); r.Cue = UiCue.Nav; break;
+            case UiCommand.Right: Phone.Move(1, 0, 0); r.Cue = UiCue.Nav; break;
           }
           break;
 
         case UiLayer.Sale:
           switch (cmd)
           {
-            case UiCommand.Select: Sale.Select(); break;
-            case UiCommand.Back: Sale.WalkAway(); break;
-            case UiCommand.Left: Sale.StepAsk(-1); break;
-            case UiCommand.Right: Sale.StepAsk(1); break;
-            case UiCommand.Up: Sale.StepProduct(-1); break;
-            case UiCommand.Down: Sale.StepProduct(1); break;
+            case UiCommand.Select: r.Cue = SaleSelectCue(); Sale.Select(); break;
+            case UiCommand.Back: Sale.WalkAway(); r.Cue = UiCue.Back; break;
+            case UiCommand.Left: Haggle(ref r, Sale.StepAsk(-1), UiCue.HaggleDown); break;
+            case UiCommand.Right: Haggle(ref r, Sale.StepAsk(1), UiCue.HaggleUp); break;
+            case UiCommand.Up: r.Cue = Sale.StepProduct(-1) ? UiCue.Nav : UiCue.None; break;
+            case UiCommand.Down: r.Cue = Sale.StepProduct(1) ? UiCue.Nav : UiCue.None; break;
           }
           if (!Sale.IsOpen) Focus.Remove(UiLayer.Sale);
           break;
@@ -159,18 +171,42 @@ namespace Snow.Sim.UI
         case UiLayer.Menu:
           switch (cmd)
           {
-            case UiCommand.Back: r.Menu = Menus.Back(); break;
-            case UiCommand.Select: r.Menu = Menus.Select(); break;
-            case UiCommand.Up: Menus.Move(-1); break;
-            case UiCommand.Down: Menus.Move(1); break;
-            case UiCommand.Left: Menus.MoveTab(-1); break;
-            case UiCommand.Right: Menus.MoveTab(1); break;
+            case UiCommand.Back: r.Menu = Menus.Back(); r.Cue = UiCue.Back; break;
+            case UiCommand.Select:
+              {
+                bool on = Menus.Sel >= 0 && Menus.Sel < Menus.Items.Count && Menus.Items[Menus.Sel].Enabled;
+                r.Menu = Menus.Select(); r.Cue = on ? UiCue.Select : UiCue.Deny;
+                break;
+              }
+            case UiCommand.Up: Menus.Move(-1); r.Cue = UiCue.Nav; break;
+            case UiCommand.Down: Menus.Move(1); r.Cue = UiCue.Nav; break;
+            case UiCommand.Left: Menus.MoveTab(-1); r.Cue = UiCue.Nav; break;
+            case UiCommand.Right: Menus.MoveTab(1); r.Cue = UiCue.Nav; break;
           }
           if (r.Menu.Kind != MenuIntentKind.None && r.Menu.Kind != MenuIntentKind.Resume) Menus.CloseAll();
+          if (!Menus.IsOpen && (cmd == UiCommand.Back || r.Menu.Kind == MenuIntentKind.Resume)) r.Cue = UiCue.Close;
           Sync();
           break;
       }
       return r;
+    }
+
+    // E on the sale panel: an offer (the first, or a changed ask on a counter) is the can-handling "offer" sound;
+    // reading -> offering, taking his counter and the caller talk-down are plain selects.
+    UiCue SaleSelectCue()
+    {
+      var d = Sale.Deal;
+      if (d == null) return UiCue.None;
+      if (Sale.Panel == SalePanel.Offering) return UiCue.SaleOffer;
+      if (Sale.Panel == SalePanel.Countered && Sale.Ask != d.Counter) return UiCue.SaleOffer;
+      return UiCue.Select;
+    }
+
+    // A/D on the sale panel: a tick per step (pitch from the opening ask), the soft "nope" when the ask is at its floor.
+    void Haggle(ref UiResult r, bool moved, UiCue cue)
+    {
+      if (!moved) { r.Cue = Sale.IsOpen && Sale.Deal != null && (Sale.Panel == SalePanel.Offering || Sale.Panel == SalePanel.Countered) ? UiCue.Deny : UiCue.None; return; }
+      r.Cue = cue; r.CueSteps = Sale.AskStepsFromStart;
     }
 
     /// <summary>Per play frame (the Runtime calls it whether or not the phone is open): an open thread left on

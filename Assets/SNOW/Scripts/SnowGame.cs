@@ -171,11 +171,11 @@ namespace Snow
       {
         case Scene.Title:
           _x.T += dt; _x.Look.Orbit(_x.T);
-          if (SnowInput.Pressed(K.Enter) || SnowInput.Pressed(K.Space)) { ResetRun(); GoTo(Scene.Play); }
+          if (SnowInput.Pressed(K.Enter) || SnowInput.Pressed(K.Space)) { _x.Sfx.Play("uiSelect"); ResetRun(); GoTo(Scene.Play); }
           else if (SnowInput.Pressed(K.C)) OnUi(_x.Ui.Continue());  // newest save (title line: ui.menu.continue)
           break;
         case Scene.Play:
-          if (legacyUi && (SnowInput.Pressed(K.P) || SnowInput.Pressed(K.Escape))) { GoTo(Scene.Pause); break; }
+          if (legacyUi && (SnowInput.Pressed(K.P) || SnowInput.Pressed(K.Escape))) { _x.Sfx.Play("uiSelect"); GoTo(Scene.Pause); break; }
           // the click that captures the cursor is swallowed so it doesn't fire
           if (!_x.Locked && SnowInput.FirePressed()) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; _x.LockClick = true; }
           PlayFrame(dt);
@@ -183,7 +183,7 @@ namespace Snow
           _x.Feel.PoseViewModel(dt);
           break;
         case Scene.Pause:
-          if (legacyUi && (SnowInput.Pressed(K.P) || SnowInput.Pressed(K.Escape))) GoTo(Scene.Play);
+          if (legacyUi && (SnowInput.Pressed(K.P) || SnowInput.Pressed(K.Escape))) { _x.Sfx.Play("uiBack"); GoTo(Scene.Play); }
           break;
       }
       bool play = scene == Scene.Play;
