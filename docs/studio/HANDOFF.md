@@ -58,3 +58,11 @@ Waiting on James:
 - Playtest in Unity: the phone, plus PLAYTEST_M1 checks J1-J4. GTX 1660 profiling happens on the Windows PC.
 
 Next up after that: import Mixamo files and build the animator; re-texture the town; the semi-real first-person pistol (needs a clean licence); measure triangles and LODs for 30+ NPCs.
+
+## Parallel cloud stream (2026-12-15, branch `feat/m1-parallel`, PR into `feat/empire-m1`)
+
+Code-only work alongside the Mac session; no scenes, prefabs, Mixamo, Blender or sound call sites. `tests/run.sh` passes (1775 pass, 5 skipped). Nothing here was compiled in Unity yet: **run `tests/shadow-compile.sh` or open the editor first.**
+- **Build (M1-25):** `Tools/Build/build.cmd win [-snowDev]` / `Tools/Build/build.sh mac`, editor menu SNOW/Build, entry `Snow.EditorTools.SnowBuild.BuildWindows`. Output `Builds/<Windows|Mac>/SNOW-0.1.0-dev/`. `Sim/GameVersion.cs` is the one version source (test keeps it equal to `bundleVersion`). Folder is `Tools/Build`, not `tools/`, because `tools/` and `Tools/` collide on Mac/Windows. Needs the Windows Build Support module.
+- **Benchmark:** F8 in Play mode or a dev build (or `-snowbench`) runs idle / camera sweep / 3-star stress segments and writes `persistentDataPath/bench/bench-*.md`. How to read it and what each number decides: `docs/studio/wave8/PERF_BENCH.md`.
+- **M1-16 F5 fixed:** phone read marks are saved (`readIds`, optional; old saves load). Touches `Autosaver.cs`, `SnowGame.cs` ResetRun (one line).
+- **M2a appointments, first slice:** spec `docs/studio/wave8/M2A_APPOINTMENTS.md`; schedules, rules and order rotation in the Sim behind `tuning.features.m2` (false). M1 behaviour proven unchanged by flag-off golden tests. Next slice: wire outcomes into delivery/miss, save fields, referrals, Bond; rotate over active regulars only.
