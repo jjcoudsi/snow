@@ -40,6 +40,10 @@ namespace Snow.Sim
     NotYet,
     /// <summary>M1: short, wrong product or under-mix; no packs taken, the order stays open.</summary>
     Refused,
+    /// <summary>M2a §3.4: the player declined the order (trust −2 with notice, −6 without); it is closed.</summary>
+    Declined,
+    /// <summary>M2a §3.7: Dex covered the order (no packs, payShare of its value, Bond cost); it is closed.</summary>
+    Covered,
   }
 
   /// <summary>ARCHITECTURE §4 customer contract.</summary>
@@ -74,6 +78,8 @@ namespace Snow.Sim
   {
     /// <summary>OrderClosed events carry one of these in Cue.</summary>
     public const string CueDelivered = "delivered", CueMissed = "missed";
+    /// <summary>M2a §7.1: closed by the Decline / Dex covers phone actions.</summary>
+    public const string CueDeclined = "declined", CueCovered = "covered";
 
     public readonly CustomersState State;
     public readonly OrderRules Rules;
@@ -286,6 +292,13 @@ namespace Snow.Sim
       State.Orders.Remove(o);
       State.Rep += Rules.RepPerDelivery;
       events?.Push(new SimEvent(SimEventKind.OrderClosed, -1, o.CustomerId, cue: CueDelivered, value: o.Id));
+    }
+
+    /// <summary>M2a: closes one order with <paramref name="cue"/> (declined / covered). No rep change.</summary>
+    internal void RemoveOrder(Order o, string cue, EventQueue events)
+    {
+      if (!State.Orders.Remove(o)) return;
+      events?.Push(new SimEvent(SimEventKind.OrderClosed, -1, o.CustomerId, cue: cue, value: o.Id));
     }
 
     /// <summary>Closes every open order of a customer with <paramref name="cue"/> (a regular who left).</summary>

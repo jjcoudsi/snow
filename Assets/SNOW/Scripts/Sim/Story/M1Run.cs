@@ -140,7 +140,7 @@ namespace Snow.Sim.Story
       var dexRules = DexRules.FromDefs(defs);
       Dex = new Dex(game.Dex ?? (game.Dex = Dex.NewState(dexRules)), dexRules, Econ, player);
 
-      Regulars = new Regulars(game.Customers.Regulars, RegularsRules.FromDefs(defs), game.Rng.Street);
+      Regulars = new Regulars(game.Customers.Regulars, RegularsRules.FromDefs(defs), game.Rng.Street) { BondSink = Dex };
       Orders = new OrderBoard(game.Customers, OrderRules.FromDefs(defs), game.Rng.Street, game.World, Regulars) { Econ = Econ };
       Saturation = new Saturation(game.Saturation, Econ);
       Wallet = new Wallet(p.Wallet, Econ);

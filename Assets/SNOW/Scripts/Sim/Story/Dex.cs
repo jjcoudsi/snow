@@ -212,7 +212,7 @@ namespace Snow.Sim.Story
   /// Rules over one <see cref="DexState"/>. Holds no game state. Location (the motel lot) is the Runtime's
   /// job; this checks hours only. Events carry string ids (dex.*, note.dex.*) and whole-dollar values.
   /// </summary>
-  public sealed class Dex
+  public sealed class Dex : IBondSink
   {
     public readonly DexState State;
     public readonly DexRules Rules;
@@ -480,6 +480,12 @@ namespace Snow.Sim.Story
     }
 
     // ---- helpers ----------------------------------------------------------------------------------
+
+    /// <summary>IBondSink (M2a §3.7): Dex's Bond.</summary>
+    public int Bond => State.Bond;
+
+    /// <summary>IBondSink (M2a §3.7): false only in the "no bags until paid" state (late with bag sales stopped).</summary>
+    public bool SellingBags => !(Rules.LateStopsBagSales && State.Late);
 
     /// <summary>Bond += delta, clamped to min..max.</summary>
     public void AddBond(int delta)

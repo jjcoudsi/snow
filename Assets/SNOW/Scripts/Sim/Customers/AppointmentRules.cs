@@ -10,7 +10,8 @@ namespace Snow.Sim
   /// <summary>
   /// M2a §7.3 saved appointments counters (CustomersState.Appointments). Defaults are the "never happened"
   /// values, so a v1 save loads with Started false and the first flag-on Tick starts M2 at that second.
-  /// Cover/Bond/day counters are reserved for the Dex Bond and "Dex covers" slice (unused so far).
+  /// The day counters belong to BondDay (game day, Regulars.RollDay): on a new day the previous day's clean-day
+  /// Bond gain is applied, then Bond loss, deliveries, no-shows and covers reset. CoverDay mirrors BondDay.
   /// </summary>
   [Serializable]
   public sealed class AppointmentsState
@@ -21,6 +22,20 @@ namespace Snow.Sim
     public int CoverDay, CoversToday;
     public int BondDay, BondLossToday;
     public int DeliveriesToday, NoShowsToday;
+  }
+
+  /// <summary>
+  /// M2a §7.1: where Bond writes and reads go (implemented by <see cref="Snow.Sim.Story.Dex"/>). Transient,
+  /// set on <see cref="Regulars.BondSink"/> by the owner; null means no Bond writes and no "Dex covers".
+  /// </summary>
+  public interface IBondSink
+  {
+    /// <summary>Dex's hidden Bond, 0-100.</summary>
+    int Bond { get; }
+    /// <summary>Bond += delta through Dex's own clamp.</summary>
+    void AddBond(int delta);
+    /// <summary>False while Dex is in his "no bags until paid" state (late on the tab); covers need true.</summary>
+    bool SellingBags { get; }
   }
 
   public sealed class AppointmentRules

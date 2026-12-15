@@ -205,6 +205,8 @@ namespace Snow.Sim
     public bool ReferralDone;
     /// <summary>M2a §3.6: game day a Loyal late was last forgiven (0 = never).</summary>
     public int LastForgiveDay;
+    /// <summary>M2a §3.5: unlocked by Dex's fallback introduction (counts as Dex-introduced for Bond, no vouch).</summary>
+    public bool IntroducedByDex;
   }
 
   /// <summary>Rules over <see cref="RegularsState"/>. Holds no game state of its own. Listens to clock skips
@@ -226,6 +228,9 @@ namespace Snow.Sim
     /// <summary>M2a §3.2 transient input: can the player get this product (buy it or holds some)? Null = every
     /// product. Read only when <see cref="Appointments"/> is set.</summary>
     public Func<string, bool> ProductAvailable;
+
+    /// <summary>M2a §3.7 transient input: Dex's Bond (Bond writes and "Dex covers"). Null: neither happens.</summary>
+    public IBondSink BondSink;
 
     /// <summary>M2a appointment rules, or null with tuning.features.m2 off.</summary>
     public AppointmentRules Appointments => Rules.Appointments;
@@ -358,7 +363,7 @@ namespace Snow.Sim
         if (Rules.Appointments != null && Rules.Appointments.StartsBreak(s.NoShowStreak) && s.BreakUntilSec > 0 && now >= s.BreakUntilSec)
           s.NoShowStreak = 0;
       }
-      if (Rules.Appointments != null) TickReferrals(now, board, events);
+      if (Rules.Appointments != null) { RollDay(board, now); TickReferrals(now, board, events); }
       SpawnOrders(clock, board, events);
     }
 
@@ -494,6 +499,7 @@ namespace Snow.Sim
         if (ProductAvailable != null && !ProductAvailable(d.ProductId)) continue;
         if (!Unlock(d.Id, now)) continue;
         s.Trust = t.Clamp(ap.ReferralStartTrust);
+        if (!byReferrer) s.IntroducedByDex = true;
         RegularDef from = byReferrer ? Rules.Def(d.ReferredBy) : null;
         events?.Push(from != null
           ? SimEvent.TextMsg(-1, from.Id, from.TextPrefix + ".refer." + d.Id)
@@ -593,8 +599,24 @@ namespace Snow.Sim
       if (ap == null) { ApplyLoss(d, Rules.Trust.MissedLoss, now, board, events); return; }
       // M2a §3.4 / §4.4: the loss grows with the no-show streak; breakAfterNoShows in a row starts a break.
       RegularState s = GetOrAdd(d.Id);
+      AppointmentsState st = RollDay(board, now);
+      int trustBefore = s.Trust; // §4.6 vouch reads the referred regular's trust before this miss
       s.NoShowStreak++;
+      st.NoShowsToday++;
       ApplyLoss(d, ap.NoShowLoss(s.NoShowStreak), now, board, events);
+      // §3.5 vouch: a real referral (not Dex's fallback) costs the referrer while the referred trust is low.
+      if (d.ReferredBy != null && !s.IntroducedByDex && Rules.Def(d.ReferredBy) is RegularDef from
+          && Get(from.Id) is RegularState r && r.Unlocked && !r.Left)
+      {
+        int v = ap.VouchDelta(trustBefore);
+        if (v != 0) ApplyLoss(from, v, now, board, events);
+      }
+      // §3.7 Bond: Dex-introduced no-shows, capped per game day.
+      if (BondSink != null && (d.DexIntroduced || s.IntroducedByDex))
+      {
+        int b = ap.BondNoShowDelta(st.BondLossToday);
+        if (b != 0) { BondSink.AddBond(b); st.BondLossToday += b; }
+      }
       if (ap.StartsBreak(s.NoShowStreak) && !s.Left)
       {
         s.BreakUntilSec = ap.BreakUntil(now);
@@ -661,7 +683,7 @@ namespace Snow.Sim
       if (forgiven) { s.LastForgiveDay = (int)(now / GameClock.SecondsPerDay) + 1; late = false; }
       int gain = ap != null ? ap.DeliveryTrustGain(late, false, t.OnTimeGainFor(before, lowest - minMix))
         : late ? t.LateGain : t.OnTimeGainFor(before, lowest - minMix);
-      if (ap != null) s.NoShowStreak = 0; // §3.4: any delivery resets the streak
+      if (ap != null) { s.NoShowStreak = 0; RollDay(board, now).DeliveriesToday++; } // §3.4: any delivery resets the streak
       int tierBefore = t.TierIndex(before);
       s.Trust = t.Clamp(before + gain);
       s.IdleSinceSec = now;
@@ -678,6 +700,103 @@ namespace Snow.Sim
       }
       return new DealResult(late ? DealOutcome.DeliveredLate : DealOutcome.Delivered, o.Id, o.CustomerId, pay, o.Packs,
         s.Trust - before, snitch);
+    }
+
+    // ---- M2a §3.4 / §3.7 phone actions and the day roll -------------------------------------------------
+
+    /// <summary>
+    /// M2a §3.7 day roll (game day = now / SecondsPerDay + 1). On the first call of a new day the last recorded
+    /// day's clean-day Bond gain is applied (≥ cleanDayMinDeliveries deliveries and 0 no-shows), then the Bond
+    /// loss, delivery, no-show and cover counters reset. The very first call only records the day.
+    /// </summary>
+    AppointmentsState RollDay(OrderBoard board, long now)
+    {
+      AppointmentsState st = board.State.Appointments;
+      if (st == null) board.State.Appointments = st = new AppointmentsState();
+      int today = (int)(now / GameClock.SecondsPerDay) + 1;
+      if (st.BondDay == today) return st;
+      if (st.BondDay > 0 && st.BondDay < today && BondSink != null)
+      {
+        int gain = Rules.Appointments.CleanDayBond(st.DeliveriesToday, st.NoShowsToday);
+        if (gain != 0) BondSink.AddBond(gain);
+      }
+      if (st.BondDay < today)
+      {
+        st.BondDay = today;
+        st.BondLossToday = st.DeliveriesToday = st.NoShowsToday = 0;
+      }
+      if (st.CoverDay != today) { st.CoverDay = today; st.CoversToday = 0; }
+      return st;
+    }
+
+    /// <summary>
+    /// M2a §3.4 / §4.5 phone action: decline a live order. Notice runs to OpenAt for an evening-before order
+    /// (texted before its window opened, PlacedAt &lt; OpenAt) and to DueAt otherwise; ≥ declineNoticeGameMin
+    /// gives declineLoss (−2), less gives lateDeclineLoss (−6), through ApplyLoss (snitch/leave apply). The
+    /// order closes with cue "declined". No streak change, no idle-clock reset. Invalid with the flag off.
+    /// </summary>
+    public DealResult Decline(int orderId, long now, EventQueue events = null)
+    {
+      AppointmentRules ap = Rules.Appointments;
+      OrderBoard board = Board;
+      if (ap == null || board == null) return new DealResult(DealOutcome.Invalid, orderId, null, 0, 0);
+      Order o = board.Find(orderId);
+      if (!OrderBoard.IsLive(o, now)) return new DealResult(DealOutcome.NoSuchOrder, orderId, o?.CustomerId, 0, 0);
+      RegularDef d = Rules.Def(o.CustomerId);
+      if (d == null) return new DealResult(DealOutcome.Invalid, orderId, o.CustomerId, 0, 0);
+      RegularState s = GetOrAdd(d.Id);
+      int before = s.Trust;
+      int delta = ap.DeclineDelta(o.OpenAt, o.DueAt, o.PlacedAt < o.OpenAt, now);
+      board.RemoveOrder(o, OrderBoard.CueDeclined, events);
+      events?.Push(SimEvent.TextMsg(-1, d.Id, d.TextPrefix + ".declined"));
+      bool snitched = ApplyLoss(d, delta, now, board, events);
+      return new DealResult(DealOutcome.Declined, o.Id, o.CustomerId, 0, 0, s.Trust - before, snitched);
+    }
+
+    /// <summary>True when Dex would cover an order now (§3.7: sink set, enabled, Bond ≥ minBond, under
+    /// perGameDay covers today, Dex selling bags). For the phone's reason text.</summary>
+    public bool CanDexCover(long now)
+    {
+      AppointmentRules ap = Rules.Appointments;
+      if (ap == null || BondSink == null || Board == null) return false;
+      AppointmentsState st = RollDay(Board, now);
+      return ap.CanCover(BondSink.Bond, st.CoversToday, !BondSink.SellingBags);
+    }
+
+    /// <summary>
+    /// M2a §3.7 / §4.8 phone action: Dex covers a live order. No packs are taken; the player earns
+    /// round(payShare × V) (V = packs × pack price at the regular's tier rate, as Deliver computes it);
+    /// trust is unchanged; the streak resets; Bond += bondCost; one more cover today. The order closes with cue
+    /// "covered" and Dex texts "dex.cover.ok". When Dex will not cover, nothing changes, Dex texts
+    /// "dex.cover.no" and the outcome is Invalid.
+    /// </summary>
+    public DealResult DexCover(int orderId, long now, EconomyRules econ, Wallet wallet, EventQueue events = null)
+    {
+      AppointmentRules ap = Rules.Appointments;
+      OrderBoard board = Board;
+      if (ap == null || board == null || econ == null || wallet == null) return new DealResult(DealOutcome.Invalid, orderId, null, 0, 0);
+      Order o = board.Find(orderId);
+      if (!OrderBoard.IsLive(o, now)) return new DealResult(DealOutcome.NoSuchOrder, orderId, o?.CustomerId, 0, 0);
+      RegularDef d = Rules.Def(o.CustomerId);
+      if (d == null) return new DealResult(DealOutcome.Invalid, orderId, o.CustomerId, 0, 0);
+      if (!CanDexCover(now))
+      {
+        events?.Push(SimEvent.TextMsg(-1, "dex", "dex.cover.no"));
+        return new DealResult(DealOutcome.Invalid, orderId, o.CustomerId, 0, 0);
+      }
+      RegularState s = GetOrAdd(d.Id);
+      long value = o.Packs * Prices.PackPrice(econ, o.ProductId, o.MinMix, EconomyRules.FullPpm, Rules.Trust.PriceMulBpOf(s.Trust));
+      long pay = ap.DexCoverPay(value);
+      if (pay > 0 && wallet.Earn(pay) != MoneyResult.Ok) return new DealResult(DealOutcome.Invalid, orderId, o.CustomerId, 0, 0);
+      AppointmentsState st = RollDay(board, now);
+      st.CoversToday++;
+      BondSink.AddBond(ap.DexCoverBondCost);
+      s.NoShowStreak = 0;
+      s.IdleSinceSec = now;
+      s.IdlePenalties = 0;
+      board.RemoveOrder(o, OrderBoard.CueCovered, events);
+      events?.Push(SimEvent.TextMsg(-1, "dex", "dex.cover.ok"));
+      return new DealResult(DealOutcome.Covered, o.Id, o.CustomerId, pay, 0);
     }
 
     /// <summary>Applies a trust loss: tier-down texts, the snitch roll when Tr ends below 20, leaving at 0
