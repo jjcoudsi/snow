@@ -401,5 +401,29 @@ namespace Snow.Sim.Tests.Save
       using (var fs = new FileStream(path, FileMode.Create)) fs.SetLength(SaveData.MaxBytes + 1L);
       Assert.That(SaveStore.Load(path, t => SaveCodec.Load(t)).ReasonKey, Is.EqualTo(SaveReason.TooBig));
     }
+    // ---- M1-16 F5: phone read marks ---------------------------------------------------------------
+
+    [Test]
+    public void ReadIdsRoundTripSortedAndUnique()
+    {
+      var s = SaveCodecTests.BusyState();
+      string text = SaveCodec.Write(SaveCodec.Capture(s, null, null, new List<int> { 9, 3, 9, 5 }), out string err);
+      Assert.That(err, Is.Null);
+      LoadResult r = SaveCodec.Load(text);
+      Assert.That(r.Ok, Is.True, r.Detail);
+      Assert.That(r.Data.ReadIds, Is.EqualTo(new[] { 3, 5, 9 }));
+      string again = SaveCodec.Write(SaveCodec.Capture(r.Data.State, null, null, r.Data.ReadIds), out _);
+      Assert.That(again, Is.EqualTo(text), "deterministic with read marks");
+    }
+
+    [Test]
+    public void SaveWithoutReadIdsLoadsWithNoneRead()
+    {
+      string text = SaveCodec.Write(SaveCodec.Capture(SaveCodecTests.BusyState()), out _);
+      Assert.That(text, Does.Not.Contain("readIds"), "nothing read keeps the old layout");
+      LoadResult r = SaveCodec.Load(text);
+      Assert.That(r.Ok, Is.True, r.Detail);
+      Assert.That(r.Data.ReadIds, Is.Not.Null.And.Empty);
+    }
   }
 }

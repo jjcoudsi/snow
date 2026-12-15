@@ -53,7 +53,7 @@ namespace Snow.Game
     public bool WriteSlot(string slot)
     {
       string root = Application.persistentDataPath, path, err;
-      var attempt = SaveFlow.TryBuild(_x.Sim.State, slot, SaveKind.Manual, Frame(), System.DateTime.UtcNow.ToString("o"));
+      var attempt = SaveFlow.TryBuild(_x.Sim.State, slot, SaveKind.Manual, Frame(), System.DateTime.UtcNow.ToString("o"), readIds: _x.Hud.Reads.ReadIds);  // M1-16 F5
       if (!attempt.Ok) { _x.Hud.NoteId(attempt.ReasonId ?? "ui.save.fail", Palette.Bad); _x.Sfx.Play("uiDeny"); return false; }
       if (!SaveStore.TrySlotPath(root, slot, out path, out err) || !SaveStore.TryWrite(path, attempt.Text, out err))
       {
@@ -128,7 +128,7 @@ namespace Snow.Game
       long? b = SaveStore.TrySlotPath(root, SaveSlots.AutoB, out pb, out err) ? SaveStore.LastWriteTicks(pb) : null;
       string slot = SaveSlots.PickAutosave(a, b), path;
       var f = Frame();
-      var attempt = SaveFlow.TryBuild(_x.Sim.State, slot, SaveKind.Auto, f, System.DateTime.UtcNow.ToString("o"));
+      var attempt = SaveFlow.TryBuild(_x.Sim.State, slot, SaveKind.Auto, f, System.DateTime.UtcNow.ToString("o"), readIds: _x.Hud.Reads.ReadIds);  // M1-16 F5
       if (!attempt.Ok) { Debug.LogWarning("SNOW autosave (" + reason + ") skipped: " + attempt.ReasonId + " " + attempt.Detail); return; }
       if (!SaveStore.TrySlotPath(root, slot, out path, out err) || !SaveStore.TryWrite(path, attempt.Text, out err))
       {

@@ -1,6 +1,8 @@
 // Snow.Sim save: the envelope of one save file (W2-11, ARCHITECTURE §6).
 // Times are sim values only (clock seconds, play seconds); the Sim never reads the wall clock.
 // SavedUtc and Label are optional text the Runtime may supply for the slot list.
+using System.Collections.Generic;
+
 namespace Snow.Sim.Save
 {
   public sealed class SaveData
@@ -8,7 +10,7 @@ namespace Snow.Sim.Save
     /// <summary>Schema of the file layout; bump with a migration step and a fixture.</summary>
     public const int CurrentSchema = 1;
     /// <summary>Build that wrote the save (ProjectSettings bundleVersion).</summary>
-    public const string CurrentGameVersion = "0.1.0-dev";
+    public const string CurrentGameVersion = Snow.Sim.GameVersion.Full;
     /// <summary>Files larger than this are refused before parsing.</summary>
     public const int MaxBytes = 2 * 1024 * 1024;
 
@@ -22,6 +24,11 @@ namespace Snow.Sim.Save
     public string Label;
     /// <summary>The game, including clock and RNG streams.</summary>
     public GameState State;
+    /// <summary>Phone read marks (inbox message ids, sorted, unique; UiRouter.Reads / PhoneReadMarks.ReadIds).
+    /// Optional in the file ("readIds"): a save without it loads with none read (M1-16 F5).</summary>
+    public List<int> ReadIds = new List<int>();
+    /// <summary>Most read ids a save may carry (the inbox keeps 20; anything past this is dropped on load).</summary>
+    public const int MaxReadIds = 256;
   }
 
   /// <summary>Reason ids a failed load returns (string ids, never shown raw).</summary>

@@ -24,8 +24,8 @@ namespace Snow.Game
     public void Init(GameContext x) { _x = x; _x.Talk = new TalkController(); _x.Talk.Init(x); }
 
     /// <summary>New run or load (after HudPresenter.ResetRun): the router closes everything, the sale deal included,
-    /// so a dialling caller from the old run cannot block saves (ui H1). Read marks are not saved, so both paths
-    /// then share HudPresenter's (just cleared) marks.</summary>
+    /// so a dialling caller from the old run cannot block saves (ui H1). Both paths then share HudPresenter's
+    /// marks: cleared on a new game, refilled from SaveData.ReadIds on a load (M1-16 F5).</summary>
     public void ResetRun(bool newGame)
     {
       var o = HudOwner.Current; if (o == null) return;

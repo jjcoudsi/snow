@@ -474,7 +474,6 @@ namespace Snow.Sim.Tests.UI
     }
 
     [Test]
-    [Ignore("M1-16 F5: PhoneReadMarks are not in the save; after a load every kept text shows as unread")]
     public void ReadMarksAreSaved()
     {
       var asm = typeof(GameState).Assembly;
