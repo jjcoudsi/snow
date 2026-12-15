@@ -20,7 +20,7 @@ exit /b 2
 set "METHOD=Snow.EditorTools.SnowBuild.BuildWindows"
 if /i "%TARGET%"=="mac" set "METHOD=Snow.EditorTools.SnowBuild.BuildMac"
 
-set "UNITY=%UNITY_PATH%"
+set "UNITY=%UNITY_PATH:"=%"
 if not defined UNITY if exist "%ProgramFiles%\Unity\Hub\Editor\%VERSION%\Editor\Unity.exe" set "UNITY=%ProgramFiles%\Unity\Hub\Editor\%VERSION%\Editor\Unity.exe"
 if not defined UNITY if exist "%LOCALAPPDATA%\Programs\Unity\Hub\Editor\%VERSION%\Editor\Unity.exe" set "UNITY=%LOCALAPPDATA%\Programs\Unity\Hub\Editor\%VERSION%\Editor\Unity.exe"
 if not defined UNITY (
@@ -32,7 +32,7 @@ if not exist "%UNITY%" (
   exit /b 2
 )
 if exist "%ROOT%\Temp\UnityLockfile" (
-  echo The project looks open in the Unity editor ^(Temp\UnityLockfile exists^). Close the editor and run again.
+  echo The project looks open in the Unity editor ^(Temp\UnityLockfile exists^). Close the editor and run again (if no editor is running, delete that file).
   exit /b 2
 )
 

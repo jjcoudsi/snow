@@ -26,7 +26,7 @@ if [ -z "$UNITY" ] || [ ! -x "$UNITY" ]; then
   exit 2
 fi
 if [ -f "$ROOT/Temp/UnityLockfile" ]; then
-  echo "The project looks open in the Unity editor (Temp/UnityLockfile exists). Close the editor and run again."
+  echo "The project looks open in the Unity editor (Temp/UnityLockfile exists). Close the editor and run again (if no editor is running, delete that file)."
   exit 2
 fi
 

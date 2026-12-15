@@ -80,7 +80,7 @@ namespace Snow.Game.DevTools
 
     void Awake()
     {
-      if (_instance != null && _instance != this) { Destroy(this); return; }
+      if (_instance != null && _instance != this) { Destroy(gameObject); return; }
       _instance = this;
       foreach (string a in Environment.GetCommandLineArgs())
         if (string.Equals(a, CmdFlag, StringComparison.OrdinalIgnoreCase)) _autoPending = true;

@@ -5,6 +5,8 @@
 *.asset text eol=lf merge=unityyamlmerge
 *.mat text eol=lf merge=unityyamlmerge
 *.meta text eol=lf
+*.sh text eol=lf
+*.cmd text eol=crlf
 # Binaries stored directly (no Git LFS: it is not installed on the Mac; models are small)
 *.png binary
 *.jpg binary

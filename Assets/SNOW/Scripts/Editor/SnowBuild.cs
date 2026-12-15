@@ -76,7 +76,6 @@ namespace Snow.EditorTools
         scenes = scenes,
         locationPathName = Path.Combine(outDir, exeName),
         target = target,
-        targetGroup = BuildPipeline.GetBuildTargetGroup(target),
         options = development ? BuildOptions.Development : BuildOptions.None,
       };
 
