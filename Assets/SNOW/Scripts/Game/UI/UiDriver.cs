@@ -110,7 +110,7 @@ namespace Snow.Game
       var res = r.Handle(cmd, _x.Sim.Story.Inbox, jobs, o.Contacts.Count, gate);
 
       if (res.PhoneToggled) _x.Sfx.Play(r.Phone.IsOpen ? "phoneOpen" : "phoneClose");
-      else if (top != UiLayer.Gameplay && cmd != UiCommand.Escape) _x.Sfx.Play("click");
+      else if (res.Phone.Kind != PhoneIntentKind.SetWaypoint) PlayCue(_x.Sfx, res);  // SelectJob plays its own uiSelect
       if (res.Phone.Kind == PhoneIntentKind.SetWaypoint) hud.SelectJob(res.Phone.Index);
 
       switch (res.Menu.Kind)
@@ -129,6 +129,24 @@ namespace Snow.Game
       if (scene == SnowGame.Scene.Pause && !r.Menus.IsOpen) { r.Sync(); return Act.Resume; }
       return Act.None;
     }
+
+    /// <summary>The router's UI sound for a command (M1-19 cuts): menu/phone nav, select, back, deny, pause open/close,
+    /// and the sale panel's offer and haggle ticks (pitch +4% a step from the opening ask, sound-designer spec).</summary>
+    public static void PlayCue(Sfx sfx, in UiResult res)
+    {
+      switch (res.Cue)
+      {
+        case UiCue.Nav: sfx.Play("uiNav"); break;
+        case UiCue.Select: case UiCue.Open: sfx.Play("uiSelect"); break;
+        case UiCue.Back: case UiCue.Close: sfx.Play("uiBack"); break;
+        case UiCue.Deny: sfx.Play("uiDeny"); break;
+        case UiCue.SaleOffer: sfx.Play("saleOffer"); break;
+        case UiCue.HaggleUp: sfx.Play("haggleUp", HagglePitch(res.CueSteps)); break;
+        case UiCue.HaggleDown: sfx.Play("haggleDown", HagglePitch(res.CueSteps)); break;
+      }
+    }
+
+    static float HagglePitch(int steps) => Mathf.Clamp(1f + 0.04f * steps, 0.6f, 1.8f);
 
     /// <summary>Reads a slot; Act.Loaded with <see cref="Loaded"/> set, or None (the note says why).</summary>
     public Act Load(string slot)

@@ -150,5 +150,14 @@ namespace Snow.Sim.Police
 
     public const string CueBad = "bad";
     public const string CueWin = "win";
+    // M1-19 cuts: Sfx ids the bridge plays as-is (no Pos: 2D, the player's own ears)
+    /// <summary>One pat of the pat-down, at 3/16, 1/2 and 3/4 of the search timer (0.3, 0.8, 1.2 s of 1.6).</summary>
+    public const string CueSearchPat = "searchPat";
+    /// <summary>The hide ring appears (stars grey: cops lost sight).</summary>
+    public const string CueHideEnter = "hideEnter";
+    /// <summary>The hide ring passes a quarter; Value = quarters filled (1..4, the 4th drops the star).</summary>
+    public const string CueHideTick = "hideTick";
+    /// <summary>Re-sighted while the ring was up: the hide is broken.</summary>
+    public const string CueHideBroken = "hideBroken";
   }
 }

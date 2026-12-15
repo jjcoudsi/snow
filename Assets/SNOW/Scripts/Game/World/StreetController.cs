@@ -236,8 +236,8 @@ namespace Snow.Game
       if (cmd == UiCommand.None) return;
       var router = HudOwner.Current.Router;
       router.BeginFrame();  // only caller this frame: UiDriver is off while the views are
-      router.Handle(cmd, Sim.Story.Inbox, 0, 0, SaveGate.Check(SaveGateInput.From(Sim.State, true, false, false, true)));
-      _x.Sfx.Play("click");
+      var res = router.Handle(cmd, Sim.Story.Inbox, 0, 0, SaveGate.Check(SaveGateInput.From(Sim.State, true, false, false, true)));
+      UiDriver.PlayCue(_x.Sfx, res);
     }
 
     /// <summary>The player carries a sellable pack (the "make a deal" prompt shows).</summary>

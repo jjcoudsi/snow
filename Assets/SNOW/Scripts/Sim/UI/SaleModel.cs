@@ -35,6 +35,8 @@ namespace Snow.Sim.UI
     public long Ask { get; private set; }
     public int ProductIndex { get; private set; }
     public IReadOnlyList<string> Products => _products;
+    /// <summary>Signed A/D steps between the ask and the opening ask (the haggle tick's pitch; M1-19).</summary>
+    public int AskStepsFromStart => _deal == null || Deal == null ? 0 : (int)((Ask - _deal.SnapAsk(Deal.P0)) / AskStep);
 
     /// <summary>Dollars per A/D step (the deal's tuning; 0 before a deal is open).</summary>
     public long AskStep => _deal == null ? 0 : _deal.Tuning.AskStep > 0 ? _deal.Tuning.AskStep : 1;
@@ -105,21 +107,24 @@ namespace Snow.Sim.UI
       return Deal.Phase;
     }
 
-    /// <summary>A/D: the ask in deal steps. On a counter the ask starts from the counter.</summary>
-    public void StepAsk(int steps)
+    /// <summary>A/D: the ask in deal steps. On a counter the ask starts from the counter. True if the ask moved.</summary>
+    public bool StepAsk(int steps)
     {
-      if (Deal == null || (Panel != SalePanel.Offering && Panel != SalePanel.Countered)) return;
+      if (Deal == null || (Panel != SalePanel.Offering && Panel != SalePanel.Countered)) return false;
       long step = _deal.Tuning.AskStep > 0 ? _deal.Tuning.AskStep : 1;
+      long before = Ask;
       Ask = _deal.SnapAsk(Ask + steps * step);
+      return Ask != before;
     }
 
-    /// <summary>W/S: product, only before the first offer.</summary>
-    public void StepProduct(int delta)
+    /// <summary>W/S: product, only before the first offer. True if the product changed.</summary>
+    public bool StepProduct(int delta)
     {
-      if (Deal == null || Deal.Rounds > 0 || _products.Count < 2 || (Panel != SalePanel.Reading && Panel != SalePanel.Offering)) return;
+      if (Deal == null || Deal.Rounds > 0 || _products.Count < 2 || (Panel != SalePanel.Reading && Panel != SalePanel.Offering)) return false;
       ProductIndex = ((ProductIndex + delta) % _products.Count + _products.Count) % _products.Count;
       Deal.ProductId = _products[ProductIndex];
       if (_p0For != null) { Deal.P0 = _p0For(Deal.ProductId); Ask = _deal.SnapAsk(Deal.P0); }
+      return true;
     }
 
     /// <summary>Q: walk away. A dialling caller keeps dialling.</summary>

@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 517e15afec42842bb90537c05e6da45e
+guid: a8a03f52e06374724a39c67363fda6bc
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -51,12 +51,12 @@ TextureImporter:
   spritePixelsToUnits: 100
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
-  alphaUsage: 0
+  alphaUsage: 1
   alphaIsTransparency: 0
   spriteTessellationMethod: 0
   spriteTessellationDetail: -1
   spriteGeometrySubdivision: -1
-  textureType: 0
+  textureType: 1
   textureShape: 1
   singleChannelComponent: 0
   flipbookRows: 1
@@ -86,7 +86,7 @@ TextureImporter:
     buildTarget: Standalone
     maxTextureSize: 1024
     resizeAlgorithm: 0
-    textureFormat: 26
+    textureFormat: 27
     textureCompression: 2
     compressionQuality: 50
     crunchedCompression: 0

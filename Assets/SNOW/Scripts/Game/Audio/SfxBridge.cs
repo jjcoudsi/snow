@@ -4,7 +4,8 @@
 // index (it never drains, so the HUD still gets every event), then polls police/raid state for the music
 // state, the siren and the ambience. Everything here is reachable from the Sim alone; sounds that need a
 // Game controller (shots, hits, footsteps, menus, shop doors) stay at their call sites
-// (docs/studio/wave3/M1-19-callsites.md, part 2).
+// (docs/studio/wave3/M1-19-callsites.md, part 2). M1-19 cuts: the pat-down (searchPat) and the hide ring
+// (hideEnter, hideTick by quarter, hideBroken) come as Sound cues from Search/Escape; hideLoop follows grey stars.
 // De-dup: each id the bridge plays (or decides is its own) is claimed for the rest of the frame, so a
 // controller that still plays it for the same event is swallowed instead of doubling.
 using UnityEngine;
@@ -28,7 +29,8 @@ namespace Snow.Game
     readonly GameContext _x;
     GameState _state;          // reset when a new game replaces the state
     int _stars;                // stars as last reported by StarsChanged
-    bool _known, _sirenOn, _lostAsked;
+    bool _known, _sirenOn, _lostAsked, _hideLoop;
+    static readonly float[] HideTickPitch = { 1f, 1.06f, 1.12f, 1.19f };  // quarters 1..4 of the hide ring
     float _lostT, _radioT = -100f, _sirenCapT = -100f;
     bool _specific;            // a specific sound already covered this frame's generic "bad"/"win"
     string _genericCue;        // this frame's generic "bad"/"win" Sound cue, if any
@@ -55,6 +57,7 @@ namespace Snow.Game
       }
 
       if (!sim.Ticker.Paused) PlayState(sim, dt);  // menus keep SnowGame's "silent"; pause keeps the last state
+      else HideLoop(false);
     }
 
     void Reset(SimHost sim)
@@ -64,6 +67,7 @@ namespace Snow.Game
       _known = sim.Police.Known >= KnownMin;
       _lostT = 0f; _sirenOn = false;
       S.SetSirenAt(null);
+      _hideLoop = false; S.StopLoop("hideLoop");
       Cap.Clear();
     }
 
@@ -183,6 +187,20 @@ namespace Snow.Game
       if (cue.StartsWith("cop.", System.StringComparison.Ordinal)) { Bark(cue, at, hasPos); return; }
       if (cue.StartsWith(EventDirector.CueStart, System.StringComparison.Ordinal)) { P("pop"); return; }
       if (cue.StartsWith(EventDirector.CueEnd, System.StringComparison.Ordinal)) return;
+      if (cue == PoliceText.CueHideTick)
+      {
+        float pitch = HideTickPitch[Mathf.Clamp(e.Value, 1, HideTickPitch.Length) - 1];
+        if (!S.FiredThisFrame(cue)) S.Play(cue, pitch);
+        S.Claim(cue);
+        return;
+      }
+      if (cue == PoliceText.CueSearchPat || cue == PoliceText.CueHideEnter || cue == PoliceText.CueHideBroken)
+      {
+        // feedback, not a verdict: they leave a same-frame generic "bad"/"win" alone (no _specific)
+        if (!S.FiredThisFrame(cue)) S.Play(cue);
+        S.Claim(cue);
+        return;
+      }
       if (S.Has(cue)) { if (hasPos) PAt(cue, at); else P(cue); }
     }
 
@@ -277,7 +295,16 @@ namespace Snow.Game
       if (susp > 0f) S.SetSuspicion(susp);
 
       Siren(police, stars);
+      HideLoop(stars > 0 && police.Searching);  // the hide ring is up (HudSnapshot.StarsGrey)
       if (_x.Cam != null) S.SetAmbienceAt(_x.Cam.transform.position, sim.HourOfDay);
+    }
+
+    /// <summary>hideLoop while the hide ring shows (it also caps the world bus HF); edge-triggered.</summary>
+    void HideLoop(bool on)
+    {
+      if (on == _hideLoop) return;
+      _hideLoop = on;
+      if (on) S.StartLoop("hideLoop"); else S.StopLoop("hideLoop");
     }
 
     /// <summary>Siren at the nearest hostile cop from 2 stars, yelp at 3+; off below 2 (legacy has one star: no siren).</summary>
