@@ -35,35 +35,35 @@ namespace Snow
     // Full-grid indices: columns i 0..6 (x -46..276), rows j 0..5 (z -120..120). The core is i 1..4, j 3..5 (DEFS).
     static readonly LotDef[] LOTS = {
       // ---- Palm Strip (west column): the strip (two strip malls) and reused core models under new signs ----
-      new LotDef(0, 0, Lot.Model, S, "driftwood", "Bld_motel", new[] { "sign.driftwood.name", "sign.driftwood.tag" }, "#ffdf6b", "#2a6f8f"),
+      new LotDef(0, 0, Lot.Model, S, "driftwood", "Bld_motel_b", new[] { "sign.driftwood.name", "sign.driftwood.tag" }, "#ffdf6b", "#2a6f8f", alt: "Bld_motel"),
       new LotDef(0, 1, Lot.Gas, S, "gas", null, new[] { "sign.gas.name", "sign.gas.tag" }, "#e2574c", "#ffffff"),
-      new LotDef(0, 2, Lot.Model, N, "palmplaza", "Bld_strip_a", new[] { "sign.palmplaza.name", "sign.palmplaza.tag" }, "#3fae8c", "#ffffff", alt: "Bld_shops"),
-      new LotDef(0, 3, Lot.Model, S, "tacos", "Bld_diner", new[] { "sign.tacos.name", "sign.tacos.tag" }, "#2d9c5a", "#ffe9a8"),
+      new LotDef(0, 2, Lot.Model, N, "palmplaza", "Bld_strip_a", new[] { "sign.palmplaza.name", "sign.palmplaza.tag" }, "#3fae8c", "#ffffff", alt: "Bld_shops_v1"),
+      new LotDef(0, 3, Lot.Model, S, "tacos", "Bld_diner_v1", new[] { "sign.tacos.name", "sign.tacos.tag" }, "#2d9c5a", "#ffe9a8"),
       new LotDef(0, 4, Lot.Model, N, "pawn", "Bld_strip_b", new[] { "sign.pawn.name", "sign.pawn.tag" }, "#1b1036", "#ffd34d", alt: "Bld_laundro"),
       new LotDef(0, 5, Lot.Model, S, "bowl", "Bld_arcade", new[] { "sign.bowl.name" }, "#e2574c", "#ffffff"),
       // ---- Old Side (three rows north): houses, Gull Park, a corner store, two apartment blocks, public works ----
       new LotDef(1, 0, Lot.Houses, S), new LotDef(2, 0, Lot.Houses, S),
-      new LotDef(3, 0, Lot.Model, S, "works", "Bld_garage", new[] { "sign.works.name", "sign.works.tag" }, "#555555", "#ffd34d"),
+      new LotDef(3, 0, Lot.Model, S, "works", "Bld_garage_v1", new[] { "sign.works.name", "sign.works.tag" }, "#555555", "#ffd34d"),
       new LotDef(4, 0, Lot.Houses, S),
       new LotDef(1, 1, Lot.Houses, S), new LotDef(TownLayout.GullParkI, TownLayout.GullParkJ, Lot.Park, S),
-      new LotDef(3, 1, Lot.Model, S, "palmcourt", "Bld_apts", new[] { "sign.palmcourt.name" }, "#a8764e", "#ffffff"),
+      new LotDef(3, 1, Lot.Model, S, "palmcourt", "Bld_apts_v1", new[] { "sign.palmcourt.name" }, "#a8764e", "#ffffff"),
       new LotDef(4, 1, Lot.Houses, S),
       new LotDef(1, 2, Lot.Houses, N),
-      new LotDef(2, 2, Lot.Model, N, "kwik", "Bld_strip_b", new[] { "sign.kwik.name", "sign.kwik.tag" }, "#e2574c", "#ffffff", alt: "Bld_shops"),
+      new LotDef(2, 2, Lot.Model, N, "kwik", "Bld_strip_b", new[] { "sign.kwik.name", "sign.kwik.tag" }, "#e2574c", "#ffffff", alt: "Bld_shops_v2"),
       new LotDef(3, 2, Lot.Houses, N),
-      new LotDef(4, 2, Lot.Model, N, "harborview", "Bld_apts2", new[] { "sign.harborview.name" }, "#2f7fe0", "#ffffff"),
+      new LotDef(4, 2, Lot.Model, N, "harborview", "Bld_apts_v2", new[] { "sign.harborview.name" }, "#2f7fe0", "#ffffff", alt: "Bld_apts2"),
       // ---- Gull Point (two columns east): the docks ----
       new LotDef(5, 0, Lot.Warehouse, S, "wh1", null, new[] { "sign.wh.name", "sign.wh.bay1" }, "#2d3e6b", "#ffffff"),
       new LotDef(6, 0, Lot.Yard, S),
       new LotDef(5, 1, Lot.Yard, N),
       new LotDef(6, 1, Lot.Warehouse, S, "wh2", null, new[] { "sign.wh.name", "sign.wh.bay2" }, "#2d3e6b", "#ffffff"),
-      new LotDef(5, 2, Lot.Model, N, "harborauto", "Bld_garage", new[] { "sign.harborauto.name", "sign.harborauto.tag" }, "#2f7fe0", "#ffffff"),
+      new LotDef(5, 2, Lot.Model, N, "harborauto", "Bld_garage_v2", new[] { "sign.harborauto.name", "sign.harborauto.tag" }, "#2f7fe0", "#ffffff"),
       new LotDef(6, 2, Lot.Warehouse, N, "wh3", null, new[] { "sign.wh.name", "sign.wh.bay3" }, "#2d3e6b", "#ffffff"),
       new LotDef(5, 3, Lot.Warehouse, S, "wh4", null, new[] { "sign.wh.name", "sign.wh.bay4" }, "#9c4a3a", "#ffffff"),
       new LotDef(6, 3, Lot.Model, S, "coldstore", "Bld_depot", new[] { "sign.coldstore.name", "sign.coldstore.tag" }, "#2d3e6b", "#eaf7ff"),
       new LotDef(5, 4, Lot.Yard, N),
       new LotDef(6, 4, Lot.Warehouse, N, "wh5", null, new[] { "sign.wh.name", "sign.wh.bay5" }, "#9c4a3a", "#ffffff"),
-      new LotDef(5, 5, Lot.Model, S, "crab", "Bld_diner", new[] { "sign.crab.name", "sign.crab.tag" }, "#e2574c", "#ffffff"),
+      new LotDef(5, 5, Lot.Model, S, "crab", "Bld_diner_v2", new[] { "sign.crab.name", "sign.crab.tag" }, "#e2574c", "#ffffff"),
       new LotDef(6, 5, Lot.Yard, S),
     };
 
@@ -82,7 +82,10 @@ namespace Snow
         var b = GBlockRect(l.i, l.j);
         switch (l.kind)
         {
-          case Lot.Model: buildings[l.id] = MakeBuilding(Reuse(l)); break;
+          case Lot.Model:
+            var bld = MakeBuilding(Reuse(l)); buildings[l.id] = bld;
+            if (bld.def.model == "Bld_motel_b") MotelBColliders(bld);
+            break;
           case Lot.Houses:
             if (TownLayout.HouseLotFace(l.i, l.j) != l.face) Debug.LogWarning("[Town] house lot " + l.i + "," + l.j + " is not in TownLayout's hiding table"); // loc-ok: log text
             Houses(l, b); break;
@@ -110,18 +113,65 @@ namespace Snow
     static readonly string[] STRIP_LOOK = { "Bld_strip_a", "#e6dcc6", "#2f8f83", "6", "Bld_strip_b", "#ecd6c0", "#8a5a44", "7" };
 
     /// <summary>A model on a district block: a core model's def height and colours (collider, primitive fallback), or a
-    /// strip mall's, a new id and sign, the lot's facing. A variant missing from Resources/Art falls back to l.alt.</summary>
+    /// strip mall's, a new id and sign, the lot's facing. A variant missing from Resources/Art falls back to l.alt, then
+    /// (facade variants Bld_diner_v1 ...) to its core model; core models keep the M1 lots' look untouched.</summary>
     static BuildingDef Reuse(LotDef l)
     {
-      string model = l.alt != null && !SnowArt.Has(l.model) ? l.alt : l.model;
+      string model = l.model;
+      if (!SnowArt.Has(model) && l.alt != null) model = l.alt;
+      if (!SnowArt.Has(model) && FacadeBase(model) != null) model = FacadeBase(model);
       string wall = "#e9e4d8", trim = "#8a8279"; float h = 7;
-      string coreId = model.Substring(4);  // "Bld_motel" -> "motel"
+      string coreId = CoreId(model);
       foreach (var d in DEFS) if (d.id == coreId) { wall = d.wall; trim = d.trim; h = d.h; }
       for (int k = 0; k + 3 < STRIP_LOOK.Length; k += 4)
         if (STRIP_LOOK[k] == model) { wall = STRIP_LOOK[k + 1]; trim = STRIP_LOOK[k + 2]; h = float.Parse(STRIP_LOOK[k + 3], System.Globalization.CultureInfo.InvariantCulture); }
       var def = new BuildingDef(l.id, l.i, l.j, l.sign, wall, trim, h, l.signBg, l.signFg);
       def.model = model; def.face = l.face; def.full = true;
       return def;
+    }
+
+    /// <summary>"Bld_diner_v1" -> "Bld_diner" (buildings.py FACADE variants), else null.</summary>
+    static string FacadeBase(string model)
+    {
+      int k = model.LastIndexOf("_v", System.StringComparison.Ordinal);
+      if (k <= 4 || k + 2 >= model.Length) return null;
+      for (int i = k + 2; i < model.Length; i++) if (!char.IsDigit(model[i])) return null;
+      return model.Substring(0, k);
+    }
+
+    /// <summary>The Town DEFS id a model's height and colours come from: "Bld_motel" / "Bld_motel_b" / "Bld_diner_v2" ->
+    /// "motel" / "motel" / "diner" (a suffix after the core id is a variant of it).</summary>
+    static string CoreId(string model)
+    {
+      string id = (FacadeBase(model) ?? model).Substring(4);
+      foreach (var d in DEFS) if (d.id == id) return id;
+      int u = id.IndexOf('_');
+      return u > 0 ? id.Substring(0, u) : id;
+    }
+
+    // Bld_motel_b (buildings.py build_motel_b, Blender x / y -> local -x / -z): the L of the back wing (local z -9.3..-1.3)
+    // and the side wing (local x 5.8..13.8, z -1.3..9.3) leaves the forecourt and its galleries open; the two exterior
+    // stairs (MB_STAIR1 / MB_STAIR2) and the vacancy pylon (MB_PYLON) are solid. Heights: walls and roof to 7.
+    static readonly float[] MOTEL_B_BOXES = {
+      // centre x, centre z, size x, size z, height
+      0f, -5.3f, 27.6f, 8.0f, 7f,
+      9.8f, 4.0f, 8.0f, 10.6f, 7f,
+      -10.7f, 1.1f, 5.4f, 1.1f, 3.3f,
+      3.4f, 3.2f, 1.1f, 5.4f, 3.3f,
+      -12.6f, 8.6f, 0.6f, 0.6f, 7f,
+    };
+
+    /// <summary>Replaces MakeBuilding's full-footprint box with Bld_motel_b's L, stairs and pylon, so the forecourt
+    /// (parking and the ground-floor galleries) is walkable.</summary>
+    void MotelBColliders(Building b)
+    {
+      BoxCollider full = null;
+      foreach (Transform c in b.root) if (c.name == "collider") { full = c.GetComponent<BoxCollider>(); if (full != null) break; }
+      if (full == null) return;   // primitive fallback: keep its box
+      var F = MOTEL_B_BOXES;
+      full.center = new Vector3(F[0], F[4] / 2, F[1]); full.size = new Vector3(F[2], F[4], F[3]);
+      for (int k = 5; k + 4 < F.Length; k += 5)
+        Collider(b.root, new Vector3(F[k], F[k + 4] / 2, F[k + 1]), new Vector3(F[k + 2], F[k + 4], F[k + 3]));
     }
 
     /// <summary>Swaps the SNX_&lt;role&gt; slot of a spawned variant (SnowArt.Spawn painted it flat in hex) for the town

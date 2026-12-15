@@ -1,6 +1,6 @@
 # Mixamo characters: look and cost (wave 7)
 
-**Author:** technical-artist · **Date:** 2026-12-15 · **Status:** code compiled (shadow compile and tests pass). It has not been reimported in the editor or profiled yet.
+**Author:** technical-artist · **Date:** 2026-12-15 · **Status:** code compiled (shadow compile and tests pass). It has not been reimported in the editor or profiled yet. **Update (same day):** LOD0 decimated in Blender to the tri caps; see §2a and §7.
 **Inputs:** `wave4/ART_BIBLE_C.md` §3.1-3.3 and §5, `wave5/npc-budget.md`, the 17 bodies in `Assets/SNOW/ThirdParty/Mixamo/Characters/`.
 
 ## 1. What the importer produced (before this change)
@@ -42,6 +42,48 @@ FBX vertex counts are control points. Unity splits vertices at UV seams, so the 
 - **Bones:** 50-67, inside the ≤ 65 estimate except Remy (67) and SwatGuy (65).
 - **Skinned vertices:** ~20-34k per body. Thirty NPCs is **~0.9 M skinned vertices**, about 5x the budget's 170k estimate. This is the biggest risk (§5).
 
+## 2a. LOD0 after Blender decimation (`Tools/Blender/decimate_mixamo.py`)
+
+The 15 used bodies were decimated and replaced in place (same file name, so the `.meta` and GUID stay the same). Targets: **29k** for bodies that `characters.json` "sources" uses for a cop, a cast member or the player, and **24k** for crowd-only bodies. Both leave about 1k of headroom under the 30k / 25k caps. Two bodies are skipped and left as original: YBot (reference skeleton, never spawned) and SwatGuy (unused; see below). The counts below are re-parsed from the written FBX files.
+
+| Body | Target | Before | After | Hair before → after | FBX verts after |
+|---|---|---|---|---|---|
+| Adam | 29k | 41,532 | 28,999 | single mesh | 14,626 |
+| Alex | 29k | 50,266 | 28,995 | 10,860 → 3,783 | 18,808 |
+| Brian | 29k | 42,818 | 28,994 | bald | 14,841 |
+| Bryce | 29k | 50,187 | 28,992 | 10,640 → 3,691 | 17,014 |
+| Elizabeth | 29k | 48,229 | 28,997 | 10,296 → 3,721 | 21,477 |
+| Jody | 29k | 52,126 | 28,993 | 9,838 → 3,243 | 16,276 |
+| Joe | 29k | 54,938 | 28,991 | 9,774 → 2,951 | 17,000 |
+| Josh | 24k | 52,551 | 23,990 | 9,992 → 2,642 | 14,877 |
+| Kate | 29k | 59,192 | 28,993 | 12,444 → 3,656 | 16,960 |
+| Leonard | 29k | 56,258 | 28,990 | 9,776 → 3,091 (beard 4,352 → 1,376) | 18,128 |
+| Louise | 24k | 52,838 | 23,993 | 10,054 → 2,624 | 13,778 |
+| Megan | 24k | 54,961 | 23,992 | 10,405 → 2,688 | 14,218 |
+| Remy | 24k | 35,196 | 23,992 | 4,666 → 1,824 | 13,329 |
+| Roth | 24k | 49,796 | 23,993 | 10,756 → 3,102 | 14,367 |
+| Shannon | 24k | 48,146 | 23,993 | 9,528 → 2,756 | 14,662 |
+| SwatGuy | skipped (unused) | 46,301 | 46,301 | single mesh | 24,850 |
+| YBot | skipped | 55,320 | 55,320 | n/a | 27,850 |
+
+**How it decimates:** Collapse decimation per mesh, triangulated, with X symmetry (Mixamo meshes are mirrored in mesh space). Hair and beard cards get 0.55x the body's ratio. Eyelashes, eyes, teeth and any mesh of 1,500 tris or fewer are kept as they are. Vertices weighted to the Head, Neck and Hand/finger bones are protected through the modifier's vertex group (strength 4), so the face and fingers keep more detail than the clothes. Vertex groups (skin weights) are interpolated by the modifier. The armature is not touched. Custom split normals do not survive a collapse, so they are cleared and every face is shaded smooth.
+
+**What the export keeps** (checked by re-parsing every written file against its original):
+- **The node hierarchy is identical to the original:** the same node names, including the per-body `mixamorig7:`-style prefixes. The same parents, with `mixamorig:Hips` and the meshes directly under the scene root. Every node's world position and rotation matches within 0.01 cm. The `.meta` stores this hierarchy in its HumanDescription, which the Humanoid avatar is built from.
+- cm units (`UnitScaleFactor` 1), Y-up, the same front axis, mesh names, material names, and the `map1` UV set.
+- Differences:
+  - **The `Armature` root node is stripped.** Blender always writes its armature object as an extra identity `Armature` node above `mixamorig:Hips`. The first install shipped with that node, and Unity failed avatar creation on every body ("Transform 'Armature' not found in HumanDescription"). The originals were restored at once.
+    - The script now removes that node in a binary post-pass (`strip_armature_root`). It removes the node and its attribute, reparents its children to the root, and fixes the bind poses and definition counts. The FBX reader/writer is verified lossless: an untouched file round-trips byte for byte.
+    - The node is only removed after checking it is an identity transform.
+    - `--install` compares every written file's node names and parents against the original and refuses any file that differs.
+  - **Textures are no longer embedded**, which is why the files are about 1.5 MB instead of 13-115 MB. Every body already has `<Name>/Textures/`, and `MixamoLookImport` reads from there.
+  - **SwatGuy is skipped.** Its original node transforms sit 1.4 cm off its bind pose. The export writes the bind pose, so its HumanDescription would not match. It is unused, so it is left as the original.
+- The skin clusters list every bone per mesh, some with no weights. Unity ignores the empty clusters.
+
+**Look check** (Blender Workbench with albedo; the "after" row re-imports the written file): Kate (cop/civ), Megan (crowd), Brian (cop/cast, bald), Leonard (beard), Adam (single mesh), Remy (old-style per-part), and Shannon all read the same at face, three-quarter and hand distance. Hair cards are slightly chunkier at the hairline. Leonard's moustache edge is a little ragged. Neither shows at gameplay distance. The renders are in the session scratch folder and are not kept in the repo (Mixamo licence).
+
+**Effect on the budget (npc-budget §1):** every body is now inside its LOD0 cap. Skinned vertices per body drop from ~20-34k to ~13-21k FBX verts, a 30-50% cut. Mesh LOD could not give this saving, because it never reduces the skinned vertex count (§3). At 30 NPCs it saves roughly 0.4 M skinned vertices. Unity Mesh LOD still builds its levels from the new LOD0: about 14.5k / 7k / 3.6k for a 29k body.
+
 ## 3. What changed
 
 | File | Change |
@@ -61,12 +103,12 @@ FBX vertex counts are control points. Unity splits vertices at UV seams, so the 
 
 - **Textures per body** (BC7/BC5 with mips): cast body ~11 MB (2048 albedo + normal) + hair ~3 MB; crowd body ~3 MB + hair ~3 MB. That is roughly **140-170 MB for all 15 used bodies**, down from roughly 0.4-0.5 GB before. It is well inside the 1.5 GB texture budget.
 - **Mesh LOD:** about half the tris per level, so LOD1 ≈ 25k, LOD2 ≈ 12k, LOD3 ≈ 6k, LOD4 ≈ 3k for a 50k body. The budget's LOD1 (8-10k) and LOD2 (2.5-3k) caps land at Mesh LOD levels 2-3 and 4.
-- **30-NPC frame** (6 near, 12 mid, 12 far): about 0.5 M tris main pass + 0.4 M shadow ≈ **0.9 M**, inside the 2 M cap but above the budget's 0.53 M because LOD0 is 2x over. Draw calls: about **350-450**, inside 1,500.
+- **30-NPC frame** (6 near, 12 mid, 12 far; written before the §2a decimation, which lowers it about 40%): about 0.5 M tris main pass + 0.4 M shadow ≈ **0.9 M**, inside the 2 M cap but above the budget's 0.53 M because LOD0 is 2x over. Draw calls: about **350-450**, inside 1,500.
 
 ## 5. Risks, in order
 
 1. **Skinning cost (high).** About 0.9 M skinned vertices at 4 weights for 30 NPCs, and Mesh LOD does not reduce it. **GPU skinning is still off** (`ProjectSettings.asset`: `gpuSkinning: 0`, `meshDeformation: 0` = CPU). Proposal: Player Settings → GPU Skinning = **GPU (Batched)**. The engine-programmer owns this setting and the technical-director approves it (npc-budget §8). I didn't change it. Measure M2/M3 first. If CPU skinning stays, expect several ms of worker time at 30 NPCs.
-2. **LOD0 over cap (medium).** 35-59k against 25-30k. Options:
+2. **LOD0 over cap: fixed (§2a).** It was 35-59k against 25-30k; it is now 24k / 29k. The original options were:
    - Blender decimation of LOD0 (npc-budget §6; also takes the skin weights down to 2 bones at LOD1+ in data).
    - Raise Mesh LOD selection bias for crowd renderers so they drop to LOD1 sooner. This is one line in `RiggedCharacters.Setup`: `r.meshLodSelectionBias`.
    - Swap the hair: the ~10k-tri hair is the single biggest piece.
@@ -84,3 +126,15 @@ FBX vertex counts are control points. Unity splits vertices at UV seams, so the 
 - M1-M8 from npc-budget §7 on the Windows PC (Profiler, Development Build, 1080p).
 - `SNOW_CharacterTint` Shader Graph: luminance remap plus a packed mask map (metallic / AO / smoothness), so skin and fabric get separate smoothness.
 - Engineering decision on GPU skinning (§5.1) and the Ultra LOD bias (npc-budget conflict 1).
+
+## 7. Rerun or restore the decimation
+
+- **The originals** are at `/Users/jamescoudsi/Dev/snow-mixamo-originals/<Name>.fbx`. This folder is outside the repo and untracked. Never move these files into a tracked path.
+- **Rerun** (for example after changing targets or `HAIR_FACTOR`): `blender -b --python Tools/Blender/decimate_mixamo.py -- --install`. It always starts from the backup when there is one, so it never decimates twice. Options:
+  - `--only Kate,Megan` limits it to those bodies.
+  - `--crowd 24000 --cast 29000` sets the targets.
+  - `--out DIR` writes to DIR only and leaves Assets alone.
+  - `--render DIR` writes before/after previews.
+- **Restore:** `blender -b --python Tools/Blender/decimate_mixamo.py -- --restore [--only ...]` copies the backups back in place, through a temp file. Then run the Unity menu below.
+- **Unity, after a rerun or restore:** SNOW > Art > Reimport Mixamo Characters. It reimports the textures, then the FBX files (materials and Mesh LOD), then rebuilds the animator and the prefabs. The editor also picks up the replaced FBX files on focus, but the menu is what rebuilds the prefabs.
+- **New body:** drop it in `Characters/<Name>/<Name>.fbx`, let Unity extract its Textures, then rerun with `--only <Name> --install`. Its target comes from `characters.json` "sources".

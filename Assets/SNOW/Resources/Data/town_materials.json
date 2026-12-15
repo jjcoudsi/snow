@@ -1235,6 +1235,349 @@
           "tint": ""
         }
       ]
+    },
+    {
+      "model": "Bld_motel_b",
+      "gate": "M_Stucco_Paint",
+      "_note": "wave 6 Driftwood Inn (buildings.py build_motel_b): L motel, galleries and stairs in teal painted steel, clay-tile mansard (Roof part)",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "roof",
+          "part": "Roof",
+          "v1": "",
+          "surface": "M_Roof_ClayTile",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "f1e3c8",
+          "surface": "M_Stucco_Paint",
+          "tint": "#e8dcc2"
+        },
+        {
+          "slot": "steel",
+          "part": "",
+          "v1": "2a6f8f",
+          "surface": "M_Metal_Painted",
+          "tint": "#2a6a88"
+        },
+        {
+          "slot": "concrete",
+          "part": "",
+          "v1": "b5b0a6",
+          "surface": "M_Sidewalk_Concrete",
+          "tint": ""
+        },
+        {
+          "slot": "tile",
+          "part": "",
+          "v1": "a65a3e",
+          "surface": "M_Roof_ClayTile",
+          "tint": ""
+        }
+      ]
+    },
+    {
+      "model": "Bld_shops_v1",
+      "gate": "M_Stucco_Paint",
+      "_note": "facade variant of Bld_shops (buildings.py FACADE): Palm Plaza fallback",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "f2e2c4",
+          "surface": "M_Stucco_Paint",
+          "tint": "#e6d8bc"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "caba9c",
+          "surface": "M_Brick_Beige",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "3f7fa8",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#3f7398"
+        }
+      ]
+    },
+    {
+      "model": "Bld_shops_v2",
+      "gate": "M_Stucco_Paint",
+      "_note": "facade variant of Bld_shops (buildings.py FACADE): Kwik Stop fallback",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "e9d3c3",
+          "surface": "M_Stucco_Paint",
+          "tint": "#dcc6b6"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "c1ab9b",
+          "surface": "M_Brick_Red",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "b5554a",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#a04c42"
+        }
+      ]
+    },
+    {
+      "model": "Bld_diner_v1",
+      "gate": "M_Stucco_Paint",
+      "_note": "facade variant of Bld_diner (buildings.py FACADE): Taco Loco; the lettuce on the roof taco keeps its flat sign green",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "f6c9a0",
+          "surface": "M_Stucco_Paint",
+          "tint": "#e8bf98"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "cea178",
+          "surface": "M_Brick_Red",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "d9962b",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#b98030"
+        }
+      ]
+    },
+    {
+      "model": "Bld_diner_v2",
+      "gate": "M_Stucco_Paint",
+      "_note": "facade variant of Bld_diner (buildings.py FACADE): Crab Shack, painted siding",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "dfe8ea",
+          "surface": "M_WoodSiding_Paint",
+          "tint": "#d6e0e2"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "b7c0c2",
+          "surface": "M_Curb",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "c8463b",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#a8443a"
+        }
+      ]
+    },
+    {
+      "model": "Bld_garage_v1",
+      "gate": "M_Stucco_Weathered",
+      "_note": "facade variant of Bld_garage (buildings.py FACADE): Public Works",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "rolldoor",
+          "part": "RollDoor",
+          "v1": "",
+          "surface": "M_Metal_Corrugated",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "b9c4b0",
+          "surface": "M_Stucco_Weathered",
+          "tint": "#b0baa8"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "919c88",
+          "surface": "M_Curb",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "4f6d8f",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#4a6584"
+        }
+      ]
+    },
+    {
+      "model": "Bld_garage_v2",
+      "gate": "M_Brick_Red",
+      "_note": "facade variant of Bld_garage (buildings.py FACADE): Harbor Auto",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "rolldoor",
+          "part": "RollDoor",
+          "v1": "",
+          "surface": "M_Metal_Corrugated",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "c98f6e",
+          "surface": "M_Brick_Red",
+          "tint": ""
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "a16746",
+          "surface": "M_Curb",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "2f6fb5",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#2f64a0"
+        }
+      ]
+    },
+    {
+      "model": "Bld_apts_v1",
+      "gate": "M_Stucco_Paint",
+      "_note": "facade variant of Bld_apts (buildings.py FACADE): Palm Court",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "f3e1b8",
+          "surface": "M_Stucco_Paint",
+          "tint": "#e6d4ae"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "cbb990",
+          "surface": "M_Brick_Beige",
+          "tint": ""
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "a8764e",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#946a48"
+        }
+      ]
+    },
+    {
+      "model": "Bld_apts_v2",
+      "gate": "M_Stucco_Paint",
+      "_note": "facade variant of Bld_apts (buildings.py FACADE): Harbor View",
+      "slots": [
+        {
+          "slot": "sign",
+          "part": "SignBoard",
+          "v1": "",
+          "surface": "M_Metal_Painted",
+          "tint": ""
+        },
+        {
+          "slot": "wall",
+          "part": "",
+          "v1": "cfdfe9",
+          "surface": "M_Stucco_Paint",
+          "tint": "#c4d4de"
+        },
+        {
+          "slot": "plinth",
+          "part": "",
+          "v1": "a7b7c1",
+          "surface": "M_Stucco_Weathered",
+          "tint": "#a4b2bc"
+        },
+        {
+          "slot": "trim",
+          "part": "",
+          "v1": "2f5f8f",
+          "surface": "M_Trim_PaintedWood",
+          "tint": "#2f5a84"
+        }
+      ]
     }
   ]
 }

@@ -3,9 +3,11 @@
 # Each FBX: root empty Bld_<id> > Body (+Body_LOD1), SignBoard (+SignBoard_LOD1, game writes text on it), Door empty.
 # Church also has Roof (+Roof_LOD1: rim slab, deck, spire); garage/depot have RollDoor (+RollDoor_LOD1: slab + slats),
 # so Resources/Data/town_materials.json can map them by part name (TownMaterials.For: renderer name prefix).
-# Wave 6 district variants (Bld_house_a/b/c, Bld_warehouse, Bld_container, Bld_gas, Bld_strip_a/b): VARIANTS below.
+# Wave 6 district variants (Bld_house_a/b/c, Bld_warehouse, Bld_container, Bld_gas, Bld_strip_a/b, Bld_motel_b) and the
+# facade variants of the core models (Bld_shops/diner/garage/apts _v1/_v2, FACADE: build(d, var=...)): VARIANTS below.
 # Run: python3 buildings.py   or   blender -b --python buildings.py   (SNOW_RENDER=1 also renders previews to
-# previews/bld_*.png and previews/dist_*.png; SNOW_ONLY=Bld_gas,... rebuilds only those models)
+# previews/bld_*.png and previews/dist_*.png (dist_motel_b_*, dist_facade_<core>_*: core | v1 | v2);
+# SNOW_ONLY=Bld_gas,... rebuilds only those models)
 import sys, os, math, random, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from snowkit import *
@@ -36,18 +38,28 @@ def shade(hexc, amt):
     return "#" + "".join("%02x" % max(0, min(255, int(h[i:i + 2], 16) + amt)) for i in (0, 2, 4))
 
 
-def build(d, off=(0, 0)):
+def build(d, off=(0, 0), var=None):
+    """A core building (DEFS row d). var (FACADE row, see below) makes a facade variant of it: palette, sign, awnings,
+    roof props, window columns and the building's own feature change; var None builds the M1 core model unchanged."""
     bid, wall, trim, h, sbg = d
-    rng = random.Random(bid)
+    V = var or {}
+    wall, trim, sbg = V.get("wall", wall), V.get("trim", trim), V.get("sbg", sbg)
+    rng = random.Random(bid + V.get("id", ""))
     M = {"wall": mat(wall, smooth=0.3), "plinth": mat(shade(wall, -40), smooth=0.3), "trim": mat(trim, smooth=0.3),
          "glass": mat("#9fd4ff", smooth=0.9), "wood": mat("#6b4a33", smooth=0.3), "white": mat("#ffffff", smooth=0.4),
          "grey": mat("#c9ccd6", metal=0.4, smooth=0.45)}
+    if V: M["sign"] = mat(sbg, smooth=0.3)   # variant props in the sign colour (same material as the SignBoard)
     P = []
     PARTS = {"Roof": [], "RollDoor": []}   # pieces that ship as their own child (material mapping by part name)
 
     def bx(size, loc, m, bevel=None, segs=3, rot=(0, 0, 0), taper=None, into=None):
         if bevel is None: bevel = max(0.05, min(0.6, min(size) * 0.3))
         o = box("p", size, loc, M[m], bevel=bevel, segs=segs, rot=rot, taper=taper); (PARTS[into] if into else P).append(o); return o
+
+    def hb(size, loc, m, rot=(0, 0, 0)):   # hard 12-tri box, flat shaded (thin rails, balusters, slats)
+        o = box("p", size, loc, M[m], bevel=0, rot=rot)
+        for pl in o.data.polygons: pl.use_smooth = False
+        P.append(o); return o
 
     def cy(r, hh, loc, m, axis="Z", r2=None, verts=24, bevel=0.05, into=None):
         o = cyl("p", r, hh, loc, M[m], axis=axis, verts=verts, bevel=bevel, r2=r2); (PARTS[into] if into else P).append(o); return o
@@ -73,21 +85,26 @@ def build(d, off=(0, 0)):
     roof = "Roof" if bid == "church" else None    # church: clay-tile roof (bible 9.4) needs its own renderer
     bx((W * TX + 0.6, D * TY + 0.6, 0.6), (0, 0, h + 0.15), "trim", bevel=0.28, rot=(0, 0, 0.35), into=roof)
     bx((W * TX - 1, D * TY - 1, 0.3), (0, 0, h + 0.4), "plinth", bevel=0.14, into=roof)
-    # roof clutter: AC box + fan, vent stack, water tower (h >= 9) or dome
-    bx((2.6, 2.0, 1.4), (-W / 4, 1.5, h + 1.15), "grey", bevel=0.35, rot=(0, 0, 4))
-    cy(0.6, 0.3, (-W / 4, 1.5, h + 1.9), "plinth", bevel=0.1)
-    bx((1.8, 1.4, 1.0), (-W / 4 + 3.4, 4.5, h + 0.95), "grey", bevel=0.3, rot=(0, 0, -7))
-    cy(0.3, 1.6, (W / 2 - 3.5, 5.5, h + 1.2), "grey")
-    cy(0.45, 0.35, (W / 2 - 3.5, 5.5, h + 2.0), "trim", bevel=0.12)
-    if h >= 9 and bid != "church":
-        tx, ty = W / 4, 3.0
+    def water_tank(tx, ty):
         for a in (-1, 1):
             for c in (-1, 1): cy(0.14, 2.4, (tx + a * 0.85, ty + c * 0.85, h + 1.6), "wood", verts=12)
         cy(1.35, 2.0, (tx, ty, h + 3.6), "wood", bevel=0.3)
         cy(1.4, 0.25, (tx, ty, h + 3.1), "white", bevel=0.1)
         cy(1.55, 1.0, (tx, ty, h + 5.0), "trim", r2=0.25, bevel=0.15)
-    elif bid not in ("diner", "arcade", "depot", "laundro"):
-        sp(0.9, (W / 4, 2.0, h + 0.7), "white", scale=(1.8, 1.8, 1.1))
+
+    if "roof" in V:   # facade variant: its own roof props (FACADE "roof" list, roof_props below)
+        roof_props(V["roof"], h, bx, cy, sp, water_tank)
+    else:
+        # roof clutter: AC box + fan, vent stack, water tower (h >= 9) or dome
+        bx((2.6, 2.0, 1.4), (-W / 4, 1.5, h + 1.15), "grey", bevel=0.35, rot=(0, 0, 4))
+        cy(0.6, 0.3, (-W / 4, 1.5, h + 1.9), "plinth", bevel=0.1)
+        bx((1.8, 1.4, 1.0), (-W / 4 + 3.4, 4.5, h + 0.95), "grey", bevel=0.3, rot=(0, 0, -7))
+        cy(0.3, 1.6, (W / 2 - 3.5, 5.5, h + 1.2), "grey")
+        cy(0.45, 0.35, (W / 2 - 3.5, 5.5, h + 2.0), "trim", bevel=0.12)
+        if h >= 9 and bid != "church":
+            water_tank(W / 4, 3.0)
+        elif bid not in ("diner", "arcade", "depot", "laundro"):
+            sp(0.9, (W / 4, 2.0, h + 0.7), "white", scale=(1.8, 1.8, 1.1))
     # downpipe on the right front corner (leans with the wall), brackets, elbow
     lean = math.atan((D / 2) * (1 - TY) / h)
     pz = (h + 0.9) / 2
@@ -98,23 +115,50 @@ def build(d, off=(0, 0)):
     bx((0.6, 0.45, 0.25), (W / 2 - 1.1, fy(0.4) - 0.35, 0.95), "grey", bevel=0.1)
 
     # ---- facade parts ----
-    def window(face, c, cz, gw=2.0, gh=1.6, simple=False, awning=False, arch=False):
+    AWN = V.get("awn", "stripe")   # variant awnings: stripe (core), box (canvas + valance), metal (flat canopy), none
+
+    def window(face, c, cz, gw=2.0, gh=1.6, simple=False, awning=False, arch=False, shutter=False):
         gw += rng.uniform(-0.08, 0.08); cz += rng.uniform(-0.05, 0.05); fb = 0.28
         bx(sz(face, gw + 0.1, 0.24, gh + 0.1), place(face, c, 0, 0.0, cz), "glass", bevel=0.04, segs=1)
         bx(sz(face, gw + 2 * fb + 0.5, 0.6, 0.26), place(face, c, 0, 0.14, cz - gh / 2 - 0.13), "trim", bevel=0.1, segs=2)
         if simple: return
         for s in (-1, 1):
             bx(sz(face, fb, 0.42, gh + 0.2), place(face, c, s * (gw / 2 + fb / 2), 0.06, cz), "white", bevel=0.1, segs=2)
+            if shutter:   # shutter folded back beside the jamb, two rails
+                hb(sz(face, 0.75, 0.14, gh + 0.1), place(face, c, s * (gw / 2 + fb + 0.42), 0.06, cz), "wood")
+                for k in (-1, 1):
+                    hb(sz(face, 0.6, 0.06, 0.08), place(face, c, s * (gw / 2 + fb + 0.42), 0.15, cz + k * gh / 4), "wood")
         if arch:
             o = cy(gw / 2 + fb, 0.44, place(face, c, 0, 0.06, cz + gh / 2), "trim", axis="X" if face in "FB" else "Y", bevel=0.1)
         else:
             bx(sz(face, gw + 2 * fb + 0.3, 0.5, 0.3), place(face, c, 0, 0.1, cz + gh / 2 + 0.12), "trim", bevel=0.12, segs=2)
         if gw >= 2.5: bx(sz(face, 0.16, 0.3, gh), place(face, c, 0, 0.03, cz), "white", bevel=0.06, segs=2)
-        if awning:
+        if awning and AWN in ("stripe", "box"):
             rot = {"F": (14, 0, 0), "B": (-14, 0, 0), "R": (0, 14, 0), "L": (0, -14, 0)}[face]
             bx(sz(face, gw + 0.9, 1.2, 0.16), place(face, c, 0, 0.5, cz + gh / 2 + 0.55), "trim", bevel=0.07, rot=rot)
+            if AWN == "box":   # canvas valance hanging off the awning's front edge
+                bx(sz(face, gw + 0.9, 0.08, 0.36), place(face, c, 0, 1.08, cz + gh / 2 + 0.25), "white", bevel=0.03, segs=1)
+        elif awning and AWN == "metal":   # flat steel hood
+            bx(sz(face, gw + 0.8, 0.9, 0.14), place(face, c, 0, 0.45, cz + gh / 2 + 0.4), "grey", bevel=0.05, segs=1)
 
     def awning(c, z, width, depth=1.9, stripes=6):
+        if AWN == "none": return
+        if AWN == "box":   # solid canvas awning, a valance with scallop tabs along the front
+            t = math.radians(14); y0 = fy(z) + 0.15
+            bx((width, depth, 0.18), (c, y0 - depth / 2 * math.cos(t), z), "trim", bevel=0.06, segs=2, rot=(14, 0, 0))
+            yv = y0 - depth * math.cos(t) - 0.05; zv = z - depth / 2 * math.sin(t) - 0.2
+            bx((width + 0.04, 0.08, 0.42), (c, yv, zv), "white", bevel=0.03, segs=1)
+            for k in range(int(width / 0.9)):
+                bx((0.5, 0.07, 0.16), (c - width / 2 + 0.45 + k * 0.9 + 0.2, yv - 0.01, zv - 0.25), "white", bevel=0.03, segs=1)
+            return
+        if AWN == "metal":  # flat steel canopy on two tie rods
+            bx((width, depth, 0.2), (c, fy(z) - depth / 2 + 0.1, z), "grey", bevel=0.06, segs=1)
+            bx((width + 0.1, 0.12, 0.42), (c, fy(z) - depth + 0.05, z), "plinth", bevel=0.04, segs=1)
+            ang = math.degrees(math.atan2(1.4, depth - 0.2))
+            for s in (-1, 1):
+                bx((0.08, math.hypot(depth - 0.2, 1.4), 0.08), (c + s * (width / 2 - 0.4), fy(z + 0.7) - (depth - 0.2) / 2, z + 0.7),
+                   "grey", bevel=0.02, segs=1, rot=(ang, 0, 0))
+            return
         t = math.radians(14); y0 = fy(z) + 0.15
         for k in range(stripes):
             x = c - width / 2 + (k + 0.5) * width / stripes
@@ -156,26 +200,38 @@ def build(d, off=(0, 0)):
 
     def balcony(c, cz):
         bx((3.2, 1.6, 0.28), (c, fy(cz) - 0.7, cz - 1.05), "plinth", bevel=0.12)
+        if V.get("balc_style") == "rail":   # open railing: top rail, bottom rail, balusters, side rails
+            bx((3.2, 0.16, 0.14), (c, fy(cz) - 1.42, cz - 0.0), "trim", bevel=0.05, segs=1)
+            hb((3.2, 0.1, 0.08), (c, fy(cz) - 1.42, cz - 0.82), "trim")
+            for k in range(8): hb((0.07, 0.07, 0.76), (c - 1.4 + k * 0.4, fy(cz) - 1.42, cz - 0.42), "white")
+            for s in (-1, 1): hb((0.12, 1.4, 0.12), (c + s * 1.54, fy(cz) - 0.75, cz - 0.02), "trim")
+            return
         bx((3.2, 0.24, 0.95), (c, fy(cz) - 1.4, cz - 0.5), "trim", bevel=0.1)
 
     # ---- windows layout ----
     rows = max(1, int(math.floor((h - 1.5) / 3)))
     zs = h - 1.3
-    xs = [-W / 2 + 2.2 + k * 3.4 for k in range(7)]
+    xs = V.get("cols") or [-W / 2 + 2.2 + k * 3.4 for k in range(7)]
     ground = {"diner": "wide", "garage": "roll", "laundro": "port", "arcade": "shop", "shops": "shop", "depot": "roll"}.get(bid, "std")
-    gw, gh = (1.4, 2.2) if bid == "church" else (2.0, 1.6)
+    gw, gh = V.get("win") or ((1.4, 2.2) if bid == "church" else (2.0, 1.6))
     arch = bid == "church"
+    SIGN = V.get("sign", "std")                     # std (core), wide (long fascia board), roof (board on legs on the roof)
+    shw = {"std": 4.5, "wide": 6.6}.get(SIGN)       # half width of the facade sign (None: no sign on the facade)
+    BAL = V.get("balc", "even")
     for r in range(rows):
         cz = 2.4 + r * 3
         for i, x in enumerate(xs):
             front = True
-            if abs(cz - zs) < gh / 2 + 1.5 and abs(x) < 4.5 + gw / 2 + 0.4: front = False      # under the sign
+            if SIGN == "std" and abs(cz - zs) < gh / 2 + 1.5 and abs(x) < shw + gw / 2 + 0.4: front = False   # under the sign
+            if SIGN == "wide" and cz + gh / 2 + 0.35 > h - 1.8 and abs(x) < shw + gw / 2 + 0.4: front = False
             if r == 0 and (abs(x) < 2.8 or ground != "std"): front = False                     # door / storefront
             if bid == "church" and r == 1 and abs(x) < 2.8: front = False                      # rose window
             if bid == "motel" and r == 0 and abs(x) > 6: front = False                         # room doors
             if front:
-                window("F", x, cz, gw, gh, awning=(r == 0 and bid not in ("motel", "police", "church")), arch=arch)
-                if r > 0 and bid in ("apts", "apts2") and i % 2 == 0: balcony(x, cz)
+                window("F", x, cz, gw, gh, awning=(r == 0 and bid not in ("motel", "police", "church")), arch=arch,
+                       shutter=V.get("shutters") == "all" or (V.get("shutters") == "upper" and r > 0))
+                if r > 0 and bid in ("apts", "apts2") and {"even": i % 2 == 0, "odd": i % 2 == 1, "all": True}.get(BAL, False):
+                    balcony(x, cz)
             if bid == "arcade" and r == 0 and i in (3, 4): continue   # Lefty's annex covers the back wall here (M1-20 R3)
             if r == 0 or i % 2 == 0: window("B", x, cz, gw, gh, simple=True)
         for yy in ((-4.2, 4.2) if h >= 9 else (-5.0, 0.0, 5.0)):
@@ -183,13 +239,15 @@ def build(d, off=(0, 0)):
                 window(f, yy, cz, gw, gh, simple=(f == "L" and r > 0), arch=arch)
 
     # ---- ground floor per building ----
-    door(0.0, canopy=bid not in ("motel", "police", "arcade"))
+    door(0.0, canopy=bid not in ("motel", "police", "arcade") and V.get("door_canopy", True))
     if ground == "wide":
-        for x in (-10.0, -5.6, 5.6, 10.0): window("F", x, 2.2, 3.0, 1.9, awning=True)
+        for x in V.get("dwin", (-10.0, -5.6, 5.6, 10.0)): window("F", x, 2.2, 3.0, 1.9, awning=True)
         bx((W - 1.4, 0.32, 0.38), (0, fy(3.85) - 0.1, 3.85), "grey", bevel=0.15)
     elif ground == "roll":
         if bid == "garage":
-            rolldoor(-7.6, 5.4, 3.6); rolldoor(7.6, 5.4, 3.6)
+            for c, wd, hg in V.get("rolls", ((-7.6, 5.4, 3.6), (7.6, 5.4, 3.6))): rolldoor(c, wd, hg)
+            for x in V.get("gwin", ()): window("F", x, 2.4, awning=True)
+            for x in V.get("gshop", ()): shopfront(x, 5.2)
         else:
             rolldoor(-7.6, 6.4, 4.2)
             bx((8.0, 2.4, 1.1), (-7.6, fy(0) - 1.0, 0.55), "plinth", bevel=0.3)
@@ -198,11 +256,15 @@ def build(d, off=(0, 0)):
     elif ground == "port":
         for x in (-10.4, -6.2, 6.2, 10.4): porthole(x, 2.2)
     elif ground == "shop":
-        for x in (-8.6, 8.6): shopfront(x, 6.0 if bid == "shops" else 5.2)
+        for x, wd in V.get("shops", ((-8.6, 6.0 if bid == "shops" else 5.2), (8.6, 6.0 if bid == "shops" else 5.2))): shopfront(x, wd)
         if bid == "shops":
-            for x in (-4.4, 4.4): bx((0.7, 0.7, 3.8), (x, fy(2) - 0.2, 1.9), "trim", bevel=0.25)
+            for x in V.get("piers", (-4.4, 4.4)): bx((0.7, 0.7, 3.8), (x, fy(2) - 0.2, 1.9), "trim", bevel=0.25)
 
-    # ---- per-building character ----
+    if V.get("band"):   # cornice band across the front (variants whose sign is on the roof)
+        bx((W - 0.8, 0.36, 0.3), (0, fy(h - 0.5) - 0.1, h - 0.5), "trim", bevel=0.1, segs=2)
+
+    # ---- per-building character (a facade variant names its own: FACADE "char") ----
+    bid0 = bid; bid = V.get("char", bid)
     if bid == "motel":   # walkway canopy on posts, upper room doors
         bx((W - 3.0, 2.6, 0.3), (0, fy(3.6) - 1.2, 3.6), "trim", bevel=0.14)
         bx((W - 3.0, 0.2, 0.85), (0, fy(4.2) - 2.35, 4.2), "white", bevel=0.09)
@@ -257,9 +319,26 @@ def build(d, off=(0, 0)):
     elif bid == "garage":  # tyre stack
         for k in range(3): cy(0.6, 0.35, (-12.2, fy(0) - 1.2, 0.2 + k * 0.37), "plinth", bevel=0.14)
 
+    else:
+        variant_char(bid, h, bx, cy, sp, fy)
+    bid = bid0
+
     # ---- sign: frame in the body, flat board on its own ----
-    bx((9.6, 0.32, 2.7), (0, fy(zs) - 0.12, zs), "trim", bevel=0.14)
-    sign = box("SignBoard", (9.0, 0.2, 2.2), (0, fy(zs) - 0.32, zs), mat(sbg, smooth=0.3), bevel=0.08, segs=3)
+    if SIGN == "std":
+        bx((9.6, 0.32, 2.7), (0, fy(zs) - 0.12, zs), "trim", bevel=0.14)
+        sign = box("SignBoard", (9.0, 0.2, 2.2), (0, fy(zs) - 0.32, zs), mat(sbg, smooth=0.3), bevel=0.08, segs=3)
+    elif SIGN == "wide":   # long fascia board high on the wall (the game's 9 x 2.2 text sign sits in its middle)
+        zw = h - 0.8
+        bx((13.6, 0.32, 2.0), (0, fy(zw) - 0.12, zw), "trim", bevel=0.14)
+        sign = box("SignBoard", (13.0, 0.2, 1.6), (0, fy(zw) - 0.32, zw), mat(sbg, smooth=0.3), bevel=0.08, segs=3)
+    else:                  # roof sign: frame on three steel legs set back from the front edge, braced
+        ys, zc = fy(h) + 1.6, h + 3.1
+        for x in (-4.0, 0.0, 4.0):
+            cy(0.13, 2.6, (x, ys + 0.25, h + 1.5), "grey", verts=12)
+            bx((0.12, 1.6, 0.12), (x, ys + 0.9, h + 1.2), "grey", bevel=0.03, segs=1, rot=(-40, 0, 0))
+        bx((9.8, 0.3, 2.9), (0, ys, zc), "trim", bevel=0.12)
+        sign = box("SignBoard", (9.3, 0.2, 2.4), (0, ys - 0.2, zc), mat(sbg, smooth=0.3), bevel=0.08, segs=3)
+        bx((9.8, 0.5, 0.18), (0, ys - 0.2, zc + 1.55), "grey", bevel=0.05, segs=1)                       # lamp bar
 
     # ---- assemble ----
     if bid == "motel":   # Room 7's doorway through the shell and the plinth (P[0], P[1]); SnowArt.BuildMotelRoom7 fits behind it
@@ -267,11 +346,11 @@ def build(d, off=(0, 0)):
         # room's 0.2 m walls and under its floor, and 0.2 m of plinth front stays), or its top shows at knee height
         cut_box(P[1], (ROOM7_X - 1.3, -D / 2 + 0.05, -0.2), (ROOM7_X + 3.9, -D / 2 + 4.42, 1.2))
         for o in (P[0], P[1]): cut_door(o, ROOM7_X, 1.6, 2.55, -D / 2 + 0.1)   # room floor sits on the 0.25 kerb: door 0.25..2.55
-    root = empty("Bld_" + bid)
+    root = empty(V.get("rid", "Bld_" + bid))
     body = join(P, "Body")
     extra = [join(PARTS[k], k) for k in ("Roof", "RollDoor") if PARTS[k]]
     nx = tris(extra) if extra else 0
-    print("raw tris %s %d (+%d in %s)" % (bid, tris([body]), nx, ", ".join(o.name for o in extra) or "no extra parts"))
+    print("raw tris %s %d (+%d in %s)" % (V.get("rid", bid), tris([body]), nx, ", ".join(o.name for o in extra) or "no extra parts"))
     if tris([body]) > TRI_BUDGET - nx: budget(body, TRI_BUDGET - nx)
     for o in [body, sign] + extra: o.parent = root
     for o in [x for x in bpy.data.objects if x.name.startswith("Door") and x.parent is None]: o.parent = root
@@ -864,6 +943,357 @@ def build_strip(v, off=(0, 0)):
     return root
 
 
+# ---------------------------------------------------------------- facade variants of the core models (item 7)
+# build(d, var=FACADE row) re-dresses a core model for the district copies: palette (wall / trim / sign colour: each
+# variant has its own v1 hexes, mapped in town_materials.json), sign (std / wide fascia / roof sign on legs), awnings
+# (stripe / box canvas with valance / metal hood / none), roof props, window columns and sizes, shutters, balconies and
+# the building's own feature (char). The M1 core models (var None) are untouched.
+RTOP = 0.45   # roof deck (trim lip) top above h; the inner slab is at h + 0.55
+
+
+def roof_props(items, h, bx, cy, sp, water_tank):
+    """Roof props of a facade variant. items: ("parapet",) ring wall + coping on the roof lip; ("step", w, rise) a
+    raised stepped centre on the front parapet; ("tank", x, y) water tower; ("ac", x, y, n, dx) a row of AC units;
+    ("vent", x, y) vent stack; ("sky", x, y, n) skylights; ("duct", x0, x1, y) a duct run on stands; ("dish", x, y)."""
+    hx, hy, t = (W * TX + 0.6) / 2 - 0.08, (D * TY + 0.6) / 2 - 0.08, 0.35     # parapet outer face, thickness
+    for it in items:
+        k = it[0]
+        if k == "parapet":
+            z0, ph = h + 0.3, 1.05; zc = z0 + ph / 2
+            for s in (-1, 1):
+                bx((2 * hx, t, ph), (0, s * (hy - t / 2), zc), "wall", bevel=0.06, segs=1)
+                bx((t, 2 * (hy - t), ph), (s * (hx - t / 2), 0, zc), "wall", bevel=0.06, segs=1)
+                bx((2 * hx + 0.16, t + 0.2, 0.14), (0, s * (hy - t / 2), z0 + ph + 0.07), "trim", bevel=0.04, segs=1)
+                bx((t + 0.2, 2 * (hy - t - 0.1), 0.14), (s * (hx - t / 2), 0, z0 + ph + 0.07), "trim", bevel=0.04, segs=1)
+        elif k == "step":   # stepped (mission) centre on the front parapet, proud of it by 3 cm so no face is shared
+            _, w, rise = it; z0 = h + 1.0; y = -(hy - t / 2) - 0.03
+            bx((w, t + 0.06, rise + 0.45), (0, y, z0 + (rise + 0.45) / 2), "wall", bevel=0.06, segs=1)
+            bx((w + 0.2, t + 0.26, 0.14), (0, y, z0 + rise + 0.52), "trim", bevel=0.04, segs=1)
+            bx((w * 0.45, t + 0.06, rise * 0.6), (0, y, z0 + rise + 0.59 + rise * 0.3), "wall", bevel=0.06, segs=1)
+            bx((w * 0.45 + 0.2, t + 0.26, 0.14), (0, y, z0 + rise * 1.6 + 0.66), "trim", bevel=0.04, segs=1)
+        elif k == "tank":
+            water_tank(it[1], it[2])
+        elif k == "ac":
+            _, x, y, n, dx = it
+            for j in range(n):
+                xx = x + j * dx
+                bx((2.0, 1.5, 1.1), (xx, y, h + RTOP + 0.55), "grey", bevel=0.2, segs=2)
+                cy(0.5, 0.2, (xx - 0.3, y, h + RTOP + 1.15), "plinth", bevel=0.06)
+                bx((2.2, 1.7, 0.16), (xx, y, h + RTOP + 0.08), "plinth", bevel=0.05, segs=1)        # curb rails
+        elif k == "vent":
+            _, x, y = it
+            cy(0.3, 1.6, (x, y, h + 1.2), "grey")
+            cy(0.45, 0.35, (x, y, h + 2.0), "trim", bevel=0.12)
+        elif k == "sky":
+            _, x, y, n = it
+            for j in range(n):
+                bx((2.2, 1.6, 0.5), (x + j * 3.2, y, h + RTOP + 0.25), "trim", bevel=0.1, segs=1)
+                bx((2.0, 1.4, 0.3), (x + j * 3.2, y, h + RTOP + 0.6), "glass", bevel=0.08, segs=1, rot=(8, 0, 0))
+        elif k == "duct":
+            _, x0, x1, y = it
+            cy(0.42, x1 - x0, ((x0 + x1) / 2, y, h + RTOP + 0.9), "grey", axis="Y", verts=16)   # axis Y = along x
+            for x in [x0 + 0.6 + j * (x1 - x0 - 1.2) / 3 for j in range(4)]:
+                bx((0.16, 0.7, 0.5), (x, y, h + RTOP + 0.25), "plinth", bevel=0.04, segs=1)
+            bx((1.4, 1.4, 1.2), (x1 + 0.6, y, h + RTOP + 0.6), "grey", bevel=0.15, segs=2)
+        elif k == "dish":
+            _, x, y = it
+            sp(0.7, (x, y, h + 1.4), "white", scale=(1, 0.35, 1))
+            cy(0.1, 1.0, (x, y + 0.2, h + 0.8), "grey", verts=16)
+
+
+def variant_char(c, h, bx, cy, sp, fy):
+    """The building's own feature for a facade variant (build: FACADE "char"); core ids do nothing here."""
+    if c == "taco":     # giant taco on a pedestal: two shell halves (trim) with lettuce (sign green) and tomato between
+        x, y = -7.5, 1.5; zc = h + RTOP + 2.1
+        bx((4.2, 1.4, 2.1), (x, y, h + RTOP + 1.05), "plinth", bevel=0.1, segs=1)           # hides the lower half
+        for s in (-1, 1): cy(1.8, 0.16, (x, y + s * 0.38, zc), "trim", axis="X", verts=24, bevel=0.05)   # axis X = along y
+        for k in range(7):
+            a = math.radians(22 + k * 22.5)
+            sp(0.42, (x + 1.62 * math.cos(a), y, zc + 1.62 * math.sin(a)), "sign", scale=(1, 0.88, 0.8), segs=12, rings=8)
+        for k in range(3):
+            a = math.radians(55 + k * 35)
+            sp(0.3, (x + 1.45 * math.cos(a), y - 0.12, zc + 1.45 * math.sin(a)), "wood", segs=12, rings=8)
+    elif c == "crab":   # giant crab on the roof, tilted to the street; rope-wrapped pilings at the front corners
+        x, y, z = 6.0, 0.5, h + RTOP + 0.95
+        sp(1.5, (x, y, z), "trim", scale=(1.45, 1.0, 0.5))
+        for s in (-1, 1):
+            cy(0.07, 0.7, (x + s * 0.6, y - 1.25, z + 0.55), "trim", verts=8)                        # eye stalks
+            sp(0.2, (x + s * 0.6, y - 1.25, z + 0.95), "white", segs=12, rings=8)
+            arm = cy(0.22, 2.0, (x + s * 2.25, y - 1.65, z + 0.3), "trim", axis="X", verts=10)
+            arm.rotation_euler.z = math.radians(s * 45)
+            sp(0.6, (x + s * 2.9, y - 2.3, z + 0.35), "trim", scale=(0.8, 1.3, 0.6), segs=14, rings=10)   # claws
+            for k in range(3):
+                leg = cy(0.11, 1.9, (x + s * 2.2, y + 0.1 + k * 0.6, z - 0.45), "trim", axis="Y", verts=8)   # along x
+                leg.rotation_euler.y = math.radians(90 + s * 28)
+        for s in (-1, 1):
+            px = s * (W / 2 - 0.5)
+            cy(0.32, h + 1.6, (px, fy(0) - 0.55, (h + 1.6) / 2), "wood", verts=12, bevel=0.06)
+            for zz in (1.2, 1.5, h - 0.4): cy(0.36, 0.18, (px, fy(0) - 0.55, zz), "white", verts=12, bevel=0.04)
+    elif c == "works":  # municipal: flagpole on the roof, striped traffic barrels and cones by the yard door
+        cy(0.1, 5.0, (W / 2 - 2.0, -fy(h) - 2.0, h + 3.0), "grey", verts=16)
+        bx((1.8, 0.15, 1.1), (W / 2 - 2.95, -fy(h) - 2.0, h + 4.8), "trim", bevel=0.06, rot=(0, 0, -8))
+        for k, (x, yo) in enumerate(((11.6, 1.1), (12.6, 1.4), (12.1, 2.2))):
+            cy(0.32, 0.9, (x, fy(0) - yo, 0.45), "trim", verts=14, bevel=0.04)
+            for zz in (0.3, 0.62): cy(0.335, 0.12, (x, fy(0) - yo, zz), "white", verts=14, bevel=0.02)
+        for k in range(3):
+            cy(0.22, 0.7, (-12.0 + k * 0.7, fy(0) - 1.0, 0.4), "trim", r2=0.04, verts=12, bevel=0.02)
+            bx((0.5, 0.5, 0.06), (-12.0 + k * 0.7, fy(0) - 1.0, 0.05), "plinth", bevel=0.02, segs=1)
+    elif c == "auto":   # tyre stacks either side, oil drums, a hanging tyre sign on a bracket
+        for (x, n) in ((-12.4, 4), (-11.2, 3), (12.3, 2)):
+            for k in range(n): cy(0.55, 0.32, (x, fy(0) - 1.1, 0.18 + k * 0.34), "wood", bevel=0.12, verts=16)
+        for x in (11.0, 11.75):
+            cy(0.3, 0.9, (x, fy(0) - 1.0, 0.45), "trim", verts=14, bevel=0.03)
+            cy(0.31, 0.06, (x, fy(0) - 1.0, 0.91), "grey", verts=14, bevel=0.02)
+        bx((0.12, 1.4, 0.12), (-W / 2 + 1.0, fy(4.6) - 0.7, 4.6), "grey", bevel=0.03, segs=1)
+        cy(0.6, 0.28, (-W / 2 + 1.0, fy(4.6) - 1.2, 3.85), "wood", axis="Y", bevel=0.1, verts=16)
+
+
+# (rid, core id, knobs) -- used by TownDistricts for the district copies; the core M1 lots keep the core models
+FACADE = [
+    # Bld_shops: fallbacks of Palm Plaza / Kwik Stop when the strip malls are missing
+    ("Bld_shops_v1", "shops", dict(wall="#f2e2c4", trim="#3f7fa8", sbg="#3f7fa8", awn="box", sign="wide",
+                                   roof=[("parapet",), ("ac", -9.0, 2.5, 3, 3.0), ("vent", 9.5, 5.0)],
+                                   shops=((-8.0, 7.2), (8.0, 7.2)), piers=(-3.7, 3.7))),
+    ("Bld_shops_v2", "shops", dict(wall="#e9d3c3", trim="#b5554a", sbg="#b5554a", awn="metal", sign="roof", band=True,
+                                   roof=[("tank", 9.0, 4.0), ("ac", -10.0, 3.5, 2, 3.2), ("sky", -2.0, 4.5, 2)],
+                                   shops=((-9.0, 5.2), (9.0, 5.2)), piers=(-5.6, 5.6))),
+    # Bld_diner: Taco Loco (stepped parapet, canvas awnings, giant taco) and the Crab Shack (steel hoods, crab, pilings)
+    ("Bld_diner_v1", "diner", dict(wall="#f6c9a0", trim="#d9962b", sbg="#2d9c5a", awn="box", char="taco",
+                                   roof=[("parapet",), ("step", 8.0, 0.9), ("ac", 6.0, 4.0, 2, 3.0), ("vent", -2.0, 5.5)],
+                                   dwin=(-10.4, -6.2, 6.2, 10.4))),
+    ("Bld_diner_v2", "diner", dict(wall="#dfe8ea", trim="#c8463b", sbg="#e2574c", awn="metal", sign="wide", char="crab",
+                                   roof=[("ac", -8.0, 4.0, 2, 3.0), ("vent", -11.0, 0.5)],
+                                   dwin=(-9.6, -5.2, 5.2, 9.6))),
+    # Bld_garage: Public Works (one bay, office windows, parapet + skylights, flag) and Harbor Auto (roof sign,
+    # one deep bay, a shop counter, tyres)
+    ("Bld_garage_v1", "garage", dict(wall="#b9c4b0", trim="#4f6d8f", sbg="#555555", char="works", awn="metal",
+                                     rolls=((-8.4, 6.0, 4.0),), gwin=(6.4, 10.4),
+                                     roof=[("parapet",), ("sky", -9.6, 3.5, 3), ("duct", 2.0, 8.0, 5.5)])),
+    ("Bld_garage_v2", "garage", dict(wall="#c98f6e", trim="#2f6fb5", sbg="#2f7fe0", char="auto", sign="roof", band=True,
+                                     rolls=((7.0, 7.4, 4.2),), gshop=(-8.6,),
+                                     roof=[("tank", -8.5, 4.0), ("ac", 7.0, 4.5, 2, 3.0)])),
+    # Bld_apts: Palm Court (wide fascia sign, shutters, railed balconies on the odd bays) and the Harbor View copy (five
+    # wide bays, balconies on every bay, a roof sign)
+    ("Bld_apts_v1", "apts", dict(wall="#f3e1b8", trim="#a8764e", sbg="#a8764e", sign="wide", shutters="upper",
+                                 balc="odd", balc_style="rail", char="none",
+                                 roof=[("parapet",), ("tank", -7.0, 3.0), ("ac", 3.0, 4.5, 3, 3.0), ("vent", 11.0, -4.0)])),
+    ("Bld_apts_v2", "apts", dict(wall="#cfdfe9", trim="#2f5f8f", sbg="#2f7fe0", sign="roof", balc="all", balc_style="rail",
+                                 cols=[-10.6, -5.3, 0.0, 5.3, 10.6], win=(2.6, 1.6),
+                                 roof=[("parapet",), ("ac", 6.0, 3.5, 2, 3.0), ("duct", -11.0, -6.0, 4.5)])),
+]
+
+
+# ---------------------------------------------------------------- Bld_motel_b (item 6)
+# Two-storey L motel on the 27.6 x 18.6 m footprint, front -Y: a back wing across the lot and a side wing on -X (the
+# office on the street), an open forecourt (parking) in the front +X corner, galleries along the court faces on both
+# floors (railed upper walkway on posts), two exterior stairs, a clay-tile mansard round the roof, the sign on legs on
+# the back wing's roof over the court, a vacancy pylon at the forecourt corner. TownDistricts.MotelBColliders mirrors
+# the wing / stair / pylon boxes below (Unity x = -Blender x, z = -Blender y).
+MB_E = 6.5                         # wall top (roof slab underside); def height 7 (collider)
+MB_BACK_Y = 1.3                    # back wing: y 1.3 .. 9.3, full width
+MB_SIDE_X = -5.8                   # side wing: x -13.8 .. -5.8, y -9.3 .. 1.3
+MB_GAL = 1.8                       # gallery depth
+MB_FL2 = 3.3                       # upper floor level
+MB_STAIR1 = (8.0, 13.4, -1.65, -0.55)    # x0, x1, y0, y1 (landing + flight, along x, foot at +x)
+MB_STAIR2 = (-3.95, -2.85, -5.9, -0.5)   # x0, x1, y0, y1 (landing + flight, along y, foot at -y)
+MB_PYLON = (12.6, -8.6)
+
+
+def build_motel_b(off=(0, 0)):
+    M = {"wall": mat("#f1e3c8", smooth=0.2), "trim": mat("#2a6f8f", smooth=0.3), "conc": mat("#b5b0a6", smooth=0.2),
+         "glass": mat("#9fd4ff", smooth=0.9), "wood": mat("#6b4a33", smooth=0.3), "grey": mat("#c9ccd6", metal=0.4, smooth=0.45),
+         "tile": mat("#a65a3e", smooth=0.25)}
+    K = Kit(M)
+    E, FL, F2, G = MB_E, 0.3, MB_FL2, MB_GAL
+    by, sx = MB_BACK_Y, MB_SIDE_X
+    gy, gx = by - G, sx + G                      # gallery outer edges: y -0.5 (back wing), x -4.0 (side wing)
+    # ---- shell (hard boxes: the wings meet on y = 1.3, no bevel grooves on the seam) ----
+    K.bx((W, D / 2 - by, E), (0, (by + D / 2) / 2, E / 2), "wall", bevel=0)
+    K.bx((sx + W / 2, by + D / 2, E), ((-W / 2 + sx) / 2, (by - D / 2) / 2, E / 2), "wall", bevel=0)
+    # plinth skirt round the outside, concrete gallery apron (L) and the forecourt slab
+    # (the long back skirt takes the corners; the others stop 5 cm short of it so no two tops overlap)
+    K.bx((W + 0.1, 0.1, 0.45), (0, D / 2, 0.225), "conc", bevel=0.01)
+    K.bx((0.1, D - 0.1, 0.45), (-W / 2, 0, 0.225), "conc", bevel=0.01)
+    K.bx((0.1, D / 2 - by - 0.1, 0.45), (W / 2, (by + D / 2 - 0.1) / 2, 0.225), "conc", bevel=0.01)
+    K.bx((sx + W / 2 - 0.05, 0.1, 0.45), ((-W / 2 + 0.05 + sx) / 2, -D / 2, 0.225), "conc", bevel=0.01)
+    K.bx((W / 2 - sx, G, FL), ((W / 2 + sx) / 2, by - G / 2, FL / 2), "conc", bevel=0.02)
+    K.bx((G, gy + D / 2, FL), (sx + G / 2, (gy - D / 2) / 2, FL / 2), "conc", bevel=0.02)
+    K.bx((W / 2 - gx, gy + D / 2, 0.1), ((W / 2 + gx) / 2, (gy - D / 2) / 2, 0.05), "conc", bevel=0.01)
+    for k in range(6):   # parking stalls facing the back wing, wheel stops
+        x = gx + 1.6 + k * 2.75
+        if x > W / 2 - 1.0: break
+        K.bx((0.12, 5.0, 0.02), (x, gy - 1.6 - 2.5, 0.11), "grey", bevel=0)
+        if k < 5: K.bx((1.6, 0.2, 0.12), (x + 1.37, gy - 2.4, 0.16), "conc", bevel=0.02)
+    # ---- upper gallery slabs (L, abutting), posts, railings ----
+    K.bx((W / 2 - sx, G, 0.25), ((W / 2 + sx) / 2, by - G / 2, F2 - 0.125), "conc", bevel=0.02)
+    K.bx((G, gy + D / 2 - 0.3, 0.25), (sx + G / 2, (gy - D / 2 + 0.3) / 2, F2 - 0.125), "conc", bevel=0.02)
+    K.bx((W / 2 - gx + 0.06, 0.08, 0.3), ((W / 2 + gx - 0.06) / 2, gy - 0.02, F2 - 0.15), "trim", bevel=0.01)  # slab edge fascias
+    K.bx((0.08, gy + D / 2 - 0.36, 0.3), (gx + 0.02, (gy - 0.06 - D / 2 + 0.3) / 2, F2 - 0.15), "trim", bevel=0.01)
+    posts = [(gx - 0.1, gy + 0.1)] + [(x, gy + 0.1) for x in (-0.44, 3.12, 6.68, 10.24, W / 2 - 0.15)] + \
+            [(gx - 0.1, y) for y in (-4.9, -D / 2 + 0.45)]
+    for (x, y) in posts: K.bx((0.2, 0.2, E - FL), (x, y, FL + (E - FL) / 2), "trim", bevel=0.015)
+
+    def rail(a0, a1, fixed, along):
+        """Upper gallery railing between a0 and a1 along x (y = fixed) or y (x = fixed): rails + pickets."""
+        L = a1 - a0; c = (a0 + a1) / 2
+        for zz, th in ((F2 + 1.0, 0.1), (F2 + 0.12, 0.06)):
+            K.bx((L, 0.07, th) if along == "X" else (0.07, L, th), (c, fixed, zz) if along == "X" else (fixed, c, zz), "trim", bevel=0)
+        n = int(L / 0.3)
+        for k in range(1, n):
+            a = a0 + k * L / n
+            K.bx((0.04, 0.04, 0.85), (a, fixed, F2 + 0.55) if along == "X" else (fixed, a, F2 + 0.55), "trim", bevel=0)
+    s1x0, s1x1, s1y0, s1y1 = MB_STAIR1
+    s2x0, s2x1, s2y0, s2y1 = MB_STAIR2
+    rail(gx - 0.05, s1x0, gy + 0.05, "X"); rail(s1x0 + 1.2, W / 2 - 0.25, gy + 0.05, "X")
+    rail(-D / 2 + 0.55, s2y1 - 1.2, gx - 0.05, "Y")
+    rail(gy + 0.1, by - 0.05, W / 2 - 0.1, "Y")                      # open ends of the two galleries
+    rail(sx + 0.05, gx - 0.15, -D / 2 + 0.35, "X")
+
+    # ---- stairs: landing at the gallery edge, 15 risers of 0.2, open treads on two stringers, a sloped handrail ----
+    def stair(axis, a_top, sgn, b0, b1):
+        """axis X: flight along x from a_top (top, landing side) toward a_top + sgn * run, width b0..b1 in y."""
+        n, rise, run = 15, (F2 - FL) / 15, 0.28
+        bw, bc = b1 - b0, (b0 + b1) / 2
+        def P(a, b, z): return (a, b, z) if axis == "X" else (b, a, z)
+        def S(la, lb, lz): return (la, lb, lz) if axis == "X" else (lb, la, lz)
+        for k in range(n):
+            a = a_top + sgn * (k + 0.5) * run; z = F2 - (k + 1) * rise + 0.02
+            K.bx(S(run + 0.02, bw - 0.12, 0.05), P(a, bc, z), "conc", bevel=0)
+        L = n * run; ang = math.degrees(math.atan2(F2 - FL, L))
+        for b in (b0 + 0.04, b1 - 0.04):
+            K.bx(S(math.hypot(L, F2 - FL) + 0.2, 0.08, 0.3), P(a_top + sgn * L / 2, b, (F2 + FL) / 2 - 0.1), "trim", bevel=0,
+                 rot=(0, sgn * ang, 0) if axis == "X" else (-sgn * ang, 0, 0))
+        hb = b0 + 0.02 if (axis == "X") else b1 - 0.02     # handrail on the court side
+        K.bx(S(math.hypot(L, F2 - FL), 0.06, 0.06), P(a_top + sgn * L / 2, hb, (F2 + FL) / 2 + 0.95), "trim", bevel=0,
+             rot=(0, sgn * ang, 0) if axis == "X" else (-sgn * ang, 0, 0))
+        for a in (a_top + sgn * 0.1, a_top + sgn * (L - 0.1)):
+            zt = F2 + 0.95 - (abs(a - a_top) / L) * (F2 - FL)
+            K.bx((0.06, 0.06, 0.95), P(a, hb, zt - 0.47), "trim", bevel=0)
+    # stair 1: landing x 8.0..9.2 on the back gallery, flight down to +x
+    K.bx((1.2, s1y1 - s1y0 + 0.05, 0.25), (s1x0 + 0.6, (s1y0 + s1y1) / 2 + 0.02, F2 - 0.125), "conc", bevel=0.02)
+    K.bx((0.16, 0.16, F2 - FL), (s1x0 + 0.1, s1y0 + 0.1, FL + (F2 - FL) / 2 - 0.15), "trim", bevel=0.01)
+    stair("X", s1x0 + 1.2, 1, s1y0, s1y1)
+    # stair 2: landing y -1.7..-0.5 by the side gallery, flight down to -y
+    K.bx((s2x1 - s2x0 + 0.05, 1.2, 0.25), ((s2x0 + s2x1) / 2 - 0.02, s2y1 - 0.6, F2 - 0.125), "conc", bevel=0.02)
+    K.bx((0.16, 0.16, F2 - FL), (s2x1 - 0.1, s2y1 - 1.1, FL + (F2 - FL) / 2 - 0.15), "trim", bevel=0.01)
+    stair("Y", s2y1 - 1.2, -1, s2x0, s2x1)
+
+    # ---- room fronts on the court faces: door, window, wall AC unit, room light, both floors ----
+    def room(face, c, z0):
+        """face 'B' = the back wing's court face (y = 1.3, facing -y); 'S' = the side wing's (x = -5.8, facing +x)."""
+        def at(a, n, z): return (a, by - n, z) if face == "B" else (sx + n, a, z)
+        def sz(al, nm, up): return (al, nm, up) if face == "B" else (nm, al, up)
+        sd = 1 if face == "B" else -1        # door to the left of the window seen from the court
+        dA, wA = c - sd * 0.75, c + sd * 0.7
+        K.bx(sz(0.95, 0.06, 2.1), at(dA, 0.02, z0 + 1.05), "wood", bevel=0.01)
+        for s in (-1, 1): K.bx(sz(0.1, 0.1, 2.2), at(dA + s * 0.52, 0.04, z0 + 1.1), "trim", bevel=0.01)
+        K.bx(sz(1.14, 0.1, 0.12), at(dA, 0.04, z0 + 2.16), "trim", bevel=0.01)
+        K.bx(sz(0.14, 0.04, 0.1), at(dA, 0.06, z0 + 1.7), "grey", bevel=0)                # room number plate
+        K.bx(sz(1.3, 0.04, 1.1), at(wA, 0.05, z0 + 1.55), "glass", bevel=0.01)
+        K.bx(sz(1.5, 0.08, 1.3), at(wA, 0.0, z0 + 1.55), "trim", bevel=0.01)               # frame (behind the glass face)
+        K.bx(sz(1.56, 0.14, 0.07), at(wA, 0.05, z0 + 0.97), "trim", bevel=0.01)             # sill
+        K.bx(sz(0.75, 0.42, 0.45), at(wA, 0.2, z0 + 0.5), "grey", bevel=0.03)               # wall AC unit
+        K.bx(sz(0.2, 0.1, 0.25), at(dA + sd * 0.75, 0.06, z0 + 2.3), "grey", bevel=0.02)    # porch light
+    for z0 in (FL, F2):
+        for c in (-2.22, 1.34, 4.9, 8.46, 12.02): room("B", c, z0)
+        room("S", -2.7, z0)
+    room("S", -7.1, F2)
+    # office (side wing, ground): court storefront, street door + window under a canopy, ice and vending machines
+    K.bx((0.06, 3.2, 2.2), (sx + 0.01, -7.1, FL + 1.45), "glass", bevel=0.01)
+    for y in (-8.7, -7.1, -5.5): K.bx((0.12, 0.1, 2.4), (sx + 0.04, y, FL + 1.45), "trim", bevel=0.01)
+    for z in (FL + 0.35, FL + 2.6): K.bx((0.12, 3.3, 0.1), (sx + 0.04, -7.1, z), "trim", bevel=0.01)
+    fy0 = -D / 2
+    K.bx((1.8, 0.06, 2.2), (-8.0, fy0 - 0.01, FL + 1.1), "glass", bevel=0.01)
+    for x in (-8.95, -8.0, -7.05): K.bx((0.1, 0.12, 2.3), (x, fy0 - 0.04, FL + 1.15), "trim", bevel=0.01)
+    K.bx((2.0, 0.12, 0.12), (-8.0, fy0 - 0.04, FL + 2.3), "trim", bevel=0.01)
+    empty("Door", (-8.0, fy0 - 0.1, FL + 1.1))
+    K.bx((3.4, 0.06, 1.6), (-11.2, fy0 - 0.07, FL + 1.6), "glass", bevel=0.01)
+    K.bx((3.6, 0.1, 1.8), (-11.2, fy0 + 0.01, FL + 1.6), "trim", bevel=0.01)
+    K.bx((3.7, 0.16, 0.08), (-11.2, fy0 - 0.06, FL + 0.76), "trim", bevel=0.01)
+    K.bx((6.4, 1.4, 0.18), (-9.6, fy0 - 0.7, FL + 2.75), "trim", bevel=0.02)                   # office canopy
+    K.bx((6.4, 0.06, 0.32), (-9.6, fy0 - 1.38, FL + 2.6), "tile", bevel=0.01)
+    K.bx((1.3, 0.9, 1.7), (gx - 0.75, gy + G - 0.55, FL + 0.85), "grey", bevel=0.04)          # ice machine (gallery corner)
+    K.bx((1.0, 0.8, 1.9), (gx + 0.55 - G, -4.9, FL + 0.95), "trim", bevel=0.04)              # vending machine
+    K.bx((0.04, 0.6, 1.2), (gx + 1.07 - G, -4.9, FL + 1.1), "glass", bevel=0.01)
+    # ---- outer faces: small bath windows per room both floors, office upstairs windows, downpipes ----
+    def small(x, y, z, face):
+        sz_ = (0.7, 0.04, 0.6) if face in "FB" else (0.04, 0.7, 0.6)
+        fr = (0.86, 0.08, 0.76) if face in "FB" else (0.08, 0.86, 0.76)
+        n = {"F": (0, -1), "B": (0, 1), "R": (1, 0), "L": (-1, 0)}[face]
+        K.bx(fr, (x + n[0] * 0.02, y + n[1] * 0.02, z), "trim", bevel=0.01)
+        K.bx(sz_, (x + n[0] * 0.08, y + n[1] * 0.08, z), "glass", bevel=0.005)
+    for z in (FL + 1.9, F2 + 1.9):
+        for x in (-11.6, -8.0, -4.4, -0.8, 2.8, 6.4, 10.0, 12.6): small(x, D / 2, z, "B")
+        for y in (-7.5, -2.5, 3.5, 7.2): small(-W / 2, y, z, "L")
+        for y in (3.6, 7.0): small(W / 2, y, z, "R")
+    for x in (-11.2, -8.0): small(x, fy0, F2 + 1.7, "F")
+    for (x, y) in ((-W / 2 + 0.2, D / 2 + 0.12), (W / 2 - 0.2, D / 2 + 0.12), (-W / 2 - 0.12, -D / 2 + 0.3)):
+        K.cy(0.07, E - 0.2, (x, y, (E - 0.2) / 2), "grey", verts=8)
+
+    # ---- roof: concrete slab (L, overhanging the galleries), clay-tile mansard round the edge (Roof part), deck ----
+    ov = 0.3
+    xA0, xA1, yA0, yA1 = -W / 2 - ov, W / 2 + ov, gy - 0.4, D / 2 + ov          # back wing slab incl. gallery
+    xB0, xB1, yB0 = -W / 2 - ov, gx + 0.4, -D / 2 - ov                          # side wing slab, y yB0 .. yA0
+    K.bx((xA1 - xA0, yA1 - yA0, 0.3), ((xA0 + xA1) / 2, (yA0 + yA1) / 2, E + 0.15), "conc", bevel=0)
+    K.bx((xB1 - xB0, yA0 - yB0, 0.3), ((xB0 + xB1) / 2, (yA0 + yB0) / 2, E + 0.15), "conc", bevel=0)
+    outline = [(xA0, yA1), (xA0, yB0), (xB1, yB0), (xB1, yA0), (xA1, yA0), (xA1, yA1)]   # counter-clockwise? (checked below)
+    area = sum(outline[i][0] * outline[(i + 1) % 6][1] - outline[(i + 1) % 6][0] * outline[i][1] for i in range(6))
+    if area < 0: outline.reverse()
+    md, z0, z1, t = 1.1, E + 0.3, E + 1.35, 0.12
+
+    def inset(i):
+        """Vertex i of the outline moved md inward (mitred): along the bisector of the two inward edge normals."""
+        p0, p1, p2 = outline[i - 1], outline[i], outline[(i + 1) % 6]
+        def nrm(a, b):
+            dx, dy = b[0] - a[0], b[1] - a[1]; l = math.hypot(dx, dy); return (-dy / l, dx / l)   # left = inward (CCW)
+        n1, n2 = nrm(p0, p1), nrm(p1, p2)
+        # corner offset = md * (n1 + n2) / (1 + n1.n2)
+        k = md / (1 + n1[0] * n2[0] + n1[1] * n2[1])
+        return (p1[0] + k * (n1[0] + n2[0]), p1[1] + k * (n1[1] + n2[1]))
+    inner = [inset(i) for i in range(6)]
+    for i in range(6):
+        a, b = outline[i], outline[(i + 1) % 6]; ia, ib = inner[i], inner[(i + 1) % 6]
+        K.hull([(a[0], a[1], z0), (b[0], b[1], z0), (a[0], a[1], z0 + t), (b[0], b[1], z0 + t),
+                (ia[0], ia[1], z1 - t), (ib[0], ib[1], z1 - t), (ia[0], ia[1], z1), (ib[0], ib[1], z1)], "tile", into="Roof")
+    # flat deck inside the mansard, just under its top edge (two abutting boxes along the inner outline)
+    zd = z1 - 0.06
+    iA = (min(p[0] for p in inner), max(p[0] for p in inner))
+    iyA0 = yA0 + md; iyA1 = yA1 - md; ixB1 = xB1 - md; iyB0 = yB0 + md
+    K.bx((iA[1] - iA[0], iyA1 - iyA0, 0.08), ((iA[0] + iA[1]) / 2, (iyA0 + iyA1) / 2, zd - 0.04), "conc", bevel=0)
+    K.bx((ixB1 - iA[0], iyA0 - iyB0, 0.08), ((iA[0] + ixB1) / 2, (iyA0 + iyB0) / 2, zd - 0.04), "conc", bevel=0)
+    # roof plant on the deck: AC units, vent stacks
+    for (x, y) in ((-9.5, 5.5), (-1.0, 6.0), (9.5, 5.0), (-10.0, -5.0)):
+        K.bx((1.6, 1.3, 0.9), (x, y, zd + 0.45), "grey", bevel=0.04)
+        K.cy(0.38, 0.1, (x - 0.3, y, zd + 0.95), "trim", verts=12)
+    for (x, y) in ((3.0, 7.5), (-12.0, 1.0)): K.cy(0.13, 1.0, (x, y, zd + 0.5), "grey", verts=8)
+    # ---- the sign on legs on the back wing's roof over the court, a lamp bar ----
+    sxc, syc, szc = 4.9, yA0 + md + 0.5, zd + 2.15
+    for x in (sxc - 3.6, sxc + 3.6):
+        K.bx((0.18, 0.18, 2.4), (x, syc + 0.2, zd + 1.0), "grey", bevel=0.01)
+        K.bx((0.12, 1.4, 0.12), (x, syc + 0.75, zd + 0.6), "grey", bevel=0, rot=(-35, 0, 0))
+    K.bx((9.8, 0.2, 2.8), (sxc, syc, szc), "trim", bevel=0.02)
+    K.bx((9.8, 0.4, 0.12), (sxc, syc - 0.25, szc + 1.5), "grey", bevel=0.01)
+    sign = box("SignBoard", (9.4, 0.12, 2.4), (sxc, syc - 0.16, szc), mat("#ffdf6b", smooth=0.3), bevel=0.03, segs=1)
+    # ---- vacancy pylon at the forecourt corner (no text; the name is on the roof sign) ----
+    px, py = MB_PYLON
+    K.bx((1.0, 1.0, 0.5), (px, py, 0.25), "conc", bevel=0.03)
+    K.cy(0.18, 6.4, (px, py, 3.4), "grey", verts=12)
+    K.bx((2.8, 0.5, 1.6), (px, py, 6.9), "trim", bevel=0.04)
+    K.bx((2.5, 0.54, 1.3), (px, py, 6.9), "wall", bevel=0.02)
+    K.bx((2.2, 0.36, 0.6), (px, py, 5.4), "tile", bevel=0.03)
+    K.cy(0.5, 0.5, (px, py, 7.95), "tile", verts=5, r2=0.05)
+    root = K.finish("Bld_motel_b", sign)
+    root.location = (off[0], off[1], 0)
+    return root
+
+
+CORE = {d[0]: d for d in DEFS}
+
+
+def facade_builder(rid, bid, knobs):
+    return lambda off=(0, 0): build(CORE[bid], off, dict(knobs, id=rid[len("Bld_" + bid):], rid=rid))
+
+
 # id -> builder for the district variants (the core DEFS above keep build())
 VARIANTS = [
     ("Bld_house_a", lambda off=(0, 0): build_house("a", off)),
@@ -874,7 +1304,8 @@ VARIANTS = [
     ("Bld_gas", build_gas),
     ("Bld_strip_a", lambda off=(0, 0): build_strip("a", off)),
     ("Bld_strip_b", lambda off=(0, 0): build_strip("b", off)),
-]
+    ("Bld_motel_b", build_motel_b),
+] + [(rid, facade_builder(rid, bid, kn)) for rid, bid, kn in FACADE]
 
 
 def meta(path):
@@ -887,7 +1318,7 @@ def meta(path):
 def render_variants(prev):
     """Previews of the district variants on a ground plane: previews/dist_*.png."""
     def ground():
-        box("ground", (160, 120, 0.1), (30, 10, -0.05), mat("#8f8c86", smooth=0.2), bevel=0.01)
+        box("ground", (260, 140, 0.1), (0, 10, -0.05), mat("#8f8c86", smooth=0.2), bevel=0.01)
     shots = [
         ("dist_houses", [("Bld_house_a", (0, 0)), ("Bld_house_b", (-9.8, 0)), ("Bld_house_c", (-19.6, 0))],
          [((4, -26, 8), (-9.8, 0, 3), 30), ((-30, -16, 5), (-19.6, -3, 3), 35)]),
@@ -897,8 +1328,14 @@ def render_variants(prev):
         ("dist_strip", [("Bld_strip_a", (0, 0)), ("Bld_strip_b", (-32, 0))],
          [((8, -62, 14), (-16, 0, 4), 26), ((-24, -26, 3), (-32, -9, 4), 28)]),
         ("dist_gas", [("Bld_gas", (0, 0))], [((-24, -26, 9), (-2, 2, 2.5), 26), ((6, -16, 2.0), (-1, -4, 2.2), 28)]),
+        ("dist_motel_b", [("Bld_motel_b", (0, 0))],
+         [((26, -36, 13), (0, -1, 3.5), 30), ((9, -19, 3.2), (-3, 0, 3.0), 24), ((-30, 32, 16), (0, 0, 3), 30)]),
     ]
+    for bid in ("shops", "diner", "garage", "apts"):   # core model (left) and its two facade variants
+        shots.append(("dist_facade_" + bid, [("core_" + bid, (0, 0)), ("Bld_%s_v1" % bid, (-34, 0)), ("Bld_%s_v2" % bid, (-68, 0))],
+                      [((-56, -106, 30), (-34, 0, 4), 26), ((-22, -52, 9 if bid != "apts" else 13), (-51, -2, 4.5), 26)]))
     built = dict(VARIANTS)
+    for bid in CORE: built["core_" + bid] = (lambda b: lambda off=(0, 0): build(CORE[b], off))(bid)
     for name, items, cams in shots:
         if not any(wanted(i) for i, _ in items): continue
         reset(); ground()
