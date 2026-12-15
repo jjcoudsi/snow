@@ -11,6 +11,7 @@
 import sys, os, math, random, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from snowkit import *
+import snowkit
 import bpy, bmesh
 
 W, D = 27.6, 18.6          # Town.cs: block 37 x 31 minus inset 4.7 each side, minus 3 m on the street side
@@ -50,7 +51,7 @@ def build(d, off=(0, 0), var=None):
          "grey": mat("#c9ccd6", metal=0.4, smooth=0.45)}
     if V: M["sign"] = mat(sbg, smooth=0.3)   # variant props in the sign colour (same material as the SignBoard)
     P = []
-    PARTS = {"Roof": [], "RollDoor": []}   # pieces that ship as their own child (material mapping by part name)
+    PARTS = {"Roof": [], "RollDoor": [], "Deck": []}   # pieces that ship as their own child (material mapping by part name)
 
     def bx(size, loc, m, bevel=None, segs=3, rot=(0, 0, 0), taper=None, into=None):
         if bevel is None: bevel = max(0.05, min(0.6, min(size) * 0.3))
@@ -84,7 +85,9 @@ def build(d, off=(0, 0), var=None):
     bx((W + 0.3, D + 0.3, 0.9), (0, 0, 0.45), "plinth", bevel=0.3)
     roof = "Roof" if bid == "church" else None    # church: clay-tile roof (bible 9.4) needs its own renderer
     bx((W * TX + 0.6, D * TY + 0.6, 0.6), (0, 0, h + 0.15), "trim", bevel=0.28, rot=(0, 0, 0.35), into=roof)
-    bx((W * TX - 1, D * TY - 1, 0.3), (0, 0, h + 0.4), "plinth", bevel=0.14, into=roof)
+    # the roof deck: its own Deck part (town_materials maps it to M_Roof_Flat; in the plinth slot it baked to brick /
+    # stucco and read as an empty lot from above)
+    bx((W * TX - 1, D * TY - 1, 0.3), (0, 0, h + 0.4), "plinth", bevel=0.14, into=roof or "Deck")
     def water_tank(tx, ty):
         for a in (-1, 1):
             for c in (-1, 1): cy(0.14, 2.4, (tx + a * 0.85, ty + c * 0.85, h + 1.6), "wood", verts=12)
@@ -201,7 +204,7 @@ def build(d, off=(0, 0), var=None):
     def balcony(c, cz):
         bx((3.2, 1.6, 0.28), (c, fy(cz) - 0.7, cz - 1.05), "plinth", bevel=0.12)
         if V.get("balc_style") == "rail":   # open railing: top rail, bottom rail, balusters, side rails
-            bx((3.2, 0.16, 0.14), (c, fy(cz) - 1.42, cz - 0.0), "trim", bevel=0.05, segs=1)
+            hb((3.2, 0.16, 0.14), (c, fy(cz) - 1.42, cz - 0.0), "trim")
             hb((3.2, 0.1, 0.08), (c, fy(cz) - 1.42, cz - 0.82), "trim")
             for k in range(8): hb((0.07, 0.07, 0.76), (c - 1.4 + k * 0.4, fy(cz) - 1.42, cz - 0.42), "white")
             for s in (-1, 1): hb((0.12, 1.4, 0.12), (c + s * 1.54, fy(cz) - 0.75, cz - 0.02), "trim")
@@ -348,7 +351,7 @@ def build(d, off=(0, 0), var=None):
         for o in (P[0], P[1]): cut_door(o, ROOM7_X, 1.6, 2.55, -D / 2 + 0.1)   # room floor sits on the 0.25 kerb: door 0.25..2.55
     root = empty(V.get("rid", "Bld_" + bid))
     body = join(P, "Body")
-    extra = [join(PARTS[k], k) for k in ("Roof", "RollDoor") if PARTS[k]]
+    extra = [join(PARTS[k], k) for k in ("Roof", "RollDoor", "Deck") if PARTS[k]]
     nx = tris(extra) if extra else 0
     print("raw tris %s %d (+%d in %s)" % (V.get("rid", bid), tris([body]), nx, ", ".join(o.name for o in extra) or "no extra parts"))
     if tris([body]) > TRI_BUDGET - nx: budget(body, TRI_BUDGET - nx)
@@ -445,7 +448,7 @@ def corrugated(name, length, height, pitch, depth, m, loc, out=-1, axis="X"):
 
 class Kit:
     """Collects the pieces of one model: P -> Body, parts[k] -> child k (material mapping by part name)."""
-    def __init__(self, M, parts=("Roof", "RollDoor")):
+    def __init__(self, M, parts=("Roof", "RollDoor", "Deck")):
         self.M = M; self.P = []; self.parts = {k: [] for k in parts}
 
     def add(self, o, into=None):
@@ -1259,8 +1262,8 @@ def build_motel_b(off=(0, 0)):
     zd = z1 - 0.06
     iA = (min(p[0] for p in inner), max(p[0] for p in inner))
     iyA0 = yA0 + md; iyA1 = yA1 - md; ixB1 = xB1 - md; iyB0 = yB0 + md
-    K.bx((iA[1] - iA[0], iyA1 - iyA0, 0.08), ((iA[0] + iA[1]) / 2, (iyA0 + iyA1) / 2, zd - 0.04), "conc", bevel=0)
-    K.bx((ixB1 - iA[0], iyA0 - iyB0, 0.08), ((iA[0] + ixB1) / 2, (iyA0 + iyB0) / 2, zd - 0.04), "conc", bevel=0)
+    K.bx((iA[1] - iA[0], iyA1 - iyA0, 0.08), ((iA[0] + iA[1]) / 2, (iyA0 + iyA1) / 2, zd - 0.04), "conc", bevel=0, into="Deck")
+    K.bx((ixB1 - iA[0], iyA0 - iyB0, 0.08), ((iA[0] + ixB1) / 2, (iyA0 + iyB0) / 2, zd - 0.04), "conc", bevel=0, into="Deck")
     # roof plant on the deck: AC units, vent stacks
     for (x, y) in ((-9.5, 5.5), (-1.0, 6.0), (9.5, 5.0), (-10.0, -5.0)):
         K.bx((1.6, 1.3, 0.9), (x, y, zd + 0.45), "grey", bevel=0.04)
@@ -1308,11 +1311,95 @@ VARIANTS = [
 ] + [(rid, facade_builder(rid, bid, kn)) for rid, bid, kn in FACADE]
 
 
+def lod1_keep_small(root, ratio, keep=400, suffix="_LOD1"):
+    """snowkit.lod1, except Deck / Roof parts of <= keep tris (hard boxes and planar hulls) are copied as they
+    are: collapse-decimating a 24-tri deck or a 72-tri mansard folds it inside out (roof_check caught it)."""
+    for o in [c for c in root.children if c.type == "MESH" and not c.name.endswith(suffix)]:
+        bake(o)
+        lo = bpy.data.objects.new(o.name + suffix, o.data.copy()); bpy.context.collection.objects.link(lo)
+        lo.parent = o.parent; lo.matrix_world = o.matrix_world.copy()
+        if tris([o]) > keep or o.name.split(".")[0] not in ("Deck", "Roof"): snowkit._reduce(lo, ratio, src=o)
+
+
+class RoofError(Exception):
+    pass
+
+
+def roof_check(name, band=0.4, nx=28, ny=20):
+    """Top-down check before export: rays straight down on an nx x ny grid over the model, against LOD0 and LOD1
+    separately. Every first hit in the roof band (z >= band x the model's top) must be an up-facing face (geometric
+    normal z > 0, i.e. front-facing to a camera above, not culled) whose shading normals also point up (dot > 0).
+    LOD0: any bad hit fails. LOD1: collapse decimation can fold a few small faces (awning strips), so up to 2% of
+    the hits only warn. Shading is judged on faces of 1 m2 or more. Raises RoofError listing the bad hits."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get()
+    meshes = [o for o in bpy.data.objects if o.type == "MESH" and o.name != "ground"]
+    errs = []; warn = []
+    for lod in (False, True):
+        bad, hits = [], 0
+        sets = []
+        for o in [m for m in meshes if m.name.endswith("_LOD1") == lod]:
+            ev = o.evaluated_get(dg); me = ev.to_mesh(); mw = o.matrix_world; r = mw.to_3x3()
+            vs = [mw @ v.co for v in me.vertices]
+            if not vs: ev.to_mesh_clear(); continue
+            polys = [tuple(p.vertices) for p in me.polygons]
+            cn = me.corner_normals
+            shade = [sum((r @ cn[li].vector for li in p.loop_indices), Vector()) for p in me.polygons]
+            geo = [(r @ p.normal) for p in me.polygons]   # rotation only: export refuses mirrored transforms
+            area = [p.area for p in me.polygons]           # object scale is 1 on every exported part
+            sets.append((o.name, BVHTree.FromPolygons(vs, polys), geo, shade, vs, area)); ev.to_mesh_clear()
+        if not sets: continue
+        allv = [v for s in sets for v in s[4]]
+        x0, x1 = min(v.x for v in allv), max(v.x for v in allv); y0, y1 = min(v.y for v in allv), max(v.y for v in allv)
+        top = max(v.z for v in allv); zmin = band * top
+        for i in range(nx):
+            for j in range(ny):
+                o_ = Vector((x0 + (i + 0.5) * (x1 - x0) / nx, y0 + (j + 0.5) * (y1 - y0) / ny, top + 5))
+                best = None
+                for nm, tree, geo, shade, _, area in sets:
+                    loc, n, idx, d = tree.ray_cast(o_, Vector((0, 0, -1)))
+                    if loc is not None and (best is None or d < best[0]): best = (d, nm, idx, loc, geo, shade, area)
+                if best is None or best[3].z < zmin: continue
+                d, nm, idx, loc, geo, shade, area = best; hits += 1
+                # winding on every hit; shading on roof-sized faces (>= 1 m2: the normal transfer after decimation
+                # can tip a thin rail's top sideways, harmless at that size)
+                if geo[idx].z <= 0 or (area[idx] >= 1.0 and shade[idx].dot(geo[idx]) <= 0):
+                    bad.append("%s face %d at (%.1f, %.1f, %.1f): normal %s" % (nm, idx, loc.x, loc.y, loc.z,
+                                "down/back-facing" if geo[idx].z <= 0 else "shading not up"))
+        if lod and len(bad) <= 0.02 * max(1, hits): warn += bad
+        else: errs += bad
+    for w in warn: print("roof check %s warning (LOD1): %s" % (name, w))
+    print("roof check %-16s %s" % (name, "ok" if not errs else "FAIL (%d)" % len(errs)))
+    if errs: raise RoofError("roof check %s: %s" % (name, "; ".join(errs[:8])))
+
+
 def meta(path):
     if path is None: return  # skipped by SNOW_ONLY
     rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
     with open(path + ".meta", "w") as f:
         f.write("fileFormatVersion: 2\nguid: %s\n" % hashlib.md5(("snow:" + rel).encode()).hexdigest())
+
+
+def render_roofs(prev):
+    """Roof previews (SNOW_ROOFS=1 with SNOW_RENDER): every model with a Deck part on a paver-coloured lot, straight
+    down and at 45 degrees, the Deck in its in-game roof tint (town_materials: M_Roof_Flat #77736c) so the roofs read
+    against the ground as they do in the town: previews/roof_<sheet>_top.png / _45.png."""
+    sheets = [("core", ["core_" + d[0] for d in DEFS]),
+              ("districts", ["Bld_motel_b"] + [r for r, _, _ in FACADE])]
+    built = dict(VARIANTS)
+    for bid in CORE: built["core_" + bid] = (lambda b: lambda off=(0, 0): build(CORE[b], off))(bid)
+    for name, ids in sheets:
+        if not any(wanted(i if i.startswith("Bld_") else "Bld_" + i[5:]) for i in ids): continue
+        reset(); cols = 4; rows = (len(ids) + cols - 1) // cols
+        box("ground", (cols * 34 + 40, rows * 28 + 40, 0.1), (0, 0, -0.05), mat("#c9b9a0", smooth=0.2), bevel=0.01)
+        for k, i in enumerate(ids):
+            built[i](((k % cols - (cols - 1) / 2) * 34, ((rows - 1) / 2 - k // cols) * 28))
+        deck = mat("#77736c", smooth=0.2)
+        for o in bpy.data.objects:
+            if o.type == "MESH" and o.name.split(".")[0] == "Deck": o.data.materials.clear(); o.data.materials.append(deck)
+        render(os.path.join(prev, "roof_%s_top.png" % name), (0, -0.01, 150), (0, 0, 0), lens=34, size=(1400, 950))
+        render(os.path.join(prev, "roof_%s_45.png" % name), (0, -118, 112), (0, 0, 0), lens=34, size=(1400, 950))
 
 
 def render_variants(prev):
@@ -1352,13 +1439,15 @@ if __name__ == "__main__":
     for d in core:
         reset()
         root = build(d)
-        lod1(root, 0.3)
+        lod1_keep_small(root, 0.3)
+        roof_check("Bld_" + d[0])
         meta(export("Bld_" + d[0]))
     for vid, fn in VARIANTS:
         if not wanted(vid): continue
         reset()
         root = fn()
-        lod1(root, 0.3)
+        lod1_keep_small(root, 0.3)
+        roof_check(vid)
         export(vid); write_meta(vid)   # guid from the Resources/Art path, wherever SNOW_OUT points
     if "--render" in sys.argv or os.environ.get("SNOW_RENDER"):
         prev = os.path.join(os.path.dirname(os.path.abspath(__file__)), "previews"); os.makedirs(prev, exist_ok=True)
@@ -1369,3 +1458,4 @@ if __name__ == "__main__":
                 cx = (len(grp) - 1) * 17.0
                 render(os.path.join(prev, "bld_%d.png" % (gi + 1)), (cx - 22, -88 - len(grp) * 6, 26), (cx, 0, 3), lens=26, size=(1400, 750))
         render_variants(prev)
+        if os.environ.get("SNOW_ROOFS"): render_roofs(prev)

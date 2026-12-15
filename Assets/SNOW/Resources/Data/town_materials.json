@@ -471,6 +471,13 @@
           "tint": ""
         },
         {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
+        },
+        {
           "slot": "wall",
           "part": "",
           "v1": "ffb3a7",
@@ -503,6 +510,13 @@
           "v1": "",
           "surface": "M_Metal_Painted",
           "tint": ""
+        },
+        {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
         },
         {
           "slot": "wall",
@@ -539,6 +553,13 @@
           "tint": ""
         },
         {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
+        },
+        {
           "slot": "wall",
           "part": "",
           "v1": "b9eedb",
@@ -571,6 +592,13 @@
           "v1": "",
           "surface": "M_Metal_Painted",
           "tint": ""
+        },
+        {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
         },
         {
           "slot": "wall",
@@ -614,6 +642,13 @@
           "tint": ""
         },
         {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
+        },
+        {
           "slot": "wall",
           "part": "",
           "v1": "cfe0ff",
@@ -646,6 +681,13 @@
           "v1": "",
           "surface": "M_Metal_Painted",
           "tint": ""
+        },
+        {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
         },
         {
           "slot": "wall",
@@ -682,6 +724,13 @@
           "tint": ""
         },
         {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
+        },
+        {
           "slot": "wall",
           "part": "",
           "v1": "ffd0e6",
@@ -716,6 +765,13 @@
           "tint": ""
         },
         {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
+        },
+        {
           "slot": "wall",
           "part": "",
           "v1": "ddc6ff",
@@ -748,6 +804,13 @@
           "v1": "",
           "surface": "M_Metal_Painted",
           "tint": ""
+        },
+        {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
         },
         {
           "slot": "wall",
@@ -823,6 +886,13 @@
           "v1": "",
           "surface": "M_Metal_Painted",
           "tint": ""
+        },
+        {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
         },
         {
           "slot": "rolldoor",
@@ -1249,6 +1319,13 @@
           "tint": ""
         },
         {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
+        },
+        {
           "slot": "roof",
           "part": "Roof",
           "v1": "",
@@ -1298,6 +1375,13 @@
           "tint": ""
         },
         {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
+        },
+        {
           "slot": "wall",
           "part": "",
           "v1": "f2e2c4",
@@ -1331,6 +1415,13 @@
           "v1": "",
           "surface": "M_Metal_Painted",
           "tint": ""
+        },
+        {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
         },
         {
           "slot": "wall",
@@ -1368,6 +1459,13 @@
           "tint": ""
         },
         {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
+        },
+        {
           "slot": "wall",
           "part": "",
           "v1": "f6c9a0",
@@ -1403,6 +1501,13 @@
           "tint": ""
         },
         {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
+        },
+        {
           "slot": "wall",
           "part": "",
           "v1": "dfe8ea",
@@ -1436,6 +1541,13 @@
           "v1": "",
           "surface": "M_Metal_Painted",
           "tint": ""
+        },
+        {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
         },
         {
           "slot": "rolldoor",
@@ -1480,6 +1592,13 @@
           "tint": ""
         },
         {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
+        },
+        {
           "slot": "rolldoor",
           "part": "RollDoor",
           "v1": "",
@@ -1522,6 +1641,13 @@
           "tint": ""
         },
         {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
+        },
+        {
           "slot": "wall",
           "part": "",
           "v1": "f3e1b8",
@@ -1555,6 +1681,13 @@
           "v1": "",
           "surface": "M_Metal_Painted",
           "tint": ""
+        },
+        {
+          "slot": "deck",
+          "part": "Deck",
+          "v1": "",
+          "surface": "M_Roof_Flat",
+          "tint": "#77736c"
         },
         {
           "slot": "wall",
