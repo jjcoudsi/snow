@@ -125,6 +125,34 @@ namespace Snow.EditorTools
       else EditorUtility.DisplayDialog("SNOW", "No clips found in " + CharacterImport.Clips + " or " + CharacterImport.MixamoClips + ".", "OK");
     }
 
+    /// <summary>Mixamo bodies embed their skin and clothing textures in the FBX; Unity leaves them inside and the imported
+    /// materials come out plain white. Pull them out once into &lt;Name&gt;/Textures/ and reimport, so the material
+    /// import finds them (diffuse, normal). A body that already has a Textures folder is skipped.</summary>
+    static void ExtractBodyTextures(System.Text.StringBuilder sb)
+    {
+      string root = CharacterImport.MixamoBodies.TrimEnd('/');
+      foreach (var dir in Directory.GetDirectories(root))
+      {
+        string texDir = dir.Replace('\\', '/') + "/Textures";
+        if (Directory.Exists(texDir)) continue;
+        foreach (var fbx in Directory.GetFiles(dir, "*.fbx"))
+        {
+          string path = fbx.Replace('\\', '/');
+          var mi = AssetImporter.GetAtPath(path) as ModelImporter;
+          if (mi == null) continue;
+          Directory.CreateDirectory(texDir);
+          AssetDatabase.Refresh();
+          if (mi.ExtractTextures(texDir))
+          {
+            AssetDatabase.Refresh();
+            mi.SaveAndReimport();
+            sb.Append("  textures ").Append(Path.GetFileName(dir)).Append(" -> ").Append(texDir).Append('\n');
+          }
+          else sb.Append("  textures ").Append(Path.GetFileName(dir)).Append(": none embedded\n");
+        }
+      }
+    }
+
     /// <summary>One prefab per characters.json "sources" entry: Resources/Characters/&lt;id&gt;.prefab (a model prefab of the
     /// Mixamo body, so it holds no mesh or animation data itself) inside outDir.</summary>
     static void BuildPrefabs(string outDir, System.Text.StringBuilder sb)
@@ -132,6 +160,7 @@ namespace Snow.EditorTools
       const string json = "Assets/SNOW/Resources/Data/characters.json";
       var cat = CharacterCatalog.Parse(File.Exists(json) ? File.ReadAllText(json) : null);
       if (cat.Sources.Count == 0 || !AssetDatabase.IsValidFolder(CharacterImport.MixamoBodies.TrimEnd('/'))) return;
+      ExtractBodyTextures(sb);
       Directory.CreateDirectory(outDir);
       foreach (var kv in cat.Sources)
       {
