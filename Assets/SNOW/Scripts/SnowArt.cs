@@ -346,7 +346,9 @@ namespace Snow
         int n = Physics.OverlapCapsuleNonAlloc(p + up * 0.42f, p + up * 1.44f, 0.36f, hits, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++)
           if (hits[i] != r.doorCollider)
-            return hits[i].name + " under " + (hits[i].transform.parent != null ? hits[i].transform.parent.name : "-") + " at room z " + z.ToString("F1");
+            return hits[i].name + " under " + (hits[i].transform.parent != null ? hits[i].transform.parent.name : "-") + " at room z " + z.ToString("F1")
+              + " (bounds " + hits[i].bounds.min.ToString("F2") + ".." + hits[i].bounds.max.ToString("F2") + ", local rot " + hits[i].transform.localEulerAngles.ToString("F0")
+              + ", local scale " + hits[i].transform.localScale.ToString("F2") + ", spawn " + r.spawn.position.ToString("F2") + ")";
       }
       return null;
     }
@@ -528,8 +530,10 @@ namespace Snow
         var q = g.InverseTransformPoint(room.TransformPoint(p));
         mn = Vector3.Min(mn, q); mx = Vector3.Max(mx, q);
       }
+      // enabled only: a box an earlier carve split is disabled now and destroyed at frame end; carving it again
+      // would put back solid pieces inside the room (the Room 7 exit-blocked bug)
       var list = new List<BoxCollider>();
-      foreach (Transform c in g) { var bc = c.GetComponent<BoxCollider>(); if (bc != null && c.localRotation == Quaternion.identity && c.localScale == Vector3.one) list.Add(bc); }
+      foreach (Transform c in g) { var bc = c.GetComponent<BoxCollider>(); if (bc != null && bc.enabled && c.localRotation == Quaternion.identity && c.localScale == Vector3.one) list.Add(bc); }
       foreach (var bc in list)
       {
         Vector3 off = bc.transform.localPosition;
